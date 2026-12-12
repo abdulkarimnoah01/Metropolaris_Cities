@@ -95,6 +95,7 @@ def paving(stage, path, module, plan):
 
     for tile in plan['flags']:
         block(tile,.2,.18,.006,1.35)
+    bounds = plan.get('bounds')
     for ring in plan['curbs']:
         # CCW road faces have sidewalk on their right, including reversed island rings.
         outer = inset(ring[:-1],-plan['depth'])
@@ -109,6 +110,10 @@ def paving(stage, path, module, plan):
                 start = (j+.005*count/length)/count
                 end = (j+1-.005*count/length)/count
                 c,d = outer[i],outer[(i+1)%len(outer)]
+                if bounds:
+                    x,z = along(a,b,(start+end)/2)
+                    if not (bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3]):
+                        continue
                 block([along(a,b,end),along(a,b,start),along(c,d,start),along(c,d,end)],
                       .204,.048,min(.013,length*.09),1.29)
     prim = module._mesh(stage,path+'/Stonework',points,counts,indices)
@@ -169,6 +174,10 @@ def cook(lop):
     interpreter = lop.evalParm('interpreter')
     stage = lop.editableStage()
     roads, originals, details = [], [], []
+    bounds = json.loads(lop.userData("focus_bounds") or "null")
+    def outside(points, pad):
+        return bounds and (points[:,0].max()<bounds[0]-pad or points[:,2].max()<bounds[1]-pad or
+                           points[:,0].min()>bounds[2]+pad or points[:,2].min()>bounds[3]+pad)
     tiles = stage.GetPrimAtPath(root+'/Tiles')
     if not tiles:
         return
@@ -177,7 +186,7 @@ def cook(lop):
         if not transport:
             continue
         walks = transport.GetChild('Sidewalks')
-        if walks:
+        if walks and not outside(np.asarray(UsdGeom.Mesh(walks).GetExtentAttr().Get()),0):
             originals.append(walks)
         if transport.GetChild('Details'):
             details.append(transport.GetChild('Details'))
@@ -188,7 +197,7 @@ def cook(lop):
             if street.GetCustomDataByKey('metropolaris:kind') != 'road':
                 continue
             points = np.asarray(UsdGeom.Mesh(street).GetPointsAttr().Get())
-            if len(points) >= 4:
+            if len(points) >= 4 and not outside(points,16):
                 if np.ptp(points[:,1]) > .01:
                     raise hou.NodeWarning('Detailed sidewalks require a level street plan.')
                 roads.append(points[:,[0,2]].reshape(2,-1,2).round(4).tolist())
@@ -196,7 +205,10 @@ def cook(lop):
         return
     if city.evalParm('terrain_relief') > 0:
         raise hou.NodeWarning('Detailed sidewalks require a level street plan.')
-    request = json.dumps(dict(roads=roads,width=width)).encode()
+    options = dict(roads=sorted(roads) if bounds else roads,width=width)
+    if bounds:
+        options['bounds'] = bounds
+    request = json.dumps(options).encode()
     key = hashlib.sha256(request).hexdigest()
     saved = lop.cachedUserData('sidewalk_plan')
     if saved and saved[0] == key:
@@ -246,12 +258,41 @@ def cook(lop):
         elif purpose == 'render':
             bind(prim,'Joint')
 
+    if bounds:
+        plan['bounds'] = bounds
     bind = paving(stage,path,module,plan)
     if plan['apron']:
         slab('Apron',plan['apron'],.059,'default')
     slab('Proxy',plan['proxy'],.2,'proxy')
     slab('Paving',plan['surface'],.18,'render')
     for prim in originals:
+        if bounds:
+            # Keep the distant ribbon quads. Split boundary faces along the
+            # four sides to avoid gaps or overlapping coplanar surfaces.
+            mesh = UsdGeom.Mesh(prim)
+            vertices = np.asarray(mesh.GetPointsAttr().Get())
+            quads = np.asarray(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1,4)
+            points, counts = [], []
+            for quad in quads:
+                poly = vertices[quad].tolist()
+                for axis,cut,sign in ((0,bounds[0],1),(0,bounds[2],-1),(2,bounds[1],1),(2,bounds[3],-1)):
+                    if len(poly)<3:
+                        break
+                    keep, rest = [], []
+                    for a,b in zip(poly[-1:]+poly[:-1],poly):
+                        da,db = (a[axis]-cut)*sign,(b[axis]-cut)*sign
+                        if (da<0)!=(db<0):
+                            c = [x+(y-x)*da/(da-db) for x,y in zip(a,b)]
+                            rest.append(c)
+                            keep.append(c)
+                        (rest if db<0 else keep).append(b)
+                    if len(rest)>=3:
+                        points.extend(rest)
+                        counts.append(len(rest))
+                    poly = keep
+            if points:
+                module._mesh(stage,str(prim.GetPath()),points,counts,list(range(len(points))))
+                continue
         UsdGeom.Imageable(prim).MakeInvisible()
     pi = UsdGeom.PointInstancer.Define(stage,path+'/Modules')
     pi.CreatePurposeAttr('render')
@@ -287,7 +328,7 @@ def cook(lop):
             continue
         old = UsdGeom.PointInstancer(prim)
         for target in old.GetPrototypesRel().GetTargets():
-            if target.name == 'tactile':
+            if not bounds and target.name == 'tactile':
                 UsdGeom.Imageable(stage.GetPrimAtPath(target)).MakeInvisible()
     pi.CreateProtoIndicesAttr(ids)
     pi.CreatePositionsAttr(positions)

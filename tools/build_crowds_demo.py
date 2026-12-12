@@ -12,9 +12,9 @@ if scene.exists():
     raise SystemExit("Scene already exists. Choose the next version.")
 hou.hipFile.clear(suppress_save_prompt=True)
 hou.hipFile.setName(str(scene))
-if hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.42") is None:
-    hou.hda.installFile("$HIP/../otls/metropolaris_city_1.42.hda", change_oplibraries_file=False)
-node = hou.node("/stage").createNode("metropolaris::city::1.42", "Metropolaris")
+if hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.43") is None:
+    hou.hda.installFile("$HIP/../otls/metropolaris_city_1.43.hda", change_oplibraries_file=False)
+node = hou.node("/stage").createNode("metropolaris::city::1.43", "Metropolaris")
 node.setParms({"plan_source":"grid", "street_pattern":"grid", "grid_sizex":300, "grid_sizey":300,
                "grid_blockx":75, "grid_blocky":75, "lay_vehicles":1, "lay_utilities":1,
                "dens_vehicles":1.2, "traffic_mode":"standard", "traffic_speed":32, "traffic_phase":12,

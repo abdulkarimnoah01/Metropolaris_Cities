@@ -55,6 +55,7 @@ def traffic_graph(roads, sidewalk=3.):
     vertices = collections.Counter()
     for _, _, _, pts in roads:
         vertices.update(set(map(_road_key, pts)))
+    arms = collections.defaultdict(set)
     starts = collections.defaultdict(list)
     by_road = collections.defaultdict(list)
     lanes = []
@@ -63,6 +64,9 @@ def traffic_graph(roads, sidewalk=3.):
         back, forward, pitch, split, parking = layout
         cuts = [i for i, p in enumerate(pts) if i in (0, len(pts)-1) or vertices[_road_key(p)] > 1]
         for first, last in zip(cuts, cuts[1:]):
+            # Count physical approaches even when OSM allows only two exits.
+            arms[_road_key(pts[first])].add(_road_key(pts[first+1]))
+            arms[_road_key(pts[last])].add(_road_key(pts[last-1]))
             for direction, lane_count in ((1, forward), (-1, back)):
                 path = pts[first:last+1][::direction]
                 start, end = _road_key(path[0]), _road_key(path[-1])
@@ -94,7 +98,7 @@ def traffic_graph(roads, sidewalk=3.):
         options = [min(group, key=lambda t:abs(t.number-lane.number)) for group in groups.values()]
         # Opposite direction of the same road is a U-turn, allowed only at a dead end.
         lane.next = [t for t in options if (t.road, t.direction)!=(lane.road, -lane.direction)] or options
-        if len(groups)>=3:
+        if len(groups)>=3 or len(arms[lane.end]) >= 4:
             lane.crossing = True
             _, yaw = lane.pose(lane.length)
             lane.signal = int(abs(math.sin(yaw)) > abs(math.cos(yaw)))
@@ -264,7 +268,7 @@ def cook_traffic(lop):
     # Hash only lane and placement inputs. A lighting or building edit can reuse the shot.
     cache_dir = node.evalParm("traffic_cache").strip()
     sidewalk = node.evalParm("sidewalk")
-    signature = hashlib.sha256(repr((4, root, mode, start, end, speed, phase, seed, stride, fps, sidewalk)).encode())
+    signature = hashlib.sha256(repr((5, root, mode, start, end, speed, phase, seed, stride, fps, sidewalk)).encode())
     signature.update(data.encode())
     sources = []
     tiles = city.GetChild("Tiles")

@@ -238,7 +238,21 @@ def cook_crowds(lop):
     roads = city.GetAttribute("metropolaris:walkRoads").Get() if city else None
     if not roads:
         return
-    edges, walks = crowd_network(json.loads(roads), width)
+    network = json.loads(roads)
+    # A zero-demand catchment around the whole map lets a shot concentrate
+    # pedestrians in a few districts. Keep a travel buffer and adjoining arms.
+    if zones and zones[0][3] == 0 and not debug:
+        cx, cz, radius, _ = zones[0]
+        buffer = (end-start)/fps*speed*1.25 + 60.
+        def relevant(road):
+            xs, _, zs = zip(*road[2])
+            l, r, b, t = min(xs), max(xs), min(zs), max(zs)
+            if max(abs(l-cx),abs(r-cx))**2 + max(abs(t-cz),abs(b-cz))**2 >= radius**2:
+                return True
+            return any(w and l-rad-buffer <= x <= r+rad+buffer and b-rad-buffer <= z <= t+rad+buffer
+                       for x,z,rad,w in zones[1:])
+        network = [road for road in network if relevant(road)]
+    edges, walks = crowd_network(network, width)
     if not walks:
         return
     standard = node.parm("traffic_mode").evalAsString()=="standard" and bool(city.GetCustomDataByKey("metropolaris:traffic"))
@@ -255,7 +269,7 @@ def cook_crowds(lop):
                         (x, _, z), _ = edge.pose(min(edge.length,k*.45))
                         cells.add((math.floor(x),math.floor(z)))
         conflicts = crowd_conflicts(city, frames, cells)
-    key = hashlib.sha256(repr((4,zones,people,root,roads,width,mode,count,seed,speed,hour,stride,library,debug,frames,fps,phase,standard,
+    key = hashlib.sha256(repr((5,zones,people,root,roads,width,mode,count,seed,speed,hour,stride,library,debug,frames,fps,phase,standard,
                               os.stat(library).st_mtime_ns if library else 0,conflicts)).encode()).hexdigest()
     filename = os.path.join(folder, "crowds_"+key+".usdc") if folder else None
     cached = node.cachedUserData("crowd_shot")

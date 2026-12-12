@@ -5,27 +5,11 @@
 # picker (replaces the inspector body) and the status line (bottom). Only the switch, bar, inspector and picker take the mouse. Every click
 # calls on_action(name, **payload); the state decides what it writes. ASCII only.
 try:
-    try:
-        from PySide6 import QtGui
-    except ImportError:
-        from PySide2 import QtGui
+    from hutil.PySide import QtGui
 except ImportError:
     QtGui = None
 
-SHUD_CSS = HUD_CSS + """
-QPushButton#seg { color: #cfd3da; background-color: rgba(255, 255, 255, 18); border: none; border-radius: 4px; padding: 4px 10px; }
-QPushButton#seg:hover { background-color: rgba(255, 255, 255, 40); }
-QPushButton#seg[active="true"] { color: #1a1a1a; background-color: %(a)s; font-weight: bold; }
-QPushButton#seg:disabled { color: #6b7078; }
-QPushButton#mini { color: #cfd3da; background-color: rgba(255, 255, 255, 18); border: none; border-radius: 3px; padding: 1px 6px; }
-QPushButton#mini[active="true"] { color: #1a1a1a; background-color: %(a)s; }
-QPushButton#cell { color: #e6e6e6; background-color: rgba(255, 255, 255, 16); border: 1px solid rgba(255, 255, 255, 30); border-radius: 4px; }
-QPushButton#cell[ticked="true"] { border: 2px solid %(a)s; }
-QPushButton#cell:disabled { color: #6b7078; background-color: rgba(255, 255, 255, 6); }
-QFrame#row { background-color: rgba(255, 255, 255, 12); border-radius: 5px; }
-QFrame#row[open="true"] { border: 1px solid %(a)s; }
-QLineEdit { color: #e6e6e6; background-color: rgba(255, 255, 255, 20); border: 1px solid rgba(255, 255, 255, 40); border-radius: 3px; padding: 2px 4px; }
-""" % {"a": ACCENT}
+SHUD_CSS = HUD_CSS
 SHUD_SURFACES = ("sidewalk", "road", "curb", "facade", "rooftop", "entrance", "terrain", "intersection", "railway")
 SHUD_MODES = (("scatter", "Scatter"), ("stamp", "Stamp"), ("brush", "Brush"), ("line", "Line"))
 SHUD_SETTINGS = (("spacing", "Spacing"), ("density", "Density"), ("smin", "Scale min"), ("smax", "Scale max"), ("yaw", "Turn"), ("seed", "Seed"))
@@ -42,13 +26,19 @@ if QtCore is not None:
             self.parent, self.on_action, self.model, self.section = parent, on_action, None, "plan"
             self.shown, self.open_j, self.pix = True, None, {}
             QW = QtWidgets
+            self.brand = hud_brand(parent)
             self.switch = self._frame(True)
             row = QW.QHBoxLayout(self.switch)
-            row.setContentsMargins(6, 5, 6, 5)
-            row.setSpacing(3)
+            row.setContentsMargins(3, 3, 3, 3)
+            row.setSpacing(2)
             self.switch_buttons = {}
             for s in SECTIONS:
-                b = self._button(self.switch, SECTION_LABELS[s], "seg")
+                if self.switch_buttons:
+                    hud_divider(row, True)
+                b = self._button(self.switch, SECTION_LABELS[s], "nav")
+                b.setToolTip(SECTION_LABELS[s])
+                b.setAccessibleName(SECTION_LABELS[s])
+                b.setIconSize(QtCore.QSize(20,20))
                 b.clicked.connect(lambda checked=False, s=s: self.on_action("section", section=s))
                 row.addWidget(b)
                 self.switch_buttons[s] = b
@@ -56,21 +46,22 @@ if QtCore is not None:
             QW.QHBoxLayout(self.bar).setContentsMargins(6, 5, 6, 5)
             self.bar_buttons = {}
             self.inspector = self._frame(True)
-            self.inspector.setFixedWidth(300)
+            self.inspector.setFixedWidth(364)
             QW.QVBoxLayout(self.inspector).setContentsMargins(8, 8, 8, 8)
             self.picker = self._frame(True)
-            self.picker.setFixedWidth(360)
+            self.picker.setFixedWidth(384)
             QW.QVBoxLayout(self.picker).setContentsMargins(8, 8, 8, 8)
             self.cells = {}
             self.status = self._frame(False)
             sl = QW.QHBoxLayout(self.status)
             sl.setContentsMargins(10, 4, 10, 4)
             self.status_label = QW.QLabel("")
-            self.status_label.setWordWrap(True)
+            self.status_label.setWordWrap(False)
             sl.addWidget(self.status_label)
             self.pieces = [self.switch, self.bar, self.inspector, self.picker, self.status]
             for w in self.pieces:
                 w.setStyleSheet(SHUD_CSS)
+            self.pieces.append(self.brand)
             self.show(True)
 
         # ----- building blocks
@@ -144,19 +135,11 @@ if QtCore is not None:
             """Redraw for `section` from its model (kz_hud_state plus "picker": None or {"j", "tab", "items", "ticked", "query", "category"})."""
             if section == self.section and model == self.model:
                 return
-            if section != self.section:
-                crowd_css = """
-QFrame#hud {background-color: rgba(15,24,36,244); border: 1px solid #36535b; border-radius: 9px;}
-QFrame#hud QLabel, QFrame#hud QPushButton {font-family: "Segoe UI"; font-size: 12px;}
-QFrame#hud QPushButton#seg {background-color: #233344; border-radius: 5px; padding: 6px 11px; color: #c4d4de;}
-QFrame#hud QPushButton#seg:hover {background-color: #315363; color: white;}
-QFrame#hud QPushButton#seg[active="true"] {background-color: #63e4c2; color: #0a2029; font-weight: bold;}
-"""
-                for piece in self.pieces:
-                    piece.setStyleSheet(SHUD_CSS + (crowd_css if section=="crowds" else ""))
-                self.status_label.setWordWrap(section!="crowds")
             self.section, self.model = section, model
             for s, b in self.switch_buttons.items():
+                if b.property("active") == (s == section) and not b.icon().isNull():
+                    continue
+                b.setIcon(QtGui.QIcon(hud_icon(s, "#092322" if s == section else "#ebf4f5")))
                 b.setProperty("active", s == section)
                 b.style().unpolish(b)
                 b.style().polish(b)
@@ -179,32 +162,70 @@ QFrame#hud QPushButton#seg[active="true"] {background-color: #63e4c2; color: #0a
         # ----- the inspector: the picked zone and its layer rows
         def _build_inspector(self, model):
             self._clear(self.inspector)
-            self.inspector.layout().setContentsMargins(8,8,8,8)
+            self.inspector.layout().setContentsMargins(14,12,14,12)
+            if model.get("crowds") or model.get("veg") or model.get("zone"):
+                header = self._line(self.inspector.layout())
+                glyph = QtWidgets.QLabel()
+                glyph.setPixmap(hud_icon(self.section, ACCENT))
+                header.addWidget(glyph)
+                header.addSpacing(6)
+                title = QtWidgets.QLabel(SECTION_LABELS[self.section])
+                title.setObjectName("sectionTitle")
+                header.addWidget(title)
+                if model.get("crowds"):
+                    state = QtWidgets.QLabel("   /   " + model["crowds"]["mode"].title())
+                    state.setStyleSheet("color: %s; font-weight: 600; font-size: 15px;" % ACCENT)
+                    header.addWidget(state)
+                header.addStretch()
+                hud_divider(self.inspector.layout())
             if model.get("crowds"):
                 c = model["crowds"]
                 lay = self.inspector.layout()
-                lay.setSpacing(8)
-                def label(text, size=11, color="#91a8bc"):
-                    w = QtWidgets.QLabel(text)
-                    w.setStyleSheet("color: %s; font-size: %dpx; font-weight: 600; padding: 2px 4px;" % (color, size))
-                    w.setWordWrap(True)
-                    lay.addWidget(w)
-                def buttons(entries):
+                lay.setSpacing(11)
+
+                def metric(icon, title, value):
                     row = self._line(lay)
-                    for token, caption, active in entries:
-                        button = self._button(self.inspector, caption, "seg", active)
-                        button.clicked.connect(lambda checked=False, t=token: self.on_action("tool", tool=t))
-                        row.addWidget(button)
-                lay.setContentsMargins(13, 12, 13, 12)
-                label("C R O W D S     /     " + c["mode"].upper(), 12, "#63e4c2")
-                label("{:,}   target".format(c["count"]), 24, "#f2f7ff")
-                buttons([("fewer", "- 25", False), ("more", "+ 25", False)])
-                label("DAILY RHYTHM     %02d:%02d" % divmod(round(60*c["hour"]), 60))
-                buttons([(k, v, c["hour"] == h) for k, v, h in (("morning", "Rush", 8), ("noon", "Noon", 12), ("night", "Night", 22))])
-                label("MOTION     %.2f m/s     /     %s" % (c["speed"], "Electra" if c["rig"] else "Proxy"))
-                label("ZONES    %d     /     %.0f m     /     %.1fx" % (c["zones"], c["radius"], c["weight"]))
-                label("Click add    Ctrl exclude    Shift erase", 11, "#dae6ef")
-                buttons([("graph", "Walk network", c["graph"]), ("clear_zones", "Clear", False)])
+                    mark = QtWidgets.QLabel()
+                    mark.setPixmap(hud_icon(icon))
+                    row.addWidget(mark)
+                    row.addSpacing(6)
+                    row.addWidget(QtWidgets.QLabel(title), 1)
+                    row.addWidget(QtWidgets.QLabel(value))
+
+                def action(row, token, text, active=False):
+                    button = self._button(self.inspector, text, "network" if token=="graph" else "seg", active)
+                    button.clicked.connect(lambda checked=False, t=token: self.on_action("tool", tool=t))
+                    row.addWidget(button, 1)
+                    return button
+
+                row = self._line(lay)
+                number = QtWidgets.QLabel("{:,}".format(c["count"]))
+                number.setStyleSheet("font-size: 29px; font-weight: 600;")
+                col = QtWidgets.QVBoxLayout()
+                col.setSpacing(0)
+                col.addWidget(number)
+                col.addWidget(QtWidgets.QLabel("Target"))
+                row.addLayout(col, 1)
+                hud_divider(row, True)
+                row.addSpacing(10)
+                action(row, "fewer", "- 25")
+                action(row, "more", "+ 25")
+                hud_divider(lay)
+                metric("clock", "Daily Rhythm", "%02d:%02d" % divmod(round(60*c["hour"]), 60))
+                row = self._line(lay)
+                for key, title, hour in (("morning","Rush",8),("noon","Noon",12),("night","Night",22)):
+                    action(row, key, title, c["hour"] == hour)
+                hud_divider(lay)
+                metric("motion", "Motion", "%s   /   %.2f m/s" % ("Electra" if c["rig"] else "Proxy", c["speed"]))
+                hud_divider(lay)
+                metric("zones", "Zones", "%d   /   %.0f m   /   %.1fx" % (c["zones"], c["radius"], c["weight"]))
+                hint = QtWidgets.QLabel("Click add     Ctrl exclude     Shift erase")
+                hint.setObjectName("dim")
+                lay.addWidget(hint)
+                hud_divider(lay)
+                row = self._line(lay)
+                action(row, "graph", "Walk Network", c["graph"])
+                action(row, "clear_zones", "Clear")
                 return
             if model.get("veg"):
                 return self._build_veg_inspector(model["veg"])
@@ -514,17 +535,32 @@ QFrame#hud QPushButton#seg[active="true"] {background-color: #63e4c2; color: #0a
         def layout(self):
             """The switch top centre, the tool bar under it on the left, the inspector (or the picker) on the right, the status line bottom centre."""
             W, H = self.parent.width(), self.parent.height()
+            # Keep all six section targets accessible in narrow viewers.
+            compact = W < 900
+            for key, button in self.switch_buttons.items():
+                caption = "" if compact else " " + SECTION_LABELS[key]
+                if button.text() != caption:
+                    font = QtGui.QFont(button.font())
+                    font.setBold(True)
+                    button.setFixedWidth(48 if compact else QtGui.QFontMetrics(font).horizontalAdvance(caption)+58)
+                    button.setText(caption)
+            self.brand.setVisible(self.shown and self.section != "plan")
+            self.brand.move(16, 13)
+            available = max(180, W - 44 - (self.inspector.width() if self.inspector.isVisible() else 0))
+            self.status.setMaximumWidth(available)
+            self.status_label.setWordWrap(self.status_label.fontMetrics().horizontalAdvance(self.status_label.text()) > available-24)
             for w in self.pieces:
                 w.layout().invalidate()
                 w.layout().activate()
                 w.resize(w.sizeHint())
-            self.switch.move(max(12, (W - self.switch.width()) // 2), 10)
-            top = self.switch.y() + self.switch.height() + 8
-            self.bar.move(12, top)
-            self.status.setMaximumWidth(max(240, W - 24 - 320))
-            self.status.move(12, self.bar.y() + self.bar.height() + 6)  # the viewer's own help line sits at the bottom
+            self.switch.move(max(10, (W - self.switch.width()) // 2), 62 if self.section=="plan" else 50)
+            top = self.switch.geometry().bottom() + 14
+            self.bar.move(14, top)
+            self.status.move(14, max(top + self.bar.height()+6, H - 32 - self.status.height()))
             right = self.picker if self.picker.isVisible() else self.inspector
-            right.move(max(12, W - right.width() - 12), top)
+            if self.bar.isVisible() and self.bar.geometry().right()+16 > W-right.width()-14:
+                top += self.bar.height()+8
+            right.move(max(12, W - right.width() - 14), top)
 
         def close(self):
             for w in self.pieces:

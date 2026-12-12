@@ -124,6 +124,7 @@ class LegendOverlay(QtCore.QObject):
                 self.label = QtWidgets.QLabel(self.drawable)
                 self.label.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
                 self.label.setTextFormat(QtCore.Qt.RichText)
+                self.label.setStyleSheet('QLabel { background: rgba(19,26,33,232); color: #f0f5f7; border: 1px solid #526168; border-radius: 10px; padding: 6px; font-family: "Segoe UI"; font-size: 12px; }')
             if self.label.text() != html:
                 self.label.setText(html)
                 self.label.adjustSize()

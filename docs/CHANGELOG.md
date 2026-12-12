@@ -1,6 +1,8 @@
 # Version history
 
-What each release added. The current version is 1.42. Releases are tagged `v<version>`.
+What each release added. The current version is 1.43. Releases are tagged `v<version>`.
+
+**Version 1.43** adds [Manhattan Live](MANHATTAN.md) for Houdini 22 and unifies all six HUDs. Signal detection now counts physical approaches at four-way junctions with one-way traffic. Zero-demand masks can skip distant pedestrian routes. Midtown uses detailed paving around the shot and keeps lightweight sidewalks outside it. City and Building ship for Houdini 22 and 20.5.
 
 **Version 1.42** adds [Crowds](CROWDS.md), with a dedicated viewport HUD, demand zones, sidewalk and crossing guides, signal and vehicle checks, and reusable USD shot caches. The Houdini 22 demo uses animated proxies. A local Electra builder takes optional animation FBXs. Both HDAs ship for Houdini 22.0.368 and 20.5.445.
 

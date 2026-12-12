@@ -13,7 +13,13 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 *Lower and mid Manhattan, 21,263 buildings, rendered in Karma from one Solaris scene.*
 *Buildings: the KitBash3D Manhattan kit (not included). The streets, parks, districts and the 36 extra buildings are generated.*
 
-## Case study: Manhattan
+## Manhattan Live · Houdini 22
+
+[Open the new Midtown scene](demos/metropolaris_manhattan_live_v002.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
+
+The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. The six viewport sections share a common HUD. Press **J** for Traffic and **C** for Crowds in Interactive mode.
+
+## Original Manhattan case study
 
 The Battery to 120th Street, from OpenStreetMap, built with the city HDA and native Solaris nodes only (no Python LOP in the scene).
 
@@ -34,13 +40,13 @@ The Battery to 120th Street, from OpenStreetMap, built with the city HDA and nat
 
 ## What is inside
 
-- **Metropolaris City** (`metropolaris::city::1.42`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
+- **Metropolaris City** (`metropolaris::city::1.43`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
   GeoJSON file or a Blueprint. Terrain, zoning, parcels, buildings, street dressing, utilities, lookdev, atmosphere, camera
   culling and level of detail, versioned publishes.
-- **Metropolaris Building** (`metropolaris::building::1.42`, SOP): a detailed building from native SOP nodes and one VEX
+- **Metropolaris Building** (`metropolaris::building::1.43`, SOP): a detailed building from native SOP nodes and one VEX
   wrangle, exported as a USD model for the city's Asset Library.
 
-Highlights of version 1.42
+Highlights of version 1.43
 
 - **Crowds** adds a pedestrian section and a dedicated viewport HUD. Press **C** in Interactive mode to change the population, paint local demand and inspect walking routes. Intelligent mode checks signals and vehicle paths at crossings.
 - Open the [Houdini 22 crowd demo](demos/metropolaris_crowds.hip) for 320 pedestrians and Standard traffic. The scene uses animated proxies. The [Crowds guide](docs/CROWDS.md) explains how to build a local Electra library and retarget your own FBX clips.
@@ -119,6 +125,7 @@ Open any scene in [`demos/`](demos) (Houdini 22). Select `/stage/Metropolaris` a
 
 | Scene | What it shows |
 |---|---|
+| [`metropolaris_manhattan_live_v002.hip`](demos/metropolaris_manhattan_live_v002.hip) | Midtown street benchmark with moving traffic, crowds and paving |
 | [`metropolaris_manhattan.hip`](demos/metropolaris_manhattan.hip) | lower and mid Manhattan, 21,263 buildings |
 | [`metropolaris_variation.hip`](demos/metropolaris_variation.hip) | Density above 1, random skyscraper heights, turned blocks, varied trees, ads at 0.6, dusk |
 | [`metropolaris_blueprint.hip`](demos/metropolaris_blueprint.hip) | a master plan drawn on the Blueprint map |

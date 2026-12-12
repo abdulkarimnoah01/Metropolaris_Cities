@@ -23,7 +23,7 @@ def polygons(shape):
     return [p for p in geo.get_parts(shape) if p.geom_type == 'Polygon' and p.area > .001]
 
 
-def plan(roads, width):
+def plan(roads, width, bounds=None):
     # Union the two actual edges of each Solaris ribbon. This also splits crossings
     # without shared centreline vertices and keeps island holes on closed paths.
     strips = []
@@ -46,6 +46,8 @@ def plan(roads, width):
     radius = min(width*.65, 2.)
     road = asphalt.buffer(radius, quad_segs=6).buffer(-radius, quad_segs=6).union(asphalt)
     pavement = road.buffer(width+.52, quad_segs=6).difference(road)
+    if bounds:
+        pavement = pavement.intersection(geo.box(*bounds))
     pieces = []
     fans = []
     flags = []
@@ -63,7 +65,7 @@ def plan(roads, width):
                     if min(math.dist(point,prev), math.dist(point,nxt)) < 2*width+.5:
                         continue
                     u, v = unit(point,prev), unit(point,nxt)
-                    if u[0]*v[1]-u[1]*v[0] < .99999:
+                    if u[0]*v[1]-u[1]*v[0] < .99:
                         continue
                     inward = unit((0,0),(u[0]+v[0],u[1]+v[1]))
                     pos = shift(point,inward,radius*(math.sqrt(2)-1)+depth+.49)
@@ -116,6 +118,8 @@ def plan(roads, width):
             pieces.append([code,part,[x-run/2+j*run/count,z],[1,0],run/count/length,1])
     # Extend the road under the entire rounded return. The scan itself forms its vertical face.
     apron = road.difference(asphalt)
+    if bounds:
+        apron = apron.intersection(geo.box(*bounds))
     islands_base = geo.union_all(medians)
     proxy = pavement.union(islands_base)
     apron = apron.union(islands_base)
