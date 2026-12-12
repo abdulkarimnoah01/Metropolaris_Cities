@@ -26,6 +26,7 @@
 # Deploy Asset (1.32): drag an asset from the Asset Library panel onto a building in the viewport (any tool). The building
 # under the mouse gets a green box while you drag; the drop replaces it with the asset (Ctrl+Z undoes it).
 import glob
+import json
 import hou
 import numpy as np
 import os
@@ -44,22 +45,22 @@ except ImportError:
 STATE_NAME = "metropolaris_city"  # replaced by the HDA's DefaultState (one name per version) in createViewerStateTemplate
 STRICT = False  # the tests set it: errors are raised instead of shown in the viewer
 MODES = ("inspect", "zone", "height", "demolish", "lock", "road", "density", "district", "regen", "stamp", "style",
-         "override", "sculpt", "edit", "emitter", "rail", "veg", "kz", "traffic")  # append only; 1.37 rail: the Railway tool; veg: Vegetation; 1.39 kz: Key Zone
+         "override", "sculpt", "edit", "emitter", "rail", "veg", "kz", "traffic", "crowds")  # append only; 1.37 rail: the Railway tool; veg: Vegetation; 1.39 kz: Key Zone
 RETIRED = ("style", "sculpt")  # 1.26: off the tool menu and keys; kept in MODES so the code paths and old data stay valid
 LIVE = tuple(md for md in MODES if md not in RETIRED)  # the tools of the menu, the keys and the HUD
 LABELS = {"inspect": "Inspect", "zone": "Zone Paint", "height": "Height Paint", "demolish": "Demolish", "lock": "Lock",
           "road": "Road Draw", "density": "Density Paint", "district": "District Paint", "regen": "Regional Regenerate",
           "stamp": "Building Stamp", "style": "Architecture Paint", "override": "Override", "sculpt": "Terrain Sculpt",
-          "edit": "Edit Building", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic"}
+          "edit": "Edit Building", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic", "crowds": "Crowds"}
 # 1.35: the tools in the order of the HUD's rail, and the keys that follow it along the keyboard: Q W E R T Y U I O P A S D
 RAIL = ("inspect", "zone", "district", "density", "road", "height", "edit", "override", "stamp", "lock", "demolish", "regen", "emitter", "rail",
-        "veg", "kz", "traffic")
+        "veg", "kz", "traffic", "crowds")
 RAIL_LABELS = {"inspect": "Inspect", "zone": "Zoning", "district": "Districts", "density": "Density", "road": "Road", "height": "Height",
                 "edit": "Building", "override": "Override", "stamp": "Stamp", "lock": "Lock", "demolish": "Demolish",
-                "regen": "Regenerate", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic"}
-KEYS = dict(zip(RAIL, "qwertyuiopasdfgkj"))  # retired tools (style, sculpt) have no key
+                "regen": "Regenerate", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic", "crowds": "Crowds"}
+KEYS = dict(zip(RAIL, "qwertyuiopasdfgkjc"))  # retired tools (style, sculpt) have no key
 # 1.39: Emitter (Atmosphere), Vegetation and Key Zone belong to their own section HUD (its switch on top); the Plan HUD lists the rest. They keep their keys.
-SECTION_MODES = ("emitter", "veg", "kz", "traffic")
+SECTION_MODES = ("emitter", "veg", "kz", "traffic", "crowds")
 PLAN_RAIL = tuple(md for md in RAIL if md not in SECTION_MODES)
 EDIT_KEYS = ("zones", "districts", "density", "height", "styles", "reseed", "ground", "stamps", "overrides", "demolished", "locked",
              "roads", "roads_removed", "edit", "removed")  # the authored lists the HUD's edit counter adds up
@@ -71,7 +72,7 @@ BRUSH = ("zone", "height", "density", "regen", "style", "sculpt")  # the modes w
 STYLE_COLORS = {"generic": (.75, .75, .78), "manhattan": (.75, .35, .2), "tokyo": (.2, .85, .95), "paris": (.95, .85, .55),
                 "gulf": (1.0, .7, .1)}
 POINTS = ("road", "rail")  # the modes that place points (snapping, Enter, Backspace, Esc)
-HINTS = {"traffic": [("Choose the traffic simulation in the HUD", "click")], "inspect": [("Building details in the HUD", "hover"), ("Select the building", "LMB")],
+HINTS = {"crowds": [("Direct pedestrians from the Crowds panel", "click")], "traffic": [("Choose the traffic simulation in the HUD", "click")], "inspect": [("Building details in the HUD", "hover"), ("Select the building", "LMB")],
          "zone": [("Paint the zone", "LMB drag"), ("Erase back to the procedural zone", "Ctrl LMB drag"), ("Choose the zone", "1 - 7")],
          "height": [("Raise", "LMB drag"), ("Lower", "Ctrl LMB drag"), ("Reset to the generated height", "Shift LMB drag")],
          "demolish": [("Demolish a building, light, tree, car, person or furniture (again: restore)", "LMB click or drag")],
@@ -605,6 +606,17 @@ class CityState(object):
             return plan_hud_state()
         if sec == "atmosphere":
             model = atmo_hud_state(m.atmo_emitters(n), n.evalParm("ia_em_sel"))
+        elif sec == "crowds":
+            mode = n.parm("crowd_mode").evalAsString()
+            try:
+                zones = len(json.loads(n.evalParm("crowd_zones")))
+            except (ValueError, TypeError):
+                zones = 0
+            model = {"bar": [{"tool": t, "label": t.title(), "active": t == mode} for t in ("off", "static", "ambient", "intelligent")],
+                     "crowds": dict(count=n.evalParm("crowd_count"), speed=n.evalParm("crowd_speed"), hour=n.evalParm("crowd_hour"),
+                                    zones=zones, radius=n.evalParm("crowd_radius"),
+                                    weight=n.evalParm("crowd_weight"), graph=n.evalParm("crowd_graph"), rig=bool(n.evalParm("crowd_library")), mode=mode),
+                     "status": "CROWDS    /    %s    |    Frames %s - %s" % (mode.upper(), n.evalParm("traffic_start"), n.evalParm("traffic_end"))}
         elif sec == "traffic":
             mode = n.parm("traffic_mode").evalAsString()
             model = {"bar": [{"tool": t, "label": t.title(), "active": t == mode} for t in ("off", "lite", "standard")],
@@ -665,6 +677,20 @@ class CityState(object):
             return ""
         if sec == "vegetation":
             return self._veg_do(act, **kw)
+        if sec == "crowds" and act == "tool":
+            t = kw["tool"]
+            with hou.undos.group("Metropolaris Crowds"):
+                if t in ("off", "static", "ambient", "intelligent"):
+                    n.parm("crowd_mode").set(t)
+                elif t == "clear_zones":
+                    n.parm("crowd_zones").set("[]")
+                elif t == "graph":
+                    n.parm("crowd_graph").set(not n.evalParm("crowd_graph"))
+                elif t in ("fewer", "more"):
+                    n.parm("crowd_count").set(max(0, min(5000, n.evalParm("crowd_count") + (25 if t == "more" else -25))))
+                elif t in ("morning", "noon", "night"):
+                    n.parm("crowd_hour").set({"morning": 8, "noon": 12, "night": 22}[t])
+            return ""
         if sec == "traffic" and act == "tool" and kw["tool"] in ("off", "lite", "standard"):
             with hou.undos.group("Metropolaris Traffic"):
                 n.parm("traffic_mode").set(kw["tool"])
@@ -1310,7 +1336,29 @@ class CityState(object):
         o, d = self._ray(ev)
         p = self._ground(o, d)
         mode = self._mode()
-        if mode == "traffic":
+        if mode == "crowds" and p is not None:
+            n = self.node
+            self.hbox.show(False)
+            radius = n.evalParm("crowd_radius")
+            self.ring.setParams({"color1": hou.Vector4((.37, .91, .78, 1)), "line_width": 2.0})
+            self.ring.setGeometry(self._ring_at(p, radius))
+            self.ring.show(True)
+            if reason in (R.Start, R.Picked) and dev.isLeftButton():
+                zones = json.loads(n.evalParm("crowd_zones"))
+                if dev.isShiftKey():
+                    for j in reversed(range(len(zones))):
+                        x, z, r, _ = zones[j]
+                        if (x-p[0])**2+(z-p[2])**2 <= r*r:
+                            zones.pop(j)
+                            break
+                else:
+                    zones.append([round(p[0],2), round(p[2],2), radius, 0 if dev.isCtrlKey() else n.evalParm("crowd_weight")])
+                with hou.undos.group("Metropolaris Crowd Zone"):
+                    n.parm("crowd_zones").set(json.dumps(zones))
+                self._hud()
+                return True
+            return False
+        if mode in ("traffic", "crowds"):
             self.ring.show(False)
             self.hbox.show(False)
             return False

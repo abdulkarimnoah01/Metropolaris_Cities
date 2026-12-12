@@ -136,7 +136,7 @@ if QtCore is not None:
                     child.show()  # children added to a shown frame stay hidden, and a layout leaves hidden ones out of its size
             picker = bool(m.get("picker"))
             self.bar.setVisible(self.shown and bool(m.get("bar")))
-            self.inspector.setVisible(self.shown and bool(m.get("zone") or m.get("veg")) and not picker)
+            self.inspector.setVisible(self.shown and bool(m.get("zone") or m.get("veg") or m.get("crowds")) and not picker)
             self.picker.setVisible(self.shown and picker)
             self.status.setVisible(self.shown and bool(m.get("status")))
 
@@ -144,6 +144,17 @@ if QtCore is not None:
             """Redraw for `section` from its model (kz_hud_state plus "picker": None or {"j", "tab", "items", "ticked", "query", "category"})."""
             if section == self.section and model == self.model:
                 return
+            if section != self.section:
+                crowd_css = """
+QFrame#hud {background-color: rgba(15,24,36,244); border: 1px solid #36535b; border-radius: 9px;}
+QFrame#hud QLabel, QFrame#hud QPushButton {font-family: "Segoe UI"; font-size: 12px;}
+QFrame#hud QPushButton#seg {background-color: #233344; border-radius: 5px; padding: 6px 11px; color: #c4d4de;}
+QFrame#hud QPushButton#seg:hover {background-color: #315363; color: white;}
+QFrame#hud QPushButton#seg[active="true"] {background-color: #63e4c2; color: #0a2029; font-weight: bold;}
+"""
+                for piece in self.pieces:
+                    piece.setStyleSheet(SHUD_CSS + (crowd_css if section=="crowds" else ""))
+                self.status_label.setWordWrap(section!="crowds")
             self.section, self.model = section, model
             for s, b in self.switch_buttons.items():
                 b.setProperty("active", s == section)
@@ -168,6 +179,33 @@ if QtCore is not None:
         # ----- the inspector: the picked zone and its layer rows
         def _build_inspector(self, model):
             self._clear(self.inspector)
+            self.inspector.layout().setContentsMargins(8,8,8,8)
+            if model.get("crowds"):
+                c = model["crowds"]
+                lay = self.inspector.layout()
+                lay.setSpacing(8)
+                def label(text, size=11, color="#91a8bc"):
+                    w = QtWidgets.QLabel(text)
+                    w.setStyleSheet("color: %s; font-size: %dpx; font-weight: 600; padding: 2px 4px;" % (color, size))
+                    w.setWordWrap(True)
+                    lay.addWidget(w)
+                def buttons(entries):
+                    row = self._line(lay)
+                    for token, caption, active in entries:
+                        button = self._button(self.inspector, caption, "seg", active)
+                        button.clicked.connect(lambda checked=False, t=token: self.on_action("tool", tool=t))
+                        row.addWidget(button)
+                lay.setContentsMargins(13, 12, 13, 12)
+                label("C R O W D S     /     " + c["mode"].upper(), 12, "#63e4c2")
+                label("{:,}   target".format(c["count"]), 24, "#f2f7ff")
+                buttons([("fewer", "- 25", False), ("more", "+ 25", False)])
+                label("DAILY RHYTHM     %02d:%02d" % divmod(round(60*c["hour"]), 60))
+                buttons([(k, v, c["hour"] == h) for k, v, h in (("morning", "Rush", 8), ("noon", "Noon", 12), ("night", "Night", 22))])
+                label("MOTION     %.2f m/s     /     %s" % (c["speed"], "Electra" if c["rig"] else "Proxy"))
+                label("ZONES    %d     /     %.0f m     /     %.1fx" % (c["zones"], c["radius"], c["weight"]))
+                label("Click add    Ctrl exclude    Shift erase", 11, "#dae6ef")
+                buttons([("graph", "Walk network", c["graph"]), ("clear_zones", "Clear", False)])
+                return
             if model.get("veg"):
                 return self._build_veg_inspector(model["veg"])
             z = model.get("zone")

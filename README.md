@@ -34,13 +34,16 @@ The Battery to 120th Street, from OpenStreetMap, built with the city HDA and nat
 
 ## What is inside
 
-- **Metropolaris City** (`metropolaris::city::1.41`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
+- **Metropolaris City** (`metropolaris::city::1.42`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
   GeoJSON file or a Blueprint. Terrain, zoning, parcels, buildings, street dressing, utilities, lookdev, atmosphere, camera
   culling and level of detail, versioned publishes.
-- **Metropolaris Building** (`metropolaris::building::1.41`, SOP): a detailed building from native SOP nodes and one VEX
+- **Metropolaris Building** (`metropolaris::building::1.42`, SOP): a detailed building from native SOP nodes and one VEX
   wrangle, exported as a USD model for the city's Asset Library.
 
-Highlights of version 1.41
+Highlights of version 1.42
+
+- **Crowds** adds a pedestrian section and a dedicated viewport HUD. Press **C** in Interactive mode to change the population, paint local demand and inspect walking routes. Intelligent mode checks signals and vehicle paths at crossings.
+- Open the [Houdini 22 crowd demo](demos/metropolaris_crowds.hip) for 320 pedestrians and Standard traffic. The scene uses animated proxies. The [Crowds guide](docs/CROWDS.md) explains how to build a local Electra library and retarget your own FBX clips.
 
 - **Street surfaces** add lane-aware tyre tracks, cracked paint, oil stains and reflective puddles. Use Dressing to adjust the finish or supply a scanned asphalt folder. Parallel parking marks follow the 6.5 m vehicle spacing.
 - **Detailed sidewalks** in the [Houdini 22 streets demo](demos/metropolaris_streets.hip) add beveled slabs, segmented curbs, tactile panels, covers and grates. The scene includes its pavement layout and procedural materials. [Street controls and layout changes](docs/REFERENCE.md#streets-in-141)

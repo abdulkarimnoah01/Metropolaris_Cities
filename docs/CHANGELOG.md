@@ -1,6 +1,8 @@
 # Version history
 
-What each release added. The current version is 1.41; releases are tagged `v<version>`.
+What each release added. The current version is 1.42. Releases are tagged `v<version>`.
+
+**Version 1.42** adds [Crowds](CROWDS.md), with a dedicated viewport HUD, demand zones, sidewalk and crossing guides, signal and vehicle checks, and reusable USD shot caches. The Houdini 22 demo uses animated proxies. A local Electra builder takes optional animation FBXs. Both HDAs ship for Houdini 22.0.368 and 20.5.445.
 
 **Version 1.41** adds asphalt surface maps, cracked and stained roads, lane-following tyre marks, paint abrasion, parking bays and wetness with a water coat. The Houdini 22 streets demo includes an optional downstream sidewalk node with a cached layout, detailed paving and viewport proxies. Both HDAs ship for Houdini 22.0.368 and 20.5.445.
 

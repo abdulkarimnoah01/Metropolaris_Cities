@@ -5,10 +5,10 @@
 # ASCII only (the module stays ASCII).
 import re
 
-SECTIONS = ("plan", "keyzones", "vegetation", "atmosphere", "traffic")
-SECTION_LABELS = {"plan": "Plan / Layout", "keyzones": "Key Zones", "vegetation": "Vegetation", "atmosphere": "Atmosphere", "traffic": "Traffic"}
-SECTION_MODE = {"plan": "inspect", "keyzones": "kz", "vegetation": "veg", "atmosphere": "emitter", "traffic": "traffic"}  # the tool a section opens on
-_SECTION_OF = {"kz": "keyzones", "veg": "vegetation", "emitter": "atmosphere", "traffic": "traffic"}
+SECTIONS = ("plan", "keyzones", "vegetation", "atmosphere", "traffic", "crowds")
+SECTION_LABELS = {"plan": "Plan / Layout", "keyzones": "Key Zones", "vegetation": "Vegetation", "atmosphere": "Atmosphere", "traffic": "Traffic", "crowds": "Crowds"}
+SECTION_MODE = {"plan": "inspect", "keyzones": "kz", "vegetation": "veg", "atmosphere": "emitter", "traffic": "traffic", "crowds": "crowds"}  # the tool a section opens on
+_SECTION_OF = {"kz": "keyzones", "veg": "vegetation", "emitter": "atmosphere", "traffic": "traffic", "crowds": "crowds"}
 KZ_BAR = (("select", "Select"), ("polygon", "Polygon"), ("freehand", "Freehand"))
 
 

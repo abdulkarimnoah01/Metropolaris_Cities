@@ -6,6 +6,7 @@ Scenes write their caches to `demos/cache/`, which git ignores.
 
 | Scene | What it shows |
 |---|---|
+| [metropolaris_crowds.hip](metropolaris_crowds.hip) | 320 animated pedestrians, painted demand, detailed paving and Standard traffic over 12 seconds. Press C in Interactive mode. [Crowds guide](../docs/CROWDS.md) |
 | `metropolaris_streets.hip` | Wet asphalt, worn crossings, parking bays and Standard traffic. Display Metropolaris_Sidewalks and use Karma for paving detail. |
 | `metropolaris_traffic.hip` | Standard traffic, a 12-second shot with 199 moving cars, parking, signals and queues. Press J to change modes. |
 | `metropolaris_manhattan.hip` | lower and mid Manhattan, 21,263 buildings from the 36 generated buildings of `buildings/manhattan`; see [docs/MANHATTAN.md](../docs/MANHATTAN.md) |

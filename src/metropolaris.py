@@ -8678,6 +8678,9 @@ def publish_version(stage, base, name, b=None, scope="city", zone=None, camera=N
         traffic = stage.GetPrimAtPath(root).GetCustomDataByKey("metropolaris:traffic")
         if traffic:
             man["traffic"] = dict(traffic)
+        crowds = stage.GetPrimAtPath(root).GetCustomDataByKey("metropolaris:crowds")
+        if crowds:
+            man["crowds"] = dict(crowds)
         with open(os.path.join(out, "manifest.json"), "w", encoding="utf-8") as fh:
             json.dump(man, fh, indent=1, sort_keys=True)
     except BaseException:
@@ -10214,6 +10217,9 @@ def build(stage, feats, P):
                  for g in lines if g["kind"] == "road"]
         stage.GetPrimAtPath(root).CreateAttribute("metropolaris:trafficRoads", Sdf.ValueTypeNames.String).Set(
             json.dumps(roads, separators=(",", ":")))
+    if P["lay_roads"] and P["sidewalk"] > 0:
+        ground = [(g["id"], g["width"], g["pts"], g.get("src", "")) for g in lines if g["kind"] == "road" and not g["elevated"]]
+        stage.GetPrimAtPath(root).CreateAttribute("metropolaris:walkRoads", Sdf.ValueTypeNames.String).Set(json.dumps(ground, separators=(",", ":")))
     lap("guides+landmarks")
     _display_colors(stage, root)
     lap("display colors")
@@ -11812,7 +11818,7 @@ def _atmo_range_cb(event, frame):
     import hou
     if event != hou.playbarEvent.GlobalFrameRangeChanged:
         return
-    t = hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.41")
+    t = hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.42")
     for n in t.instances() if t else ():
         if n.evalParm("atmo_on") and not n.evalParm("atmo_shot_range"):
             atmo_sync_shot(n)
@@ -12284,7 +12290,7 @@ def cook(lop):
          for p in hda.parms() if not isinstance(p.parmTemplate(), (hou.ButtonParmTemplate, hou.SeparatorParmTemplate, hou.LabelParmTemplate,
                                                                     hou.FolderSetParmTemplate))
          and p.name() not in OPTIMIZE_ONLY and p.name() not in UI_ONLY and not atmo_only(p.name())
-         and not p.name().startswith("traffic_")}
+         and not p.name().startswith(("traffic_", "crowd_"))}
     # 1.12: the camera, LOD, display and viewport-proxy parameters are read by the next node (cook_optimize), so editing them
     # or scrubbing the frame never re-cooks the city
     P["optimize_later"] = 1

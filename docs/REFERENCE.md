@@ -3,6 +3,10 @@
 Every feature, tab and tool of the two assets. Start with the [README](../README.md); the Manhattan case study is in [MANHATTAN_CASE_STUDY.md](MANHATTAN_CASE_STUDY.md).
 
 
+## Crowds in 1.42
+
+See [Crowds](CROWDS.md) for the C shortcut, zone painting, traffic controls, USD playback and the optional Electra builder.
+
 ## Streets in 1.41
 
 On the City node, open **Dressing** and enable **Sidewalks & Markings**. Use Karma to see the MaterialX surface. **Viewport Paint** draws simplified proxy stripes for layout.
