@@ -28,4 +28,5 @@ with zipfile.ZipFile(archive) as z:
     doc = z.read(payload + "docs/HANDOFF.md")
     assert z.read(top + "HANDOFF.md") == doc.replace(b"](handoff/", b"](payload/docs/handoff/")
     assert not any({"cache", "backup", ".git", "__pycache__"} & set(f.split("/")) for f in names)
+    assert not any(f.lower().endswith((".rat", ".pyc")) for f in names)
 print("Verified", len(tracked), "project files and", len(names), "ZIP entries")

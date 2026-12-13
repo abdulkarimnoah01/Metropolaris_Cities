@@ -1,4 +1,4 @@
-"""Build otls/metropolaris_city_1.48.hda from src/, plus the demo HIP and published USD. Run with hython.
+"""Build otls/metropolaris_city_1.49.hda from src/, plus the demo HIP and published USD. Run with hython.
 
     hython tools/build_metropolaris.py
 """
@@ -20,8 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\",
 # otls/ beside the HIP: Houdini scans $HIP/otls on load, so the project folder can move
 # METROPOLARIS_OTLS_DIR builds into another folder (e.g. otls/h20.5 with an older Houdini) and skips the demo files
 OTLS = os.environ.get("METROPOLARIS_OTLS_DIR", "").replace("\\", "/") or ROOT + "/otls"
-HDA = OTLS + "/metropolaris_city_1.48.hda"
-ATMO_LAYER = "metropolaris::atmolayer::1.48"  # stored in HDA beside the city
+HDA = OTLS + "/metropolaris_city_1.49.hda"
+ATMO_LAYER = "metropolaris::atmolayer::1.49"  # stored in HDA beside the city
 HIP = ROOT + "/metropolaris_demo_v003.hip"
 PY = hou.scriptLanguage.Python
 
@@ -836,17 +836,34 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
                "tile by tile.", **FILE),
            _bp_button("osm_connect", "Connect Roads", "connect_mode(kwargs['node'])",
                       "In Edit Mode click two ground streets. Open ends are red. The second click builds a road."),
-           menu("osm_adapt", "OSM Adaptation", ("off", "clean", "full"),
-                ("Original", "Clean + Connect", "Full City Plan"),
-                "Clean nodes ground crossings and repairs gaps. Full also replaces ground footpaths and imported buildings "
-                "with procedural parcels, using automatic zoning when zoning is off. Only the loaded GIS detail is changed."),
+           menu("osm_adapt", "OSM Adaptation", ("off", "clean", "full", "advanced"),
+                ("Original", "Clean + Connect", "Full City Plan", "Advanced City Plan"),
+                "Clean repairs ground crossings and gaps. Full rebuilds parcels. Advanced also divides oversized blocks "
+                "and zones urban districts by proximity to downtown and major streets. Only loaded GIS detail is changed."),
+           hide_when(flt("osm_block", "Target Block Size", 120, 65, 300,
+                         "Approximate block side in metres. Smaller values add more streets inside closed blocks. "
+                         "Enter zero to disable subdivision."), "{ osm_adapt != advanced }"),
+           hide_when(flt("osm_wide", "Large Lot Blocks", .18, 0, 1,
+                         "Share of blocks with double frontage and depth to accommodate larger models. "
+                         "Layout Seed chooses the blocks. Zero keeps the regular parcel sizes."),
+                     "{ osm_adapt != advanced }"),
+           hide_when(hou.FloatParmTemplate("osm_center", "Downtown Center", 2, default_value=(.5, .5), min=0, max=1,
+                     help="Fractions across and down the street bounds, measured from the northwest corner."),
+                     "{ osm_adapt != advanced }"),
+           hide_when(menu("osm_hub", "Secondary Downtown", ("auto", "off", "north", "east", "south", "west"),
+                     ("Automatic", "Off", "North", "East", "South", "West"),
+                     "Find a well-connected outlying junction on larger maps. Optionally favor one side of the map."),
+                     "{ osm_adapt != advanced }"),
+           hide_when(menu("osm_industry", "Industrial Edge", ("north", "east", "south", "west"),
+                     ("North", "East", "South", "West"), "Preferred industrial fringe. Districts controls its share."),
+                     "{ osm_adapt != advanced }"),
            hide_when(flt("osm_gap", "Connect Gaps Up To", 150, 0, 250,
                          "Maximum automatic road connection in metres. Zero cleans crossings only."), "{ osm_adapt == off }"),
            hide_when(hou.ToggleParmTemplate("osm_edge", "Link Crop Exits", default_value=True,
                      help="Join clipped roads around a downloaded OSM rectangle. Skips protected portions. "
-                          "Independent of the gap distance. Disabled for tiles and plans with a boundary."), "{ osm_adapt != full }"),
+                          "Independent of the gap distance. Disabled for tiles and plans with a boundary."), "{ osm_adapt != full osm_adapt != advanced }"),
            hide_when(hou.ToggleParmTemplate("osm_keep", "Keep Source Buildings", default_value=False,
-                     help="Reserve original footprint buildings while filling the remaining blocks."), "{ osm_adapt != full }"),
+                     help="Reserve original footprint buildings while filling the remaining blocks."), "{ osm_adapt != full osm_adapt != advanced }"),
            hou.ToggleParmTemplate("detail_on", "Detail Area", default_value=False,
                                   help="1.35, big maps: build only the Detail Area rectangle in full; every building outside it is a "
                                        "proxy box and its streets are flat ribbons. The Map window sets and moves the rectangle after it "
@@ -1415,7 +1432,7 @@ out = sub.node("output0") or sub.createNode("output", "output0")
 out.setInput(0, over)
 sub.layoutChildren()
 
-node = sub.createDigitalAsset(name="metropolaris::city::1.48", hda_file_name=HDA, description="Metropolaris",
+node = sub.createDigitalAsset(name="metropolaris::city::1.49", hda_file_name=HDA, description="Metropolaris",
                               min_num_inputs=0, max_num_inputs=1, ignore_external_references=True, create_backup=False)
 d = node.type().definition()
 d.setParmTemplateGroup(ptg)

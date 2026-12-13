@@ -265,3 +265,23 @@
 - Adapt normalized GIS features before PLAN capture. The generator, Blueprint conversion and traffic all consume the same junctions. Keep GEOS in the isolated paving worker runtime.
 - Leave non-GIS Automatic and artist-selected Focus Area settings intact. GIS Automatic generates the whole level network, including the distant road mesh. Large render batches use 200 m cells to limit peak working arrays and allow spatial culling. Proxy purpose keeps the continuous sidewalk silhouette.
 - Store direct model selections as paths on each layer. Keep the original asset query for restoring defaults. Vehicle scatter feeds Traffic. Crowds uses a separate model selection and includes it in the shot cache key. Traffic explicitly authors the Houdini frame rate.
+
+## 1.49 · Advanced City Plan
+
+- Append Advanced to the existing menu and keep Original as the default. Use the same isolated
+  GIS worker, PLAN, editable lots, Match, traffic and pavement pipelines. Do not write inferred
+  edits back to the input file or store generated districts as painted artist edits.
+- After gap repair, polygonize ground street sections and bisect large faces on their local axes.
+  Limit the number of passes, skip obstructed cuts and reserve tagged roundabout islands.
+  Report bridge-independent ground connectivity and count added streets separately from repairs.
+- Resolve urban districts after road planning. Local arterials favor commerce, the selected fringe
+  favors industry and the skyline shares the district centers. Retain explicit zone and height inputs.
+  Mix plot sizes by block and layout seed. Keep road geometry cached across size mix and zoning edits.
+  Gallery contents never determine the street layout or parcel IDs.
+
+- For a resolved Street Trees palette, choose the uniform library multiplier before Variation.
+  Keep the placeholder dimensions only for procedural trees. Preserve the random sequence,
+  model facing convention, instance IDs and explicit swaps.
+- Bind generated park ground to the existing grass material. Rebind when entering or leaving
+  Zone Plan. Lawn texture edits affect the material alone. Embedded definitions may use the
+  scene's sibling texture folder or installed textures. Keep renderer caches out of packages.

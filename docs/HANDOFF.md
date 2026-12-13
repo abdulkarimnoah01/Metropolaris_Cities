@@ -1,4 +1,68 @@
-# Metropolaris 1.48 · public handoff
+# Metropolaris 1.49 · public handoff
+
+## Release 1.49 · 14 December 2026
+
+City and Building 1.49 ship for Houdini 22.0.368 and 20.5.445. Released definitions and
+versioned examples remain unchanged. Use a new City or upgrade a copy of an older node.
+See [Advanced City Plan](REFERENCE.md#advanced-city-plan-in-149) and
+[Street trees and lawns](REFERENCE.md#street-trees-and-lawns-in-149).
+
+- Pulled street tree models use the deployed uniform scale before Variation. Remove any
+  temporary inverse scale in an upgraded scene. Preserve intentional art direction.
+- Generated park pads and terrain subsets share the drawn lawn shader. The Zone Plan
+  binding stays separate. Embedded definitions look for the scene's texture folders and
+  installed textures. Four generated grass RAT caches were removed from the public index.
+  The PNG sources remain. Private scenes, catalogs and embedded builds stay outside Git.
+
+- **Plan → OSM Adaptation → Advanced City Plan** adds local street subdivision after Full's
+  repairs. The isolated worker splits at junctions and tests local block cuts against boundaries,
+  obstacles and nearby junctions. It reserves tagged roundabout islands. Existing crop links can
+  follow the map edge. The generator uses arterial proximity, district parameters, a primary center,
+  an optional secondary hub and an industrial fringe. Narrow tower plots can take shops. Large Lot
+  Blocks varies frontage and depth independently of the gallery. Original remains the default.
+- **STATIC** Backups outside the checkout. Source compilation, git diff --check, private identifier
+  checks and both City build copy hashes passed. The original and reference HIPs and original map
+  retained their hashes. In the private test, generated lot rectangles showed no overlaps above
+  0.08 square metres, intersections with water polygons or crossings of road centerlines.
+  These checks do not test detailed model overhangs or sidewalk clearance.
+- **HYTHON** 22.0.368 and 20.5.445 passed validate_osm_adapt, validate_industrial,
+  validate_planting_traffic, validate_pull_assets and validate_paving with METROPOLARIS_CITY_VERSION
+  set to 1.49 and METROPOLARIS_OTLS_DIR pointing at each build. The extended GIS test covers
+  automatic zoning, roads, reserved water, roundabout interiors, changing parcel sizes and cache reuse.
+  The roundabout test permits frontage outside the ring on an uncropped map.
+- **HYTHON** A private H22 copy migrated from 1.33 used the original GIS, no painted edit payload,
+  a refreshed project catalog, Match and three Master Park layers. 14 ground components became
+  one, 231 loose ends became zero, 98 repairs and 270 secondary streets yielded 3,211 sections.
+  The result had 5,487 buildings versus 5,456 in the art-directed reference. 4,882 used regular
+  fitting and 605 the stretch fallback. All 309 deployed files resolved. The restored Key Zone
+  categories are in a separate project catalog. Smaller models still dominate dense lots.
+- **HYTHON** Reopening reproduced the identical lot and road data. The first staged save needed
+  the complete Atmosphere definition copied back to Embedded. Sync delayed SOP definitions before
+  inspecting their children. Final H22 cook took about 121 seconds including checks, without node
+  errors or warnings. Render paving contained 13,181,914 vertices across 154 meshes, proxy 507,961.
+  The vehicle and pedestrian populations had 30 moving samples at 25 fps. Four frame changes
+  left both generate and sidewalks at one cook each.
+- **STATIC** Release candidate verified 289 project files and 343 ZIP entries. A first check
+  found the Windows packager rewrote the handoff line endings. Preserve bytes when rewriting
+  the archive link. Both installers passed in isolated folders with no user preference edits.
+  Package validation now rejects RAT and bytecode files. Staged path and private identifier
+  checks passed. Rebuild and validate the committed archive before pushing the tag.
+- **HYTHON** Both versions passed the seven shared suites in Setup and validation, including
+  shortcuts, Building cook and crowds. The Building builder logged the known temporary export_file
+  reference warning. The first tree reset test omitted the library facing offset. Including that
+  expected rotation verified position, ID, yaw, model scale and cone reset. The park test checks
+  four textures, flat green, Zone Plan and return to Day. A Karma CPU swatch rendered the material
+  from a generated park. The historical full development suites are absent from this checkout.
+- **HYTHON** H22 Midtown v004 in memory took 290.9 s under concurrent load, with 19,165 buildings,
+  718 drivers and 920 pedestrians. Timeline jumps kept both cook counts at one. The final private
+  OSM copy reopened with 7,480 street trees across five prototypes, uniform multipliers 0.714–1.286,
+  unchanged street and three planting layer position hashes and 18 park meshes bound to the lawn
+  with all four textures resolved. No node errors or warnings. The full check took 227 s under
+  concurrent load. Scrubbing kept generate and sidewalks at one cook each.
+- **GUI** Offscreen picker tests passed. Live UI, viewport FPS, model repetition, inferred
+  connections, close-up Karma paving and other imported cities still need artist review.
+  Keep inferred road and zoning settings editable. Do not claim geographic reconstruction or
+  guaranteed two-way traffic routing. Test a copy before changing topology on an edited node.
 
 ## Release 1.48 · 13 December 2026
 

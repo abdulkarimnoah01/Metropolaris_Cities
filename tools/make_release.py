@@ -86,8 +86,8 @@ def build(out, allow_dirty=False, ver=None):
             shutil.copy2(ROOT / f, payload / f)
         # Installed projects keep the old demo paths without tracking duplicate HIPs.
         shutil.copytree(payload / "h22", payload / "demos")
-        handoff = (payload / "docs/HANDOFF.md").read_text(encoding="utf-8")
-        (top / "HANDOFF.md").write_text(handoff.replace("](handoff/", "](payload/docs/handoff/"), encoding="utf-8")
+        handoff = (payload / "docs/HANDOFF.md").read_bytes()
+        (top / "HANDOFF.md").write_bytes(handoff.replace(b"](handoff/", b"](payload/docs/handoff/"))
         shutil.copy2(ROOT / "installer" / "MainMenuCommon.xml", payload)
         for sub in filter(None, HOUDINI["builds"].values()):  # each build folder is its own Houdini path entry
             (payload / sub).mkdir(parents=True, exist_ok=True)

@@ -1943,7 +1943,7 @@ def _paint_stripes(sid, at, yaw_of, s0, s1, j0, j1, w, sw, layout):
     return out
 
 
-def _street_scatter(spans, P, zone_at, choice, gy=None):
+def _street_scatter(spans, P, zone_at, choice, gy=None, direct_trees=False):
     """Street-level layers from street spans: sidewalks, markings, lights, furniture, trees, vehicles, people.
     Everything is placed relative to the span (curb offsets, junction clearances) and the area type on each side."""
     out = {k: [] for k in ("sidewalks", "paint", "lights", "furniture", "trees", "vehicles", "people",
@@ -2014,8 +2014,11 @@ def _street_scatter(spans, P, zone_at, choice, gy=None):
                     if all(abs(s - ls) > 3 for sd, ls in lights if sd == side):
                         h = 5 + rng.random() * 4
                         q, _ = at(s, side * (w / 2 + 1.0 + cb), .2)
-                        out["trees"].append(("%s_t%d_%d" % (sid, side, int(s)), *((rng.choice(choice["tree"]), q, rng.random() * 6.28,
-                                             (h / 7, h / 7, h / 7)) if choice.get("tree") else ("tree", q, rng.random() * 6.28, (h * .7, h, h * .7)))))
+                        # Pull Assets replaces the kind later. Use library scale before Variation
+                        # without an extra random draw that would move subsequent placements.
+                        kind = rng.choice(choice["tree"]) if choice.get("tree") else "tree"
+                        scale = (h / 7,) * 3 if direct_trees or choice.get("tree") else (h * .7, h, h * .7)
+                        out["trees"].append(("%s_t%d_%d" % (sid, side, int(s)), kind, q, rng.random() * 6.28, scale))
                     s += sp * (.8 + .4 * rng.random())
             if P["lay_furniture"] and L > 14:
                 for k in range(int(L * rules["furn"] * P["dens_furniture"] / 100 + rng.random())):
@@ -2334,7 +2337,14 @@ def street_tex_dir(hda_path=""):
     """1.35: the folder of the baked street textures (tools/build_street_textures.py): textures/street beside the otls folder of the
     HDA file (repo, install, or h20.5/otls one level further up) or beside src/. "" when there are none: the road is flat asphalt."""
     cands, f = [], globals().get("__file__")
-    if hda_path:
+    if hda_path == "Embedded":
+        import hou
+        cands.append(hou.text.expandString("$HIP/textures/street"))
+        try:
+            cands.append(os.path.dirname(hou.findFile("textures/street/" + STREET_TEXTURES[0])))
+        except hou.OperationFailed:
+            pass
+    elif hda_path:
         d = os.path.dirname(os.path.abspath(hda_path))
         cands += [os.path.join(d, "..", "textures", "street"), os.path.join(d, "..", "..", "textures", "street")]
     if f:
@@ -3271,7 +3281,9 @@ def _place_lots(lines, bounds, blockers, P):
     """Lots along ground streets, fitted between intersections, rows worked inward until blocks are full. Lot method
     'parcels': blocks are subdivided into parcels instead, each with one building lot; frontage lots remain only
     along streets that close no block."""
-    key = (tuple(P[k] for k in ("lot_frontage", "lot_depth", "lot_rows", "sidewalk", "seed_layout", "lot_method", "road_width",
+    advanced = P.get("adapt_report", {}).get("mode") == "advanced"
+    wide = P["osm_wide"] if advanced else 0.
+    key = (advanced, wide, tuple(P[k] for k in ("lot_frontage", "lot_depth", "lot_rows", "sidewalk", "seed_layout", "lot_method", "road_width",
                                 "parcel_fill")) + (P.get("lot_arc_ids"),),
            tuple((g["id"], g["kind"], g["width"], g["elevated"], tuple(g["pts"])) for g in lines),
            tuple(map(tuple, bounds)), tuple(map(tuple, blockers)))
@@ -3305,7 +3317,9 @@ def _place_lots(lines, bounds, blockers, P):
                             or (rule and rule(road, dc)):
                         return True
         return any(x0 <= c[0] <= x1 and z0 <= c[1] <= z1 and (
-            any(_in_poly(v, b) for v in box + [c]) or any(_in_poly(v, box) for v in b)) for x0, z0, x1, z1, b in blocks)
+            any(_in_poly(v, b) for v in box + [c]) or any(_in_poly(v, box) for v in b)
+            or (advanced and any(_crosses_ring(box[i-1], box[i], b) for i in range(len(box)))))
+            for x0, z0, x1, z1, b in blocks)
 
     def grid_fill(pid, ring, taken):
         """Build On Every Parcel (1.11): the ground a parcel's lot leaves (an L-shaped arm, the yard behind the frontage
@@ -3357,11 +3371,13 @@ def _place_lots(lines, bounds, blockers, P):
                 continue
             blk.append(ring)
             leaves = []
-            _parcels([(q, True) for q in inner], front, P["seed_layout"], bid + "_p", leaves)
+            # Mix large and small parcels without changing lot IDs when a catalog or district changes.
+            scale = 2 if wide and _rand(P["seed_layout"], "wide:"+bid) < wide else 1
+            _parcels([(q, True) for q in inner], front * scale, P["seed_layout"], bid + "_p", leaves)
             for pid, poly in leaves:
                 pring = [q for q, _ in poly]
                 parcels.append((pid, pring))
-                l = _parcel_lot(pid, poly, depth)
+                l = _parcel_lot(pid, poly, depth * scale)
                 if P["parcel_fill"] and (not l or hits(l["c"], l["box"], l["w"], l["d"], reach + math.hypot(l["w"], l["d"]) / 2)):
                     l = None  # no usable frontage: a lot in the middle of the parcel, smaller until it clears the streets
                     for k in range(4):
@@ -8952,6 +8968,68 @@ def _lot_index(root, lots, skip, lines=(), site=None, water=()):
                       serial=(old["serial"] + 1) if old else 1, roads=roads, connectable=connectable, proposal_roads=proposal_roads, site=site)
 
 
+def urban_districts(feats, P):
+    """Place the skyline on the imported street network. Use the same centers for land use."""
+    major = {"trunk", "primary", "secondary", "tertiary"}
+    junctions, arterial = {}, {}
+    for f in feats:
+        if f["kind"] != "road" or f.get("elevated"):
+            continue
+        pts = [(x, z) for x, _, z in f["pts"]]
+        if len(pts) < 2:
+            continue
+        main = f["props"].get("highway") in major
+        for pt in (pts[0], pts[-1]):
+            count, weight = junctions.get(pt, (0, 0))
+            junctions[pt] = (count + 1, weight + int(main))
+        if main:
+            for a, b in zip(pts, pts[1:]):
+                for i in range(math.floor((min(a[0], b[0])-55)/120), math.floor((max(a[0], b[0])+55)/120)+1):
+                    for j in range(math.floor((min(a[1], b[1])-55)/120), math.floor((max(a[1], b[1])+55)/120)+1):
+                        arterial.setdefault((i, j), []).append((a, b))
+    if not junctions:
+        return None
+    xs, zs = zip(*junctions)
+    x0, z0 = min(xs), min(zs)
+    w, h = max(1., max(xs)-x0), max(1., max(zs)-z0)
+    cx, cz = (max(0., min(1., P["osm_center"+k])) for k in "xy")
+    core = [(x0 + cx*w, z0 + cz*h, 1.)]
+    if P["osm_hub"] != "off" and min(w, h) >= 600:
+        # Prefer well served, outlying cross streets with room for a second cluster.
+        candidates = []
+        for (x, z), (degree, weight) in junctions.items():
+            u, v = (x-x0)/w, (z-z0)/h
+            distance = math.hypot(u-cx, v-cz)
+            if degree >= 3 and .06 < u < .94 and .06 < v < .94 and distance > .32:
+                bias = {"north": .5-v, "east": u-.5, "south": v-.5, "west": .5-u}.get(P["osm_hub"], 0.)
+                candidates.append((min(4, degree) + min(2, weight) - abs(distance-.42)*4 + bias*5, x, z))
+        if candidates:
+            _, x, z = max(candidates)
+            core.append((x, z, .72))
+    seed = P["seed_zone"]
+
+    def district(x, z, key):
+        u, v = (x-x0)/w, (z-z0)/h
+        noise = (_vnoise(x/300, z/300, seed) - .5) * P["zone_noise"]
+        d = min(math.hypot((x-a)/w, (z-b)/h)/s for a, b, s in core)
+        radius = max(0., P["core_size"]) * .5
+        if d < radius * (1 + noise):
+            return "skyscraper"
+        if _rand(seed, "park"+key) < P["park_amount"]:
+            return "park"
+        edge, along = {"north": (v, u), "south": (1-v, u), "east": (1-u, v), "west": (u, v)}[P["osm_industry"]]
+        if P["industrial_amount"] > 0 and edge + abs(along-.5)*.45 < P["industrial_amount"]*1.8 + noise*.32:
+            return "industrial"
+        nearby = arterial.get((math.floor(x/120), math.floor(z/120)), ())
+        if d < (radius + .09) * (1 + noise) or any(_seg_dist((x, z), a, b) < 55 for a, b in nearby):
+            return "commercial"
+        return "residential"
+
+    anchors = [((x, 0., z), P["max_height"] * (.75 + .25*s), max(50., max(w, h)*P["core_size"]*.55*s))
+               for x, z, s in core]
+    return district, tuple(anchors)
+
+
 def build(stage, feats, P):
     """Author the city on `stage`. P: dict of HDA parameter values (see DEFAULTS). Returns a report dict."""
     P = dict(DEFAULTS, **P)
@@ -9087,6 +9165,9 @@ def build(stage, feats, P):
     anchors = [(f["pts"][0], _num(f["props"].get("height")) or P["max_height"], _num(f["props"].get("radius")) or P["skyline_radius"])
                for f in F if f["kind"] == "anchor"] or [(ctr, P["max_height"], P["skyline_radius"])]
 
+    urban = urban_districts(lines, P) if P.get("adapt_report", {}).get("mode") == "advanced" else None
+    if urban and not any(f["kind"] == "anchor" for f in F):
+        anchors = urban[1]
     AN = np.array([(a[0], a[2], h - minh, r) for a, h, r in anchors], np.float64)  # 1.12: all anchors at once
 
     def skyline(x, z, sid):
@@ -9125,6 +9206,8 @@ def build(stage, feats, P):
 
     def zone_point(cx, cz, rk):
         z = next((n for n, ring, x0, z0, x1, z1 in painted_bb if x0 <= cx <= x1 and z0 <= cz <= z1 and _in_poly((cx, cz), ring)), None)
+        if z is None and urban:
+            return urban[0](cx, cz, rk)
         if z is None and P["zone_mode"] == "painted":
             z = "residential"
         if z is None:
@@ -9219,6 +9302,10 @@ def build(stage, feats, P):
         for li, l0 in enumerate(base):  # copies: the layout cache is shared, zone and massing edits must not leak into it
             lk = AL.get(l0["id"])
             z = (lk or {}).get("zone") or AZ.get(akey(l0["c"])) or dzone[li] or (None if flots is not None else zone_of(l0["c"]))
+            if (urban and z == "skyscraper" and not lk and not dzone[li] and not AZ.get(akey(l0["c"]))
+                    and (min(l0["w"], l0["d"]) < 9 or l0["w"] * l0["d"] < 140)
+                    and not any(n == "skyscraper" and _in_poly(l0["c"], ring) for n, ring in painted)):
+                z = "commercial"  # A narrow parcel can support a shop without squeezing a tower.
             rid = rkey(l0)
             if z is None:  # 1.21 Blueprint: an uncoloured filled lot is plain mid-rise massing
                 lots.append(dict(l0, zone=None, h=12.0 + 18.0 * _rand(P["seed_massing"], "h" + rid), family="block"))
@@ -9460,6 +9547,12 @@ def build(stage, feats, P):
     def bind(path, mat):
         UsdShade.MaterialBindingAPI.Apply(stage.GetPrimAtPath(path)).Bind(UsdShade.Material.Get(stage, "%s/Looks/%s" % (root, mat)))
 
+    def ground_material(zone):
+        # Bind the same lawn as drawn parks. Grass controls edit the shader, never the tiles.
+        if zone == "park" and P["look"] != "plan":
+            return "grass"
+        return "zoneground_" + zone if P["zone_tint"] else "ground"
+
     def tag(prim, f, **extra):
         p = f["props"]
         prim.SetCustomDataByKey("metropolaris", dict(
@@ -9576,7 +9669,8 @@ def build(stage, feats, P):
     specs.update({m["name"]: m for m in list(P["props_lib"]) + list(P["roof_lib"]) + [m for ms_ in P["street_lib"].values() for m in ms_]})
     layer_models, palettes = scatter_overrides(P, specs)
     _LOT_CACHE["model_files"] = {k_: s_["file"] for k_, s_ in specs.items() if isinstance(s_, dict) and s_.get("file")}  # 1.37 Inspect
-    skey = ("street", tuple(sorted(palettes.items())), tuple((g["id"], tuple(g["pts"]), g["width"], road_lanes(g) if g["kind"] == "road" else ())
+    skey = ("street", (urban[1], P["osm_industry"]) if urban else None,
+            tuple(sorted(palettes.items())), tuple((g["id"], tuple(g["pts"]), g["width"], road_lanes(g) if g["kind"] == "road" else ())
                             for g in lines),
             tuple(P[k] for k in ("sidewalk", "seed_dressing", "lay_roads", "view_paint", "lay_lights", "lay_furniture", "lay_trees",
                                  "lay_vehicles", "lay_people", "dens_vehicles", "dens_people", "dens_trees", "dens_furniture",
@@ -9592,7 +9686,8 @@ def build(stage, feats, P):
     if _LOT_CACHE.get("skey") == skey:
         street = _LOT_CACHE["street"]
     else:
-        street = _street_scatter(_road_spans(lines, P["sidewalk"]), P, zone_of if zoning else None, choice, gy)
+        street = _street_scatter(_road_spans(lines, P["sidewalk"]), P, zone_of if zoning else None, choice, gy,
+                                 direct_trees=bool(palettes.get("trees")))
         if P["lay_promenade"]:  # 1.23 11 Dress
             street["promenade"] = _promenade([(f["id"], f["ring"]) for f in polys if f["kind"] == "water"], P, gy,
                                              _ground_roads(lines))
@@ -9688,7 +9783,7 @@ def build(stage, feats, P):
     reuse = _TILE_CACHE.get("key") == tile_key
     # Static parts (ground, water, roads, sidewalks, street life, utilities) do not depend on massing, dressing or
     # facades: a massing edit copies them from the last build and authors only the buildings.
-    static_key = (skey, tuple((g["id"], tuple(g["pts"]), g["width"]) for g in lines), repr([f for f in F if f["kind"] not in ("road", "rail", "walkway")]),
+    static_key = (skey, P["look"] == "plan", tuple((g["id"], tuple(g["pts"]), g["width"]) for g in lines), repr([f for f in F if f["kind"] not in ("road", "rail", "walkway")]),
                   tuple(P[k] for k in ("tile_size", "tiles_loaded", "zone_tint", "deck_thickness", "support_spacing", "level_height",
                                        "road_width", "lot_frontage", "lot_depth", "lot_rows", "lot_method", "seed_layout", "infill",
                                        "lay_rails", "rail_spacing")),
@@ -9785,7 +9880,7 @@ def build(stage, feats, P):
                 for z in sorted(set(fzone.tolist()) - {""}):
                     sub = mb.CreateMaterialBindSubset(z, Vt.IntArray(np.nonzero(fzone == z)[0].tolist()), UsdGeom.Tokens.face)
                     UsdShade.MaterialBindingAPI.Apply(sub.GetPrim()).Bind(UsdShade.Material.Get(
-                        stage, "%s/Looks/%s" % (root, ("zoneground_" + z) if P["zone_tint"] else "ground")))
+                        stage, "%s/Looks/%s" % (root, ground_material(z))))
             if wl is not None:  # open water up to the water level, under the deck height of causeways
                 _mesh(stage, tp + "/Water/level", [(x0, wl, z0), (x1, wl, z0), (x1, wl, z1), (x0, wl, z1)], [4], [0, 1, 2, 3])
         elif zoning and flots is None:  # the land is the zone pads
@@ -9806,19 +9901,19 @@ def build(stage, feats, P):
                 zp = "%s/Terrain/Zones/%s" % (tp, z)
                 _mesh(stage, zp, pts, counts, idx)
                 stage.GetPrimAtPath(zp).SetCustomDataByKey("metropolaris", dict(kind="zone", zone=z, cells=len(rings), ownerTile=name))
-                bind(zp, ("zoneground_" + z) if P["zone_tint"] else "ground")
+                bind(zp, ground_material(z))
             for z, rects in t.get("pads", {}).items():
                 pts = [q for r in rects for q in ((r[0], .02, r[1]), (r[2], .02, r[1]), (r[2], .02, r[3]), (r[0], .02, r[3]))]
                 zp = "%s/Terrain/Zones/%s" % (tp, z)
                 _mesh(stage, zp, pts, [4] * len(rects), list(range(len(pts))))
                 stage.GetPrimAtPath(zp).SetCustomDataByKey("metropolaris", dict(kind="zone", zone=z, cells=len(rects), ownerTile=name))
-                bind(zp, ("zoneground_" + z) if P["zone_tint"] else "ground")
+                bind(zp, ground_material(z))
             for z, rects in t.get("xpads", {}).items():  # 1.36: the ground of a boundary added to a converted city, just under the blocks' pads
                 pts = [q for r in rects for q in ((r[0], .015, r[1]), (r[2], .015, r[1]), (r[2], .015, r[3]), (r[0], .015, r[3]))]
                 zp = "%s/Terrain/Zones/x_%s" % (tp, z)
                 _mesh(stage, zp, pts, [4] * len(rects), list(range(len(pts))))
                 stage.GetPrimAtPath(zp).SetCustomDataByKey("metropolaris", dict(kind="zone", zone=z, cells=len(rects), ownerTile=name))
-                bind(zp, ("zoneground_" + z) if P["zone_tint"] else "ground")
+                bind(zp, ground_material(z))
         else:
             _mesh(stage, tp + "/Terrain/ground", [(x0, 0, z0), (x1, 0, z0), (x1, 0, z1), (x0, 0, z1)], [4], [0, 1, 2, 3])
         for r in (() if static_hit else t.get("bands", ())):  # 1.22: a lake's green band, under its water at the shore
@@ -12042,7 +12137,7 @@ def _atmo_range_cb(event, frame):
     import hou
     if event != hou.playbarEvent.GlobalFrameRangeChanged:
         return
-    t = hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.48")
+    t = hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.49")
     for n in t.instances() if t else ():
         if n.evalParm("atmo_on") and not n.evalParm("atmo_shot_range"):
             atmo_sync_shot(n)
@@ -12542,7 +12637,7 @@ def adapt_import(lop, features, P, meta=None):
     import subprocess
     import zipfile
     hda = lop.parent()
-    if mode == "full":
+    if mode in ("full", "advanced"):
         P.update(infill=1, lot_method="parcels", parcel_fill=1)
         if P["zone_mode"] == "off":
             P["zone_mode"] = "auto"
@@ -12554,7 +12649,8 @@ def adapt_import(lop, features, P, meta=None):
             x1, n1 = project(c["east"], c["north"], meta["origin"])
             crop = [round(v, 3) for v in (x0, -n1, x1, -n0)]
     request = json.dumps(dict(features=features, mode=mode, crop=crop, gap=max(0., P["osm_gap"]),
-                              keep=P["osm_keep"], clearance=5.5 + P["sidewalk"]),
+                              keep=P["osm_keep"], clearance=5.5 + P["sidewalk"],
+                              block_size=P["osm_block"] if mode == "advanced" else 0),
                          separators=(",", ":")).encode()
     key = hashlib.sha256(request).hexdigest()
     hit = lop.cachedUserData("adapted_osm")

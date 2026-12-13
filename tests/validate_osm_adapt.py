@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import hou
 from pxr import UsdGeom
 
-version = os.getenv("METROPOLARIS_CITY_VERSION", "1.48")
+version = os.getenv("METROPOLARIS_CITY_VERSION", "1.49")
 otls = Path(os.environ.get("METROPOLARIS_OTLS_DIR", Path(__file__).resolve().parents[1] / "otls"))
 hou.hda.installFile(str(otls / f"metropolaris_city_{version}.hda"), change_oplibraries_file=False)
 n = hou.node("/stage").createNode(f"metropolaris::city::{version}")
@@ -117,4 +117,41 @@ with TemporaryDirectory() as tmp:
     before = g.cookCount()
     n.parm("paving_mode").set("basic")
     assert not cook().GetPrimAtPath(root+"/SidewalkKit/Proxy") and g.cookCount() == before
+    if n.parm("osm_block"):
+        # A single closed way with no external maps or manual zones.
+        ring = road("ring", [[0,0], [510,0], [510,410], [0,410], [0,0]])
+        n.setParms(dict(osm_adapt="advanced", osm_block=120, osm_keep=0, osm_gap=150,
+                        zone_mode="off", core_size=.4, industrial_amount=.15, park_amount=0, osm_wide=0))
+        write([ring])
+        plan = features()
+        stats = report(cook())
+        assert stats["secondaryStreets"] > 0 and stats["components"] == 1 and stats["looseEnds"] == 0, stats
+        zones = set(m.lot_index(root)["zone"])
+        assert {"skyscraper", "commercial", "industrial", "residential"} <= zones, zones
+        cached = g.cachedUserData("adapted_osm")[0]
+        small = list(m.lot_index(root)["ids"])
+        n.parm("osm_wide").set(1)
+        cook()
+        assert list(m.lot_index(root)["ids"]) != small and features() == plan
+        n.parm("osm_wide").set(0)
+        cook()
+        assert list(m.lot_index(root)["ids"]) == small
+        n.parm("osm_centerx").set(.24)
+        cook()
+        assert cached == g.cachedUserData("adapted_osm")[0] and features() == plan
+        n.parm("osm_block").set(0)
+        assert report(cook())["secondaryStreets"] == 0
+        n.parm("osm_block").set(120)
+        assert report(cook()) == stats and features() == plan
+        reserve = area("lake", 0, 0, "water")
+        reserve["geometry"]["coordinates"] = [[[1,1], [509,1], [509,409], [1,409], [1,1]]]
+        write([ring, reserve])
+        assert report(cook())["secondaryStreets"] == 0
+        ring["properties"]["junction"] = "roundabout"
+        write([ring])
+        assert report(cook())["secondaryStreets"] == 0
+        assert any(f["src"] == "adapt:roundabout" for f in features().values())
+        # Without a crop, frontage lots on the outside of the ring remain valid.
+        assert not any(0 < x < 510 and -410 < z < 0 for x, z in m.lot_index(root)["c"])
+        print("OK Advanced block subdivision, zoning, cache, water and roundabout")
 print("OK", hou.applicationVersionString(), "GIS modes, obstacles, loops, manual join and continuous paving")

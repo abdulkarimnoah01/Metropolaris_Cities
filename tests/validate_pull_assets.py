@@ -11,7 +11,7 @@ from pxr import Usd, UsdGeom
 
 app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 otls = Path(os.getenv("METROPOLARIS_OTLS_DIR", Path(__file__).resolve().parents[1] / "otls"))
-version = os.getenv("METROPOLARIS_CITY_VERSION", "1.48")
+version = os.getenv("METROPOLARIS_CITY_VERSION", "1.49")
 hou.hda.installFile(str(otls / f"metropolaris_city_{version}.hda"), change_oplibraries_file=False)
 n = hou.node("/stage").createNode(f"metropolaris::city::{version}")
 n.setParms(dict(plan_source="grid", street_pattern="grid", grid_sizex=300, grid_sizey=300,
@@ -100,6 +100,8 @@ with TemporaryDirectory() as tmp:
         assert {it[1] for it in items} == {names[k] for k in expected}, layer
     for key in ("trees", "vehicles", "lights", "people"):
         assert {it[1] for it in m._LOT_CACHE["street"][key]} == {names["Two"]}, key
+    trees = m._LOT_CACHE["street"]["trees"]
+    assert trees and all(x == y == z and 5 / 7 <= y <= 9 / 7 for *_, (x, y, z) in trees)
     pi = UsdGeom.PointInstancer.Get(s, "/World/City/Crowds/Pedestrians")
     assert pi and len(pi.GetPrototypesRel().GetTargets()) == 10
     assert max(pi.GetProtoIndicesAttr().Get(1)) >= 5
@@ -107,6 +109,11 @@ with TemporaryDirectory() as tmp:
     assert not n.evalParm("kzl_files1_1") and n.evalParm("kzl_assets1_1") == "type:sidewalk"
     assert n.stage() and not n.errors()
     assert {it[1] for it in m._LOT_CACHE["kz"]["kz:KZ_001:Second"][1]} == {names["Three"]}
+    pick("trees_pull", [])
+    assert n.stage() and not n.errors()
+    cones = m._LOT_CACHE["street"]["trees"]
+    assert [(i, pos, yaw) for i, _, pos, yaw, _ in trees] == [(i, pos, yaw + m.LIB_YAW) for i, _, pos, yaw, _ in cones]
+    assert all(x == z and x == y * .7 and 5 <= y <= 9 for *_, (x, y, z) in cones)
     assert Path(lib.library_file()).read_bytes() == catalog and n.evalParm("deploy_assets") == snapshot
     hou.hipFile.clear(suppress_save_prompt=True)
 print("OK", hou.applicationVersionString(), "Pull Assets, layer isolation, crowd prototypes and reset")

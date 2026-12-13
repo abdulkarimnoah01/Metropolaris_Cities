@@ -1,6 +1,8 @@
 # Version history
 
-What each release added. The current version is 1.48. Releases are tagged `v<version>`.
+What each release added. The current version is 1.49. Releases are tagged `v<version>`.
+
+**Version 1.49** adds [Advanced City Plan](REFERENCE.md#advanced-city-plan-in-149) for procedural street subdivision and district distribution on GIS imports. Street Trees chosen with Pull Assets use uniform USD model scale. Generated parks share the Vegetation lawn shader, including grass maps and optional scanned surfaces. Embedded cities can find textures beside the scene. City and Building ship for Houdini 22 and 20.5.
 
 **Version 1.48** adds OSM adaptation, automatic street repairs, two-click Connect Roads and full-map detailed GIS paving with lightweight viewport proxies. Pull Assets supports individual Key Zone and Vegetation layers, Dressing and Crowds. Includes the 1.47 development fixes for industrial Match fallback and frame rates other than 24 fps. City and Building ship for Houdini 22 and 20.5. Existing versioned demos keep their saved definitions.
 

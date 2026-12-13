@@ -15,7 +15,13 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 *Lower and mid Manhattan, 21,263 buildings, rendered in Karma from one Solaris scene.*
 *Buildings: the KitBash3D Manhattan kit (not included). The streets, parks, districts and the 36 extra buildings are generated.*
 
-## What's new in 1.48
+## What's new in 1.49
+
+- **Advanced City Plan** repairs imported roads, divides oversized blocks and automatically places downtown, commercial, residential, industrial and park districts. [Adjust the layout](docs/REFERENCE.md#advanced-city-plan-in-149) before deploying assets.
+- **Street Trees** picked with Pull Assets now use the same uniform sizing as deployed trees. Reset any manual per-axis correction you added for this issue.
+- **Generated parks** now use the same textured grass as drawn vegetation areas in Karma. Adjust **Vegetation → Lawn** for both. Zone Plan keeps district colors.
+
+### Also available since 1.48
 
 - Load a GeoJSON map in **Plan** and choose **OSM Adaptation → Full City Plan** to connect streets and regenerate parcels. **Connect Roads** joins two picked locations in Edit Mode.
 - On level GIS maps, **Automatic** now builds detailed sidewalks across the whole import. Use **Proxy** in Solaris for layout and **Render** in Karma for beveled slabs, curbs and hardware.
@@ -27,11 +33,11 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 
 [Open the new Midtown scene](h22/metropolaris_manhattan_live_v004.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
 
-The existing v004 scene retains City 1.46. Create a 1.48 City to try the new features. The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. All six sections use the amber HUD. The City node generates the sidewalks. Use **Plan & Layout → Roads / Streets → Sidewalk Detail** to move the focus area or extend it to the whole city. Use **Proxy** in the viewport and **Render** in Karma for beveled paving, tactile panels and grates.
+The existing v004 scene retains City 1.46. Create a 1.49 City to try the new features. The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. All six sections use the amber HUD. The City node generates the sidewalks. Use **Plan & Layout → Roads / Streets → Sidewalk Detail** to move the focus area or extend it to the whole city. Use **Proxy** in the viewport and **Render** in Karma for beveled paving, tactile panels and grates.
 
-## Interactive shortcuts in v1.48
+## Interactive shortcuts in v1.49
 
-Select a v1.48 City node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once.
+Select a v1.49 City node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once.
 Use **J** for Traffic or **C** for Crowds. **Esc** cancels a draft first, then exits Edit Mode. Press **Shift+F9** to show or hide the HUD.
 [Full shortcut list](docs/REFERENCE.md#interactive-shortcuts-in-146)
 
@@ -56,13 +62,13 @@ The Battery to 120th Street, from OpenStreetMap, built with the city HDA and nat
 
 ## What is inside
 
-- **Metropolaris City** (`metropolaris::city::1.48`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
+- **Metropolaris City** (`metropolaris::city::1.49`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
   GeoJSON file or a Blueprint. Terrain, zoning, parcels, buildings, street dressing, utilities, lookdev, atmosphere, camera
   culling and level of detail, versioned publishes.
-- **Metropolaris Building** (`metropolaris::building::1.48`, SOP): a detailed building from native SOP nodes and one VEX
+- **Metropolaris Building** (`metropolaris::building::1.49`, SOP): a detailed building from native SOP nodes and one VEX
   wrangle, exported as a USD model for the city's Asset Library.
 
-Highlights of version 1.48
+Highlights of version 1.49
 
 - **Crowds** adds a pedestrian section and a dedicated viewport HUD. Press **C** in Edit Mode to change the population, paint local demand and inspect walking routes. Intelligent mode checks signals and vehicle paths at crossings.
 - Open the [Houdini 22 crowd demo](h22/metropolaris_crowds_v003.hip) for 320 pedestrians and Standard traffic. The scene uses animated proxies. The [Crowds guide](docs/CROWDS.md) explains how to build a local Electra library and retarget your own FBX clips.

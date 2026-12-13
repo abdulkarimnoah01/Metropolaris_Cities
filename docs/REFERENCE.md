@@ -3,6 +3,47 @@
 Every feature, tab and tool of the two assets. Start with the [README](../README.md); the Manhattan case study is in [MANHATTAN_CASE_STUDY.md](MANHATTAN_CASE_STUDY.md).
 
 
+## Advanced City Plan in 1.49
+
+On a copy of a GIS City, select **Plan → OSM Adaptation → Advanced City Plan**. This mode
+repairs ground roads, generates local streets inside oversized closed blocks, and distributes
+urban districts before Match places buildings. Existing modes and the source GeoJSON stay intact.
+As with Full, changing the street network can change lot IDs. Check existing overrides and shot caches.
+
+- Set **Target Block Size** in metres. Smaller values create more opportunities for streets.
+  Zero skips subdivision. **Connect Gaps Up To** and **Link Crop Exits** control repairs separately.
+  A crop street may follow the edge of a clipped park. Check inferred roads against the source.
+- **Downtown Center** is a fraction across and down the map from its northwest corner.
+  **Secondary Downtown** favors a well-connected outer junction on maps at least 600 m across
+  both axes. Choose a side, leave it automatic or turn it off. Existing height anchors take priority.
+- Adjust **Skyscraper Core**, **Parks** and **Industry** under Districts. **Industrial Edge**
+  places industry near the chosen fringe. Commercial buildings line major streets, surround the
+  centers and fill undersized tower lots. Residential buildings fill the remaining urban districts.
+  Explicit source zones and artist edits take priority. The advanced distribution replaces the
+  usual automatic suburban and farm rings. Lot Frontage and Lot Depth control parcel density.
+  **Large Lot Blocks** doubles these dimensions for a seeded share of blocks to accommodate
+  bigger models. Set it to zero for consistent parcel sizing. This choice does not depend on
+  which assets are installed.
+- Choose **Match** and deploy a categorized asset library. Use Master Park for unassigned parks.
+  Switching modes leaves the saved asset selection, traffic, crowds and planting controls alone.
+  Inspect **metropolaris:adaptation** for repairs, secondary streets, components and loose ends.
+  Street counts include sections split at junctions. Connectivity concerns the ground graph,
+  and does not guarantee a valid driving route in both directions.
+
+## Street trees and lawns in 1.49
+
+Use **Dressing → Scatter Layer Assets → Street Trees → Pull Assets** to select tree models.
+Their original proportions are preserved. The seeded multiplier ranges from 5/7 to 9/7
+before Variation. When upgrading a node that compensated for the old placeholder size,
+reset only that correction in the Street Trees variation settings. Artist overrides still win.
+
+**Vegetation → Lawn → Grass Texture** controls both generated parks and drawn green areas.
+In Karma, leave Grass Surface empty for the bundled maps. Grass Tile sets the repeat in metres.
+The optional scanned surfaces apply to both kinds of lawn. Turn Grass Texture off for flat green.
+Zone Plan retains district colors and Clay keeps its neutral shading. The proxy viewport can show
+a solid display color. For embedded nodes, keep the textures/street and textures/grass folders
+beside the HIP or use the installed package.
+
 ## Map and scatter controls in 1.48
 
 **Plan → OSM Adaptation** applies only to the GIS input. Original leaves the source layout intact.
@@ -273,7 +314,7 @@ categories replace palettes and Deploy places them. The remaining steps are 1 Bo
 
 ### Interactive shortcuts in 1.46
 
-Select a `metropolaris::city::1.48` node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once. While **EDIT ON** is visible, use the keys below without a prefix. Press **F6** again or click the same button to restore native shortcuts. **Esc** cancels a draft, stroke or picker first, then leaves Edit Mode. The clickable HUD works in either mode. Press **Shift+F9** to show or hide the HUD.
+Select a `metropolaris::city::1.49` node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once. While **EDIT ON** is visible, use the keys below without a prefix. Press **F6** again or click the same button to restore native shortcuts. **Esc** cancels a draft, stroke or picker first, then leaves Edit Mode. The clickable HUD works in either mode. Press **Shift+F9** to show or hide the HUD.
 
 | Key | Tool | Key | Tool |
 |---|---|---|---|

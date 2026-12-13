@@ -170,7 +170,85 @@ def join_components(roads, reach, barriers, limit, blocked):
     return added
 
 
-def adapt(features, mode, gap, keep, clearance, crop=None):
+def street_sections(roads, adj):
+    """Expose shared junctions as street ends while retaining source order and direction."""
+    for feature, coords in roads:
+        start = 0
+        for i in range(1, len(coords)):
+            if i == len(coords) - 1 or len(adj[coords[i]]) > 2:
+                yield feature, coords[start:i+1]
+                start = i
+
+
+def secondary_streets(roads, size, barriers, limit, blocked):
+    """Bisect oversized enclosed blocks along local axes. Every cut must meet two streets."""
+    if size <= 0:
+        return roads, 0
+    size = max(65., size)
+    avoid = geo.STRtree(barriers)
+    total = 0
+    # Bound the work even on very sparse regional imports.
+    for _ in range(8):
+        adj, _, _ = graph(roads)
+        lines = [geo.LineString(c) for _, c in street_sections(roads, adj)]
+        faces = geo.get_parts(geo.polygonize(lines))
+        junctions = geo.STRtree([geo.Point(p) for p in adj if len(adj[p]) != 2 or p in blocked])
+        new = []
+        for poly in faces[geo.area(faces) > size * size]:
+            rect = poly.minimum_rotated_rectangle
+            edges = np.diff(rect.exterior.coords, axis=0)[:2]
+            lengths = np.linalg.norm(edges, axis=1)
+            if min(lengths) < size * .56:
+                continue
+            center = np.array(poly.centroid.coords[0])
+            span = sum(lengths)
+            chosen = None
+            for axis in np.argsort(lengths):
+                if lengths[1-axis] < size:
+                    continue
+                along = edges[axis] / lengths[axis]
+                across = edges[1-axis]
+                for offset in (0., -.14, .14, -.26, .26):
+                    mid = center + offset * across
+                    ray = geo.LineString([mid - span * along, mid + span * along])
+                    for cut in geo.get_parts(poly.intersection(ray)):
+                        if cut.geom_type != "LineString" or cut.length < size * .45:
+                            continue
+                        if not poly.contains(cut.interpolate(.5, normalized=True)):
+                            continue
+                        if limit is not None and not limit.covers(cut):
+                            continue
+                        if len(avoid.query(cut, predicate="intersects")):
+                            continue
+                        ends = geo.points([cut.coords[0], cut.coords[-1]])
+                        if junctions.query(ends, predicate="dwithin", distance=12).size:
+                            continue
+                        # Reject slivers along a street or the narrow tip of an irregular block.
+                        inset = cut.interpolate([.25, .5, .75], normalized=True)
+                        if min(geo.distance(inset, poly.boundary)) < size * .11:
+                            continue
+                        a, b = map(point, (cut.coords[0], cut.coords[-1]))
+                        score = cut.length - abs(offset) * size
+                        if chosen is None or score > chosen[0]:
+                            chosen = score, a, b
+                    if chosen:
+                        break
+                if chosen:
+                    break
+            if chosen:
+                _, a, b = chosen
+                key = hashlib.sha1(repr((a, b)).encode()).hexdigest()[:12]
+                new.append((dict(id="gis_infill_" + key, src="adapt:infill:" + key, kind="road",
+                                 props={"highway": "residential", "width": 7.2, "parking:both": "no"}), [a, b]))
+        if not new:
+            break
+        roads = split(roads + new)
+        total += len(new)
+    return roads, total
+
+
+def adapt(features, mode, gap, keep, clearance, crop=None, block_size=125.):
+    rebuild = mode in ("full", "advanced")
     roads, retained, obstacles, boundaries = [], [], [], []
     parks = []
     blocked = set()
@@ -188,9 +266,9 @@ def adapt(features, mode, gap, keep, clearance, crop=None):
             continue
         if kind == "road" and coords:
             blocked.update([coords[0], coords[-1]])
-        if mode == "full" and kind == "walkway" and not special:
+        if rebuild and kind == "walkway" and not special:
             continue
-        if mode == "full" and kind == "footprint" and not keep:
+        if rebuild and kind == "footprint" and not keep:
             continue
         if kind in ("boundary", "water", "footprint", "protected", "nobuild") or (kind == "zone" and props.get("zone") == "park"):
             if len(coords) >= 3:
@@ -203,18 +281,28 @@ def adapt(features, mode, gap, keep, clearance, crop=None):
                     obstacles.append(poly.buffer(clearance))
         if kind == "rail" and not special and len(coords) > 1:
             obstacles.append(geo.LineString(coords).buffer(clearance + 2))
-        retained.append(f)
+        retained.append(dict(f, kind="nobuild") if mode == "advanced" and kind == "protected" else f)
     if not roads:
         return dict(features=features, report=dict(mode=mode, perimeter=0, roads=0, links=0,
                                                    componentsBefore=0, components=0, looseBefore=0, looseEnds=0))
+    if mode == "advanced":
+        circles = [geo.LineString(c) for f, c in roads if f["props"].get("junction") == "roundabout"]
+        if circles:
+            for i, island in enumerate(geo.get_parts(geo.polygonize(circles))):
+                # Keep the ring available to incoming streets while reserving the island.
+                obstacles.append(island.buffer(-.01))
+                retained.append(dict(id="gis_island_%d" % i, kind="nobuild", src="adapt:roundabout",
+                                     props={}, pts=[(x, None, z) for x, z in list(island.exterior.coords)[:-1]]))
     perimeter = 0
-    if mode == "full" and crop and not boundaries and roads:
+    if rebuild and crop and not boundaries and roads:
         extent = geo.box(*crop)
         boundaries.append(extent)
         ring = list(extent.exterior.coords)[:-1]
         retained.append(dict(id="gis_crop", kind="boundary", src="adapt:crop", props={},
                              pts=[(x, None, z) for x, z in ring]))
         edge = extent.boundary
+        # An existing park clipped to the crop may share its edge with the perimeter.
+        # Interior links and block cuts still exclude the buffered park.
         if obstacles:
             edge = edge.difference(geo.union_all(obstacles))
         if edge.geom_type == "MultiLineString":
@@ -249,11 +337,14 @@ def adapt(features, mode, gap, keep, clearance, crop=None):
             break
         repairs += len(new)
         final = split(final + new)
-    if mode == "full":
+    if rebuild:
         new = join_components(final, gap, obstacles + parks, limit, blocked)
         if new:
             repairs += len(new)
             final = split(final + new)
+    if mode == "advanced":
+        final, added = secondary_streets(final, block_size, obstacles + parks, limit, blocked)
+        final = list(street_sections(final, graph(final)[0]))
     used = collections.Counter()
     out = []
     for f, coords in final:
@@ -265,6 +356,8 @@ def adapt(features, mode, gap, keep, clearance, crop=None):
     adj, _, count = graph(final)
     report = dict(mode=mode, perimeter=perimeter, roads=len(out), links=repairs, componentsBefore=before, components=count,
                   looseBefore=loose, looseEnds=sum(len(a) == 1 for a in adj.values()))
+    if mode == "advanced":
+        report["secondaryStreets"] = added
     return dict(features=retained + out, report=report)
 
 
