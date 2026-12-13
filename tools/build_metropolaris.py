@@ -1,4 +1,4 @@
-"""Build otls/metropolaris_city_1.46.hda from src/, plus the demo HIP and published USD. Run with hython.
+"""Build otls/metropolaris_city_1.48.hda from src/, plus the demo HIP and published USD. Run with hython.
 
     hython tools/build_metropolaris.py
 """
@@ -20,8 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\",
 # otls/ beside the HIP: Houdini scans $HIP/otls on load, so the project folder can move
 # METROPOLARIS_OTLS_DIR builds into another folder (e.g. otls/h20.5 with an older Houdini) and skips the demo files
 OTLS = os.environ.get("METROPOLARIS_OTLS_DIR", "").replace("\\", "/") or ROOT + "/otls"
-HDA = OTLS + "/metropolaris_city_1.46.hda"
-ATMO_LAYER = "metropolaris::atmolayer::1.46"  # stored in HDA beside the city
+HDA = OTLS + "/metropolaris_city_1.48.hda"
+ATMO_LAYER = "metropolaris::atmolayer::1.48"  # stored in HDA beside the city
 HIP = ROOT + "/metropolaris_demo_v003.hip"
 PY = hou.scriptLanguage.Python
 
@@ -86,6 +86,10 @@ def _vegetation():
              menu("vl_type#_#", "Type", m.VEG_TYPES, tuple(x.title() for x in m.VEG_TYPES),
                   "The Library type of its plants (Park category: tree, shrub, flower, grass, rock, hedge). With Deploy on, the "
                   "Library's Park assets of this type; else the built-in plant.", d=m.VEG_TYPES.index(VL["type"])),
+             hou.ButtonParmTemplate("vl_pull#_#", "Pull Assets...", script_callback_language=PY,
+                                    script_callback="hou.phm().pull_veg_assets(kwargs['node'], kwargs['parm'].name().replace('_pull', '_files'))",
+                                    help="Pick models for just this layer. Clear the selection to use the Park type again."),
+             txt("vl_files#_#", "Layer Assets", "", "Selected USD paths for this layer only.", is_hidden=True),
              flt("vl_density#_#", "Density", VL["density"], 0, 100, "Plants per 100 m2 before spacing, edge and clumping thin "
                  "them. A higher density only adds plants: the ones there stay."),
              flt("vl_spacing#_#", "Spacing", VL["spacing"], 0, 30, "Metres. No two plants of this layer closer."),
@@ -207,9 +211,22 @@ KZ_LABEL = dict(smin="Scale Min", smax="Scale Max", noise_size="Noise Size", clu
 KZ_MENUS = dict(kind=m.KZ_KINDS, target=m.KZ_TARGETS, mode=m.KZ_MODES)
 
 
+def pull_button(prefix, label="Pull Assets...", suffix=""):
+    return hou.ButtonParmTemplate(prefix + "_pull" + suffix, label, script_callback_language=PY,
+        script_callback="hou.phm().pull_assets(kwargs['node'], kwargs['parm'].name().replace('_pull', '_files'))",
+        help="Choose USD models for this layer only. Clear selection and apply to restore the layer defaults.")
+
+
+def scatter_picker(prefix, label):
+    return (pull_button(prefix, label + "  /  Pull Assets..."),
+            hidden(txt(prefix + "_files", label + " Assets", "", "Direct USD paths for this layer.")))
+
+
 def _kz_layer_parm(k):
     d, lbl = m.KZ_LAYER[k], KZ_LABEL.get(k, k.replace("_", " ").title())
     name = "kzl_%s#_#" % k
+    if k == "files":
+        return hidden(txt(name, "Layer Assets", "", "Explicit USD paths. Clear Pull Assets to use the Assets query."))
     if k in KZ_MENUS:
         return menu(name, lbl, KZ_MENUS[k], tuple(x.title() for x in KZ_MENUS[k]), KZ_HELP[k], d=KZ_MENUS[k].index(d))
     if isinstance(d, bool):
@@ -229,7 +246,8 @@ def _keyzones():
     def btn(name, label, call, h, join=True):
         return hou.ButtonParmTemplate(name, label, script_callback="hou.phm().veg_say(hou.phm().%s)" % call, script_callback_language=PY,
                                       help=h, join_with_next=join)
-    layer = tuple(_kz_layer_parm(k) for k in m.KZ_LAYER)
+    layer = tuple(p for k in m.KZ_LAYER for p in
+                  ((_kz_layer_parm(k), pull_button("kzl", suffix="#_#")) if k == "assets" else (_kz_layer_parm(k),)))
     zone = (hidden(txt("kz_id#", "Id", "", "The zone's stable id (KZ_001 ...): its boundary, masks and hand edits follow it.")),
             txt("kz_name#", "Name", "", "The zone's name."),
             menu("kz_type#", "Type", tuple(m.KZ_TYPES), tuple(x.replace("_", " ").title() for x in m.KZ_TYPES),
@@ -816,6 +834,19 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
            txt("gis_file", "GIS File", "", "Optional GeoJSON (EPSG:4326 or local_m) merged with the plan. See docs/SCHEMA.md. "
                "Get Map From OpenStreetMap makes one without any setup. A map of tiles (a big area: index.json of its folder) is read "
                "tile by tile.", **FILE),
+           _bp_button("osm_connect", "Connect Roads", "connect_mode(kwargs['node'])",
+                      "In Edit Mode click two ground streets. Open ends are red. The second click builds a road."),
+           menu("osm_adapt", "OSM Adaptation", ("off", "clean", "full"),
+                ("Original", "Clean + Connect", "Full City Plan"),
+                "Clean nodes ground crossings and repairs gaps. Full also replaces ground footpaths and imported buildings "
+                "with procedural parcels, using automatic zoning when zoning is off. Only the loaded GIS detail is changed."),
+           hide_when(flt("osm_gap", "Connect Gaps Up To", 150, 0, 250,
+                         "Maximum automatic road connection in metres. Zero cleans crossings only."), "{ osm_adapt == off }"),
+           hide_when(hou.ToggleParmTemplate("osm_edge", "Link Crop Exits", default_value=True,
+                     help="Join clipped roads around a downloaded OSM rectangle. Skips protected portions. "
+                          "Independent of the gap distance. Disabled for tiles and plans with a boundary."), "{ osm_adapt != full }"),
+           hide_when(hou.ToggleParmTemplate("osm_keep", "Keep Source Buildings", default_value=False,
+                     help="Reserve original footprint buildings while filling the remaining blocks."), "{ osm_adapt != full }"),
            hou.ToggleParmTemplate("detail_on", "Detail Area", default_value=False,
                                   help="1.35, big maps: build only the Detail Area rectangle in full; every building outside it is a "
                                        "proxy box and its streets are flat ribbons. The Map window sets and moves the rectangle after it "
@@ -851,7 +882,7 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
            flt("sidewalk", "Sidewalk", 3, 0, 10, "Metres between road edge and lots."),
            menu("paving_mode", "Sidewalk Detail", ("auto", "full", "focus", "basic"),
                 ("Automatic", "Full City", "Focus Area", "Basic"),
-                "Rounded curbs, slabs and hardware on level roads. Automatic covers plans up to 1050 m, then centers a 600 m square on the city. Basic keeps the original ribbons."),
+                "Rounded curbs, slabs and hardware on level roads. Automatic details the entire GIS import. For other plans above 1050 m it details the central 600 m. Focus Area limits stonework to a rectangle. Basic keeps the original ribbons."),
            flt("paving_x", "Paving Center X", 0, -5000, 5000, "East coordinate of the detailed area in metres."),
            flt("paving_z", "Paving Center Z", 0, -5000, 5000, "South coordinate of the detailed area in metres."),
            flt("paving_width", "Paving Width", 600, 20, 2000, "Focus area width in metres."),
@@ -1019,6 +1050,8 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
                                   help="Traffic signals on wide streets at junctions, utility cabinets, overhead lines on "
                                        "poles in suburbs, industry and farmland (everywhere but towers and parks in Tokyo), "
                                        "substations on spare industrial lots."),
+           group("g_scatter_assets", "Scatter Layer Assets",
+                 *(p for key, label in m.SCATTER_LABELS.items() for p in scatter_picker(key, label))),
            num("prop_max_tris", "Prop Max Triangles", 8000, 100, 200000, "Kit props heavier than this use proxies instead."),
            txt("lod_camera", "Detail Camera", "", "Camera prim; street-level layers are generated only within their detail "
                "distance of it (e.g. /World/Cameras/Street). Empty = everywhere."),
@@ -1057,16 +1090,16 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
            hide_unless(flt("ia_snap", "Snap Distance", 10, 0, 100, "Road Draw: a click this close to a street "
                            "end or junction lands on it, else this close to a street lands on the street (a T-junction). 0: no "
                            "snapping."), "road"),
-           hide_unless(menu("ia_road_type", "Draw", ("road", "bridge", "interchange", "shore", "rail"),
-                            ("Road", "Bridge", "Interchange", "Shore", "Railway"),
+           hide_unless(menu("ia_road_type", "Draw", ("road", "bridge", "interchange", "shore", "rail", "connect"),
+                            ("Road", "Bridge", "Interchange", "Shore", "Railway", "Connect Roads"),
                             "What the Road tool draws (1.36): a road of the Road Class; a bridge (the deck climbs at 6 % from both "
                             "ends to Height, on pillars); a multi-level interchange (a click places it, drag to turn it); a shore "
                             "(a coast with a sand beach and the sea on one side, or all round); 1.37: a railway (a ballast bed 4.4 m wide "
-                            "with two rails and sleepers)."), "road"),
+                            "with two rails and sleepers). Connect Roads: click two ground streets to join them."), "road"),
            hide_when(menu("ia_road_mode", "Line Mode", ("points", "freehand", "bezier"), ("Points", "Freehand", "Bezier"),
                           "How a road, bridge or shore is drawn (1.36): Points (click, Enter finishes), Freehand (drag a stroke; it "
                           "is simplified and smoothed) or Bezier (click an anchor, drag to pull its handle, Enter finishes)."),
-                     "{ ia_mode != road ia_mode != rail } { ia_mode == road ia_road_type == interchange }"),
+                     "{ ia_mode != road ia_mode != rail } { ia_mode == road ia_road_type == interchange } { ia_mode == road ia_road_type == connect }"),
            hide_unless(hou.ToggleParmTemplate("ia_grid_snap", "Grid Snap", default_value=False,
                                               help="Snap each point to the cell grid of the Blueprint boundary (100 m by default), "
                                                    "for roads, bridges, shores and railways."), "road", "rail"),
@@ -1260,6 +1293,7 @@ ptg = hou.ParmTemplateGroup((
             flt("crowd_radius", "Zone Radius (m)", 30, 3, 200, "Radius of the next local population edit."),
             flt("crowd_weight", "Zone Demand", 3, 0, 10, "Relative spawn probability. Zero excludes initial positions."),
             txt("crowd_zones", "Population Zones", "[]", "Local demand circles [x,z,radius,weight]. Last painted wins."),
+            *scatter_picker("crowd", "Crowds"),
             txt("crowd_library", "Electra Pose Library", "", "Local USD generated by tools/build_electra.py. Empty uses articulated proxies.", **FILE),
             hou.ToggleParmTemplate("crowd_graph", "Show Walk Network", default_value=False, help="Guide lines for walks and crossings."),
             txt("crowd_cache", "Crowd Cache Folder", "", "Optional USD shot cache. Empty keeps the latest layer in memory.",
@@ -1381,7 +1415,7 @@ out = sub.node("output0") or sub.createNode("output", "output0")
 out.setInput(0, over)
 sub.layoutChildren()
 
-node = sub.createDigitalAsset(name="metropolaris::city::1.46", hda_file_name=HDA, description="Metropolaris",
+node = sub.createDigitalAsset(name="metropolaris::city::1.48", hda_file_name=HDA, description="Metropolaris",
                               min_num_inputs=0, max_num_inputs=1, ignore_external_references=True, create_backup=False)
 d = node.type().definition()
 d.setParmTemplateGroup(ptg)
@@ -1394,10 +1428,12 @@ d.setExtraFileOption("PythonModule/IsPython", True)
 abi = "cp%d%d" % sys.version_info[:2]
 wheel = Path(ROOT, "vendor", "shapely-2.1.2-%s-%s-win_amd64.whl" % (abi, abi)).read_bytes()
 expected = {"cp310": "1d0bfb4b8f661b3b4ec3565fa36c340bfb1cda82087199711f86a88647d26b2f",
+            "cp311": "c64d5c97b2f47e3cd9b712eaced3b061f2b71234b3fc263e0fcf7d889c6559dc",
             "cp313": "ca2591bff6645c216695bdf1614fca9c82ea1144d4a7591a466fef64f28f0715"}
 if hashlib.sha256(wheel).hexdigest() != expected[abi]:
     raise RuntimeError("Unexpected paving runtime checksum")
 d.addSection("PavingRuntime", base64.b64encode(wheel).decode("ascii"))
+d.addSection("OSMPlanner.py", Path(ROOT, "src", "osm_adapt.py").read_text(encoding="utf8"))
 d.addSection("PavingPlanner.py", Path(ROOT, "src", "city_paving_plan.py").read_text(encoding="utf8"))
 with open(ROOT + "/fixtures/plan_drawn.geojson", encoding="utf-8") as fh:
     d.addSection("demo_plan.geojson", fh.read())

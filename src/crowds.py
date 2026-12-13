@@ -174,14 +174,22 @@ def crowd_motion(walks, edges, count, seed, speed, hour, mode, frames, fps, phas
         yield frame, positions, rotations, poses, states
 
 
-def crowd_shapes(stage, base, library, frames, fps):
+def crowd_shapes(stage, base, library, frames, fps, files=()):
     paths = []
-    for i in range(5):
+    for i in range(len(files) * 5 if files else 5):
+        shape, phase = divmod(i, 5)
         path = base + "/Shapes/P%d" % i
         paths.append(path)
         UsdGeom.Xform.Define(stage, path)
         proxy = UsdGeom.Xform.Define(stage, path+"/Guide")
-        if library:
+        if files:
+            proxy.CreatePurposeAttr("proxy")
+            render = UsdGeom.Xform.Define(stage, path+"/Asset")
+            render.CreatePurposeAttr("render")
+            ref = stage.OverridePrim(path+"/Asset/Model")
+            ref.GetReferences().AddReference(files[shape])
+            ref.SetInstanceable(True)
+        elif library:
             proxy.CreatePurposeAttr("proxy")
             render = UsdGeom.Mesh.Define(stage, path+"/Body")
             render.CreatePurposeAttr("render")
@@ -199,8 +207,8 @@ def crowd_shapes(stage, base, library, frames, fps):
             cap.AddTranslateOp().Set(Gf.Vec3d(side*(.21 if y>1 else .09), y, 0))
             if side:
                 op = cap.AddRotateXOp()
-                for f in frames if i else frames[:1]:
-                    op.Set(side*(23 if y<1 else -18)*math.sin(math.tau*((f-frames[0])/fps+(i-1)/4)) if i else 0., f)
+                for f in frames if phase else frames[:1]:
+                    op.Set(side*(23 if y<1 else -18)*math.sin(math.tau*((f-frames[0])/fps+(phase-1)/4)) if phase else 0., f)
                 cap.AddTranslateOp(opSuffix="pivot").Set(Gf.Vec3d(0,-length/2,0))
     return paths
 
@@ -222,6 +230,9 @@ def cook_crowds(lop):
         return
     fps = hou.fps()
     frames = [start] if mode=="static" else list(range(start,end,stride))+[end]
+    files = [f for f in json.loads(node.evalParm("crowd_files") or "[]") if os.path.isfile(f)]
+    if files:
+        library = ""
     if library:
         library = os.path.abspath(library).replace(chr(92), "/")
         lib = Usd.Stage.Open(library) if os.path.isfile(library) else None
@@ -269,7 +280,7 @@ def cook_crowds(lop):
                         (x, _, z), _ = edge.pose(min(edge.length,k*.45))
                         cells.add((math.floor(x),math.floor(z)))
         conflicts = crowd_conflicts(city, frames, cells)
-    key = hashlib.sha256(repr((5,zones,people,root,roads,width,mode,count,seed,speed,hour,stride,library,debug,frames,fps,phase,standard,
+    key = hashlib.sha256(repr((6,files,zones,people,root,roads,width,mode,count,seed,speed,hour,stride,library,debug,frames,fps,phase,standard,
                               os.stat(library).st_mtime_ns if library else 0,conflicts)).encode()).hexdigest()
     filename = os.path.join(folder, "crowds_"+key+".usdc") if folder else None
     cached = node.cachedUserData("crowd_shot")
@@ -286,7 +297,7 @@ def cook_crowds(lop):
         shot.OverridePrim(path).CreateAttribute("visibility",Sdf.ValueTypeNames.Token).Set("invisible")
     base = root+"/Crowds"
     pi = UsdGeom.PointInstancer.Define(shot, base+"/Pedestrians")
-    pi.CreatePrototypesRel().SetTargets(crowd_shapes(shot,base+"/Pedestrians",library,frames,fps))
+    pi.CreatePrototypesRel().SetTargets(crowd_shapes(shot,base+"/Pedestrians",library,frames,fps,files))
     state = pi.GetPrim().CreateAttribute("metropolaris:activity", Sdf.ValueTypeNames.IntArray)
     for frame, points, turns, poses, states in crowd_motion(walks,edges,count,seed,speed,hour,mode,frames,fps,max(5.,phase),standard,conflicts,width,zones):
         if frame==start:
@@ -294,6 +305,8 @@ def cook_crowds(lop):
             pi.CreateScalesAttr([(v,v,v) for v in [random.Random("%s:height:%s"%(seed,i)).uniform(.98,1.14) for i in range(len(points))]])
         pi.CreatePositionsAttr().Set(points,frame)
         pi.CreateOrientationsAttr().Set(turns,frame)
+        if files:
+            poses = [int(pose) + 5*(index % len(files)) for index,pose in enumerate(poses)]
         pi.CreateProtoIndicesAttr().Set(poses,frame)
         state.Set(states,frame)
         if not points:

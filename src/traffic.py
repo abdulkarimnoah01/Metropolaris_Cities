@@ -268,7 +268,7 @@ def cook_traffic(lop):
     # Hash only lane and placement inputs. A lighting or building edit can reuse the shot.
     cache_dir = node.evalParm("traffic_cache").strip()
     sidewalk = node.evalParm("sidewalk")
-    signature = hashlib.sha256(repr((5, root, mode, start, end, speed, phase, seed, stride, fps, sidewalk)).encode())
+    signature = hashlib.sha256(repr((6, root, mode, start, end, speed, phase, seed, stride, fps, sidewalk)).encode())
     signature.update(data.encode())
     sources = []
     tiles = city.GetChild("Tiles")
@@ -309,6 +309,8 @@ def cook_traffic(lop):
     graph = traffic_graph(json.loads(data), sidewalk)
     layer = loputils.createPythonLayer(lop)
     shot = Usd.Stage.Open(layer)
+    # Otherwise USD rescales frame numbers from the default 24 fps on composition.
+    shot.SetTimeCodesPerSecond(fps)
     batches, drivers, signals = [], [], []
     for prim, pi, kind, names, xf in sources:
         positions = pi.GetPositionsAttr().Get()

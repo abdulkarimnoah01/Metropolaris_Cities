@@ -4,6 +4,7 @@
 # section_hud_overlay.py. Plan / Layout keeps the HUD of hud_overlay.py; Key Zones, Vegetation and Atmosphere get a section HUD.
 # ASCII only (the module stays ASCII).
 import re
+import json
 
 SECTIONS = ("plan", "keyzones", "vegetation", "atmosphere", "traffic", "crowds")
 SECTION_LABELS = {"plan": "Plan / Layout", "keyzones": "Key Zones", "vegetation": "Vegetation", "atmosphere": "Atmosphere", "traffic": "Traffic", "crowds": "Crowds"}
@@ -35,6 +36,7 @@ def kz_hud_state(zones, sel, bounds, tool):
         out["zone"] = {"id": zone["id"], "name": zone.get("name") or zone["id"], "on": bool(zone.get("on", True)), "lock": bool(zone.get("lock")),
                        "saved": bool(zone.get("saved")), "overlap": zone.get("overlap", "add"), "detail": zone.get("detail", "hero"),
                        "layers": [{"j": j, "name": L["name"], "on": bool(L.get("on", True)), "solo": bool(L.get("solo")), "lock": bool(L.get("lock")),
+                                   "selected": json.loads(L.get("files") or "[]"),
                                    "assets": [t for t in re.split(r"[\s,;]+", L.get("assets", "")) if t], "target": L.get("target", "sidewalk"),
                                    "mode": L.get("mode", "procedural"), "kind": L.get("kind", "asset"),
                                    "values": {k: L.get(k) for k in ("spacing", "density", "smin", "smax", "yaw", "seed")}}
@@ -103,6 +105,7 @@ def kz_layer_assets(node, i, j, tokens):
     if any(re.search(r"[\s,;]", t) for t in tokens):
         raise ValueError("an asset token has no spaces: %r" % (tokens,))
     with hou.undos.group("Metropolaris Key Zone Assets"):
+        _kz_layer_parm(node, i, j, "files").set("")
         _kz_layer_parm(node, i, j, "assets").set(" ".join(tokens) or "type:" + L["target"])
     return "%s: %d assets" % (L["name"], len(tokens))
 
@@ -232,6 +235,7 @@ def veg_hud_state(areas, sel, groups, group_of, master_on, tool="pick", assets_o
     if grp:
         veg["group"] = {"gi": gi, "id": grp["id"], "name": grp["name"],
                         "layers": [{"j": j, "name": L["name"], "type": L["type"], "on": bool(L["on"]), "assets": int((assets_of or {}).get(L["type"], 0)),
+                                    "selected": json.loads(L.get("files") or "[]"),
                                     "values": {k: L[k] for k in ("density", "spacing", "smin", "smax", "turn", "seed")}}
                                    for j, L in enumerate(grp["layers"], 1)]}
         out["status"] = "%d area%s in %s: choose Assets and Type for a layer" % (len(sel), "" if len(sel) == 1 else "s", grp["name"])
@@ -300,57 +304,6 @@ def veg_layer_set(node, gi, j, key, value):
         except Exception as exc:
             raise ValueError("%s: %s" % (key, exc))
     return "%s: %s %s" % (L["name"], key, value)
-
-
-def veg_picker_items(source, vtype, query="", category="Park", lib=None, gallery=None):
-    """Thumbnails for a park layer's assets, as kz_picker_items: source 'library' lists the Park assets of type `vtype` (`category` 'Park':
-    the ones the layer already draws) or, for '', every Park asset and every asset the city never places (category Other or an older one),
-    which Use makes Park `vtype` assets; the district and Street Dressing assets are never listed (Use would take them out of their district).
-    'gallery' lists the Solaris Asset Gallery. Items that are Park assets of `vtype` are marked "in_use"."""
-    import os
-    words = str(query).lower().split()
-    found = []
-    try:
-        lib = lib or __import__("metropolaris_library")
-        if source == "library":
-            folder = lib.library_dir()
-            for a in lib.load_library()["assets"]:
-                where, typ = lib.asset_placement(a)
-                in_use = (where, typ) == ("park", vtype)
-                if where not in ("park", None) or category == "Park" and not in_use:
-                    continue
-                thumb = os.path.join(folder, a["thumb"]) if a.get("thumb") and not os.path.isabs(a["thumb"]) else a.get("thumb", "")
-                found.append({"id": a["id"], "name": a["name"], "file": a["file"], "thumb": thumb if thumb and os.path.isfile(thumb) else "",
-                              "tags": list(a.get("tags", ())), "category": a.get("category") or "", "token": "", "source": "library",
-                              "usable": os.path.isfile(a["file"]), "in_use": in_use})
-        elif source == "gallery":
-            src = gallery if gallery is not None else hou.ui.sharedAssetGalleryDataSource(None)
-            for g in lib.gallery_assets(src):
-                found.append({"id": g["id"], "name": g["name"], "file": g["file"], "thumb": g["thumb"] or "", "tags": g["tags"], "category": "Gallery",
-                              "token": "", "source": "gallery", "usable": os.path.isfile(g["file"]), "in_use": False})
-    except Exception:
-        return []
-    return sorted((f for f in found if all(w in " ".join([f["name"], " ".join(f["tags"]), os.path.basename(f["file"])]).lower() for w in words)),
-                  key=lambda f: f["name"].lower())
-
-
-def veg_pick_assets(node, gi, j, items, lib=None, gallery=None):
-    """The picker's Use button for a park layer: the ticked items become Library Park assets of the layer's type (a gallery asset is added as
-    Park, a Library asset gets category Park and the type), then the Library is deployed, so every layer of that type draws them."""
-    m = node.hdaModule()
-    lib = lib or m.library_module()
-    vtype = _veg_layer_dict(node, gi, j)["type"]
-    data = lib.load_library()
-    lib_ids = [it["id"] for it in items if it.get("source") != "gallery"]
-    gal_ids = [it["id"] for it in items if it.get("source") == "gallery"]
-    ids = list(lib_ids)
-    if gal_ids:
-        src = gallery if gallery is not None else hou.ui.sharedAssetGalleryDataSource(None)
-        ids += [a["id"] for a in lib.import_gallery(data, src, gal_ids, category="Park", suggest=m.suggest_tags)]
-    lib.set_assets(data, ids, category="Park", type=vtype)
-    lib.save_library(data)
-    m.deploy_press(node)
-    return "%d asset%s now draw as park %ss" % (len(ids), "" if len(ids) == 1 else "s", vtype)
 
 
 def atmo_hud_state(emitters, sel, tool="emitter"):

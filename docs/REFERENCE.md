@@ -3,6 +3,38 @@
 Every feature, tab and tool of the two assets. Start with the [README](../README.md); the Manhattan case study is in [MANHATTAN_CASE_STUDY.md](MANHATTAN_CASE_STUDY.md).
 
 
+## Map and scatter controls in 1.48
+
+**Plan → OSM Adaptation** applies only to the GIS input. Original leaves the source layout intact.
+Clean + Connect inserts ground junctions, removes duplicate street segments and repairs gaps.
+Full City Plan also replaces ground footpaths and imported buildings with procedural parcels.
+Keep Source Buildings reserves the imported footprints. Painted zones and water remain in the plan.
+Changes to connectivity can change lot IDs. Make a scene copy before adapting an edited city.
+
+Set **Connect Gaps Up To** to zero to skip automatic gap repair. **Link Crop Exits** independently
+adds a boundary street where possible on a downloaded rectangular map. Disable it for intentional
+cul-de-sacs. These streets are inferred. Inspect the plan before use. The report in
+`metropolaris:adaptation` measures undirected ground connectivity before manual edits.
+With a tiled map only the loaded detail tiles receive topology repairs.
+
+Click **Connect Roads** under Plan or choose **Road → Draw → Connect Roads**.
+Enter the viewer state and turn on Edit Mode with F6. Red points mark open ends.
+Click two ground streets. The second click creates one undoable connection. Esc cancels the first point.
+Use Bridge across water.
+
+**Pull Assets** opens the library for one model layer. Search by name or tag, check one or more
+thumbnails, then press **Apply to layer**. **Clear selection** followed by Apply restores automatic
+matching or the previous Key Zone asset query. The direct picker stores USD paths on the layer and
+does not change the library or deploy snapshot. Keep those files accessible when moving a scene.
+
+| Section | Where to choose models |
+| --- | --- |
+| Key Zones | Pull Assets on each Asset row or its parameters. The gallery and deployed asset query remain available. Decals use texture maps. |
+| Vegetation | Pull Assets on each planting layer and in Master Park. The initial Park filter can be changed to All categories. |
+| Dressing | Scatter Layer Assets covers street lights, furniture, trees, vehicles, static pedestrians, promenade, utilities, signals, road details, weathering, micro detail, rooftop units, props and park trees. |
+| Traffic | Use Vehicles under Dressing. Drivers and parked cars inherit that choice. |
+| Crowds | Choose Crowds / Pull Assets for render models. Their transforms follow the simulation. Static USDs remain rigid. Clear the selection for the pose library or built-in figures. |
+
 ## Crowds in 1.42
 
 See [Crowds](CROWDS.md) for the C shortcut, zone painting, traffic controls, USD playback and the optional Electra builder.
@@ -21,7 +53,7 @@ On the City node, open **Dressing** and enable **Sidewalks & Markings**. Use Kar
 
 Parallel parking limits sit halfway between the 6.5 m vehicle positions. Paint uses the street lane profile. Asphalt and water use world coordinates so adjacent ribbons share the same pattern.
 
-Open `h22/metropolaris_streets_v003.hip` in Houdini 22 or create a new City. Under **Plan & Layout → Roads / Streets → Sidewalk Detail**, Automatic generates rounded paving for a level plan up to 1050 m across. Larger plans use a centered 600 m patch with basic ribbons outside it. Choose Full City for unrestricted detail, Focus Area for an art-directed rectangle, or Basic for original ribbons. Sloped layouts and terrain relief use basic walks.
+Open `h22/metropolaris_streets_v003.hip` in Houdini 22 or create a new City. Under **Plan & Layout → Roads / Streets → Sidewalk Detail**, In 1.48, Automatic generates full detailed paving across level GIS imports, including distant road tiles. Large stonework is split into render-only spatial meshes. On other level plans above 1050 m, Automatic uses a centered 600 m square. Choose Full City for unrestricted detail, Focus Area for an art-directed rectangle, or Basic for original ribbons. Sloped layouts and terrain relief use basic walks.
 
 Use proxy purpose in the viewport and render purpose in Karma. Road Details adds tactile studs, covers and grates. After a street edit the embedded planner updates the geometry. On migration bypass legacy external sidewalk nodes to prevent duplicate geometry.
 
@@ -241,7 +273,7 @@ categories replace palettes and Deploy places them. The remaining steps are 1 Bo
 
 ### Interactive shortcuts in 1.46
 
-Select a `metropolaris::city::1.46` node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once. While **EDIT ON** is visible, use the keys below without a prefix. Press **F6** again or click the same button to restore native shortcuts. **Esc** cancels a draft, stroke or picker first, then leaves Edit Mode. The clickable HUD works in either mode. Press **Shift+F9** to show or hide the HUD.
+Select a `metropolaris::city::1.48` node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once. While **EDIT ON** is visible, use the keys below without a prefix. Press **F6** again or click the same button to restore native shortcuts. **Esc** cancels a draft, stroke or picker first, then leaves Edit Mode. The clickable HUD works in either mode. Press **Shift+F9** to show or hide the HUD.
 
 | Key | Tool | Key | Tool |
 |---|---|---|---|
@@ -258,7 +290,7 @@ Select a `metropolaris::city::1.46` node and press Enter over the Solaris viewpo
 
 In Edit Mode, use **1–9** for the available zone, planting, or Key Zone tool choices. Use `[` or `]` for brush radius, or `-` or `=` for brush strength in Height and Density. While drawing a road, railway, or Key Zone boundary, Enter finishes the draft, Backspace removes its last point, and Esc cancels.
 
-Only F6 and Shift+F9 are registered with Houdini. Both were checked against the shipped Houdini 22.0.368 and 20.5.445 keymaps. Use Houdini's Hotkey Manager to change these toggles for the `metropolaris_city_1_46` viewer state. The sections below document bindings from earlier asset versions.
+Only F6 and Shift+F9 are registered with Houdini. Both were checked against the shipped Houdini 22.0.368 and 20.5.445 keymaps. Use Houdini's Hotkey Manager to change these toggles for the `metropolaris_city_1_48` viewer state. The sections below document bindings from earlier asset versions.
 
 ### Interactive tools in earlier versions
 
@@ -407,7 +439,7 @@ assets (and ground decals), and the zone keeps them apart from the city's own st
   (the Library's *Key Zone* category, type = target) or `kind:<street kind>`; empty uses the built-in stand-in. A layer is a street layer
   `kz:<zone>:<layer>`, so Dress, Demolish, Deploy anything, Inspect and the camera LOD all work on it.
 - **The Key Zones HUD.** In the Key Zone tool (K) the viewport shows a section HUD: a switch (Plan / Layout, Key Zones, Vegetation, Atmosphere), a tool bar (Select, Polygon, Freehand, Hole, Add Zone) and, once a zone is picked, a panel with one row per layer. Open a row to choose its Assets (thumbnails from the Metropolaris Library or the Solaris Asset Gallery; a gallery asset is added to the Library as a Key Zone asset and deployed), its Surface (sidewalk, road, curb, facade, rooftop, entrance, terrain, intersection, railway) and its Mode (Scatter, Stamp, Brush, Line); Settings holds spacing, density, scale, turn and seed.
-- **The section switch and the Vegetation HUD.** A switch on top of the viewport (Plan / Layout, Key Zones, Vegetation, Atmosphere) is there in every tool; Plan / Layout keeps the tool rail, now without Emitter, Vegetation and Key Zone (they keep their keys D, G and K). In Vegetation the tool bar has Pick (click a green area; Shift adds, Ctrl takes it off, empty ground clears), Draw Area (drag a ring on the ground), Select All, None, Scatter Selected and Master Park. The panel shows the picked areas and their park group: a row per layer with On, Type (tree, shrub, flower, grass, rock, hedge), Assets (thumbnails from the Library's Park assets or the Solaris Asset Gallery; Use makes them Park assets of that type) and Settings (density, spacing, scale, turn, seed). Atmosphere shows the Emitter tool for now.
+- **The section switch and the Vegetation HUD.** A switch on top of the viewport (Plan / Layout, Key Zones, Vegetation, Atmosphere) is there in every tool; Plan / Layout keeps the tool rail, now without Emitter, Vegetation and Key Zone (they keep their keys D, G and K). In Vegetation the tool bar has Pick (click a green area; Shift adds, Ctrl takes it off, empty ground clears), Draw Area (drag a ring on the ground), Select All, None, Scatter Selected and Master Park. The panel shows the picked areas and their park group: a row per layer with On, Type (tree, shrub, flower, grass, rock, hedge), Pull Assets (models from the Library, independent of other layers) and Settings (density, spacing, scale, turn, seed). Atmosphere shows the Emitter tool for now.
 - **Overlap with the city.** *Add*: on top of the city. *Replace*: the city's items of the layers' targets inside the zone are taken out.
   *Exclude*: every city asset in it is taken out. A higher Priority zone also clears the lower ones.
 - **Master.** *Master On* gives every zone one Density, Scale and Seed multiplier; a zone can keep its own value (Local) or lock it, as Park Areas do.

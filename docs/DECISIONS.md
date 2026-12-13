@@ -259,3 +259,9 @@
 
 - 1.46 Keep the amber theme local to the HUD widgets. A resize of the active drawable reflows both overlays without changing Houdini's keymap or global palette.
 - 1.46 Query adjacent pavement polygons for corner cuts and transfer regular slabs from the worker as a little-endian float64 array after one JSON line. The 1 km grid keeps the same 63,227 slab footprints while avoiding per-coordinate JSON overhead.
+
+## 1.48 map layout and scatter assets
+
+- Adapt normalized GIS features before PLAN capture. The generator, Blueprint conversion and traffic all consume the same junctions. Keep GEOS in the isolated paving worker runtime.
+- Leave non-GIS Automatic and artist-selected Focus Area settings intact. GIS Automatic generates the whole level network, including the distant road mesh. Large render batches use 200 m cells to limit peak working arrays and allow spatial culling. Proxy purpose keeps the continuous sidewalk silhouette.
+- Store direct model selections as paths on each layer. Keep the original asset query for restoring defaults. Vehicle scatter feeds Traffic. Crowds uses a separate model selection and includes it in the shot cache key. Traffic explicitly authors the Houdini frame rate.

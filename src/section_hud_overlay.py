@@ -293,6 +293,13 @@ if QtCore is not None:
             rm.clicked.connect(lambda checked=False, j=L["j"]: self.on_action("layer_remove", j=j))
             top.addWidget(rm)
             btns["remove"] = rm
+            if L.get("kind") == "asset":
+                count = len(L.get("selected", []))
+                pull = self._button(row, "Pull Assets" + ("  (%d)" % count if count else ""), "seg", bool(count))
+                pull.setToolTip("\n".join(L.get("selected", [])) or "Choose library models for this layer")
+                pull.clicked.connect(lambda checked=False, j=L["j"]: self.on_action("pull_assets", j=j))
+                rl.addWidget(pull)
+                btns["pull"] = pull
             if is_open:
                 btns.update(self._open_parts(rl, row, L))
             else:
@@ -304,6 +311,8 @@ if QtCore is not None:
 
         @staticmethod
         def _assets_text(L):
+            if L.get("selected"):
+                return "%d selected" % len(L["selected"])
             named = [t[6:].replace("_", " ") for t in L["assets"] if t.startswith("asset:")]
             return ", ".join(named[:2]) + (" +%d" % (len(named) - 2) if len(named) > 2 else "") if named else ("own %s assets" % L["target"] if L["assets"] else "stand-in")
 
@@ -311,7 +320,7 @@ if QtCore is not None:
             """The three steps of the open row: Assets, Surface, Mode (and the folded settings)."""
             btns = {}
             j = L["j"]
-            a = self._button(row, "Assets:  " + self._assets_text(L), "seg")
+            a = self._button(row, "Gallery / Deploy" if L.get("selected") else "Assets:  " + self._assets_text(L), "seg")
             a.clicked.connect(lambda checked=False: self.on_action("open_picker", j=j))
             rl.addWidget(a)
             btns["assets"] = a
@@ -404,12 +413,17 @@ if QtCore is not None:
             rm.clicked.connect(lambda checked=False: self.on_action("layer_remove", j=j))
             top.addWidget(rm)
             btns["remove"] = rm
-            assets = "own %s assets" % L["type"] if L["assets"] else "stand-in"
+            selected = L.get("selected", [])
+            assets = "%d selected" % len(selected) if selected else ("auto %s" % L["type"] if L["assets"] else "stand-in")
+            a = self._button(row, "Pull Assets", "mini", bool(selected))
+            a.setToolTip("\n".join(selected) or "Choose models for this layer from the Asset Library")
+            a.clicked.connect(lambda checked=False: self.on_action("open_picker", j=j))
+            top.insertWidget(1, a)
+            btns["assets"] = a
             if is_open:
-                a = self._button(row, "Assets:  " + assets, "seg")
-                a.clicked.connect(lambda checked=False: self.on_action("open_picker", j=j))
-                rl.addWidget(a)
-                btns["assets"] = a
+                cap = QtWidgets.QLabel(assets)
+                cap.setObjectName("dim")
+                rl.addWidget(cap)
                 cap = QtWidgets.QLabel("Type")
                 cap.setObjectName("dim")
                 rl.addWidget(cap)

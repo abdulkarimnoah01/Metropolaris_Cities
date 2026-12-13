@@ -445,6 +445,9 @@ class CityState(object):
         self.ovr = hou.GeometryDrawable(scene_viewer, G.Line, "metropolaris_overridden")
         self.marks = hou.GeometryDrawable(scene_viewer, G.Line, "metropolaris_stroke")
         self.ghost = hou.GeometryDrawable(scene_viewer, G.Line, "metropolaris_road_ghost")
+        self.loose = hou.GeometryDrawable(scene_viewer, G.Point, "metropolaris_open_roads")
+        self.loose.setParams({"color1": hou.Vector4((1., .16, .06, 1.)), "radius": 7.})
+        self.connect_key = None
         self.snapmark = hou.GeometryDrawable(scene_viewer, G.Point, "metropolaris_road_snap")
         self.ghost.setParams({"color1": hou.Vector4((1.0, .85, .1, 1.0)), "line_width": 2.0})
         self.linkroad = hou.GeometryDrawable(scene_viewer, G.Line, "metropolaris_linked_road")  # 1.21: picked on the map
@@ -629,12 +632,6 @@ class CityState(object):
 
     def _picker_items(self):
         p, m = self.picker, self._m()
-        if p["section"] == "vegetation":
-            _, g = self._veg_group()
-            vtype = g["layers"][p["j"] - 1]["type"] if 0 < p["j"] <= len(g["layers"]) else "tree"
-            p["items"] = veg_picker_items(p["tab"], vtype, p["query"], p["category"], lib=m.library_module())
-            p["type"] = vtype
-            return
         _, z = self._kz_zone()
         target = z["layers"][p["j"] - 1]["target"] if 0 < p["j"] <= len(z["layers"]) else ""
         p["items"] = kz_picker_items(p["tab"], target, p["query"], p["category"], lib=m.library_module())
@@ -673,10 +670,7 @@ class CityState(object):
         elif sec == "vegetation":
             areas, sel, groups, group_of = self._veg_state()
             model = veg_hud_state(areas, sel, groups, group_of, bool(n.evalParm("veg_master_on")), self.veg_tool, self._park_counts())
-            g = (model["veg"] or {}).get("group")
-            vtype = next((L["type"] for L in (g or {}).get("layers", ()) if self.picker and L["j"] == self.picker["j"]), "tree")
-            model["picker"] = self._picker_model(g["id"] if g else None, "vegetation", (("Park", "Park %ss" % vtype), ("", "All")),
-                                                 "No Park %ss in the Library yet: tick assets under All or the Asset Gallery and press Use." % vtype)
+            self.picker = None
         else:
             a = self._authored()
             zid = n.evalParm("kz_sel")
@@ -780,6 +774,9 @@ class CityState(object):
             return kz_layer_mode(n, i, j, kw["mode"]) + ("" if kw["mode"] == "scatter" else ": now draw in the viewport")
         if act == "settings_apply":
             return kz_layer_set(n, i, j, kw["key"], kw["value"])
+        if act == "pull_assets":
+            m.pull_assets(n, "kzl_files%d_%d" % (i, j))
+            return ""
         if act == "open_picker":
             self.picker = {"section": "keyzones", "ctx": z["id"], "j": j, "tab": "library", "query": "", "category": "", "ticked": {}, "items": []}
             self._picker_items()
@@ -813,10 +810,8 @@ class CityState(object):
         if act == "settings_apply":
             return veg_layer_set(n, gi, j, kw["key"], kw["value"])
         if act == "open_picker":
-            self.picker = {"section": "vegetation", "ctx": g["id"], "j": j, "tab": "library", "query": "", "category": "Park", "ticked": {}, "items": []}
-            self._picker_items()
-            return ""
-        return self._picker_do(act, lambda items: veg_pick_assets(n, gi, self.picker["j"], items, lib=m.library_module()), **kw)
+            m.pull_veg_assets(n, "vl_files%d_%d" % (gi, j))
+        return ""
 
     def _picker_do(self, act, apply, **kw):
         """The picker's clicks, shared by every section: close, tab, search, category, tick, Use (`apply(items)` writes and returns the message)."""
@@ -851,7 +846,7 @@ class CityState(object):
 
     # ----- drawing
     def _drawables(self):
-        return ([self.ring, self.hbox, self.sbox, self.locked, self.gone, self.ovr, self.marks, self.ghost, self.snapmark,
+        return ([self.ring, self.hbox, self.sbox, self.locked, self.gone, self.ovr, self.marks, self.ghost, self.snapmark, self.loose,
                  self.linkroad, self.parks, self.phover, self.kzd, self.kzs, self.kzx, self.kzm] + list(self.cells.values()) + list(self.ems.values()))
 
     def _park_rings(self, ids):
@@ -1110,6 +1105,13 @@ class CityState(object):
 
     def _hud(self):
         mode = self._mode()
+        connecting = mode == "road" and self._rt() == "connect"
+        if connecting != getattr(self, "connecting", False):
+            self._road_clear()
+            self.connecting = connecting
+        if connecting:
+            self._connection_arrays()
+        self.loose.show(connecting and bool(self.open_ends))
         if self.hud is not None and not self.hud.alive():  # its viewer pane was closed: back to the native HUD
             self.hud = None
             self._legend_suppress(False)
@@ -1145,7 +1147,7 @@ class CityState(object):
         if mode in POINTS:
             cls = self.node.parm("ia_road_class").evalAsString()
             rtype = self._rt()
-            what = {"road": "%s %g m" % (cls, self._m().ROAD_WIDTHS[cls]), "bridge": "bridge %g m up" % self.node.evalParm("ia_road_h"),
+            what = {"connect": "Connect Roads", "road": "%s %g m" % (cls, self._m().ROAD_WIDTHS[cls]), "bridge": "bridge %g m up" % self.node.evalParm("ia_road_h"),
                     "rail": "railway %g m" % self.node.evalParm("ia_rail_w"),
                     "interchange": "%s interchange, %g m up" % (self.node.parm("ia_ikind").evalAsString(), self.node.evalParm("ia_road_h")),
                     "shore": "shore, beach %g m, sea %s" % (self.node.evalParm("ia_shore_beach"), "all round" if self.node.evalParm("ia_shore_island")
@@ -1153,6 +1155,8 @@ class CityState(object):
             vals["v_road"] = "%s, %s, %d points, snap %g m%s%s" % (what, self._rm(), len(self.road_pts) + len(self.road_anchors),
                                                                  self.node.evalParm("ia_snap"),
                                                                  ", grid" if self.node.evalParm("ia_grid_snap") else "", snapped)
+        if connecting:
+            vals["v_road"] = "%d open ends  /  Pick %s street" % (len(self.open_ends), "second" if self.road_pts else "first")
         if mode == "stamp":
             vals["v_stamp"] = self.stamp_info
         if mode == "override":
@@ -1184,7 +1188,11 @@ class CityState(object):
                         legend = self._m().legend_html(self.node) if self.node.evalParm("show_legend") else ""
                     except Exception:
                         legend = ""
-                    self.hud.update(hud_model(mode, vals, self.node.name(), self._version(), edits), legend)
+                    model = hud_model(mode, vals, self.node.name(), self._version(), edits)
+                    if connecting:
+                        model["card"].update(title="Connect Roads", hints=[("Pick two streets", "LMB"),
+                                                ("Open ends", "red"), ("Cancel", "Esc")])
+                    self.hud.update(model, legend)
                 else:
                     self.scene_viewer.hudInfo(values=vals)
             except Exception:
@@ -1196,6 +1204,9 @@ class CityState(object):
         if mode in ("zone", "density", "district") and self.node.parm("zone_mode").evalAsString() == "off":
             warn = " Zoning is Off (Districts tab): this shows once it is Automatic or Painted."
         hint = "EDIT ON  Esc to exit" if self.edit_mode else "F6 Edit Mode"
+        if connecting:
+            self.scene_viewer.setPromptMessage(hint + "  |  Connect Roads  /  " + vals["v_road"] + "  /  Esc cancels")
+            return
         self.scene_viewer.setPromptMessage(hint + "  |  Metropolaris %s: %s.%s" % (LABELS[mode], "; ".join("%s %s" % (b, a_) for a_, b in HINTS[mode]), warn))
 
     # ----- 1.32 Deploy Asset: an asset dragged from the Library panel onto a building
@@ -1820,7 +1831,7 @@ class CityState(object):
         return "rail" if self._mode() == "rail" else self.node.parm("ia_road_type").evalAsString()
 
     def _rm(self):
-        return "interchange" if self._rt() == "interchange" else self.node.parm("ia_road_mode").evalAsString()
+        return self._rt() if self._rt() in ("connect", "interchange") else self.node.parm("ia_road_mode").evalAsString()
 
     def _cell(self):
         """The boundary's cell size (the Grid Snap grid), read again only when the authored data changes."""
@@ -1829,11 +1840,28 @@ class CityState(object):
             self.cell_key, self.cell_size = text, float(self._m().authored_load(text)["site"].get("cell", self._m().FILL_CELL))
         return self.cell_size
 
+    def _connection_arrays(self):
+        ix = self._index()
+        if ix is None:
+            self.open_ends = []
+            return None
+        if self.connect_key != ix["serial"]:
+            self.connect_key = ix["serial"]
+            self.connect_arrays, self.open_ends = self._m().connection_data(ix)
+            self.loose.setGeometry(points_geo([(x, .7, z) for x, z in self.open_ends]) if self.open_ends else hou.Geometry())
+        return self.connect_arrays
+
     def _road_q(self, p, shift):
         """The ground point (x, z) a click at p adds: on the cell grid with Grid Snap, else the street snap (not for a shore)."""
         if p is None:
             return None
         pp = np.array([p[0], p[2]])
+        if self._rt() == "connect":
+            arrays = self._connection_arrays()
+            if arrays is None:
+                return None
+            x, z, self.snap_kind = self._m().snap_plan_point(arrays, *pp, self.node.evalParm("ia_snap"))
+            return np.array([x, z]) if self.snap_kind else None
         if self.node.evalParm("ia_grid_snap"):
             c = self._cell()
             self.snap_kind = "grid"
@@ -1870,7 +1898,13 @@ class CityState(object):
         elif reason in (R.Changed, R.Picked) and (self.road_press or reason == R.Picked):
             ctrl = self.road_ctrl if self.road_press else dev.isCtrlKey()
             pressed, self.road_press = self.road_press, False
-            if ctrl:
+            if mode == "connect":
+                if xz is not None and not ctrl:
+                    self._road_point(xz)
+                    if len(self.road_pts) == 2:
+                        self._road_commit(list(self.road_pts))
+                        return True
+            elif ctrl:
                 self._road_delete(None if p is None else np.array([p[0], p[2]]), ix)
             elif self.road_free is not None:
                 free, self.road_free = self.road_free, None
@@ -1974,6 +2008,10 @@ class CityState(object):
     def _road_commit(self, pts):
         t, n = self._rt(), self.node
         n_pts = len(pts)
+        if t == "connect":
+            ix, cls = self._index(), n.parm("ia_road_class").evalAsString()
+            return self._write_new(lambda m, a: m.connect_roads(a, ix, pts, cls), "Connect Roads",
+                                   lambda rid: "connected streets with %s" % rid)
         if t == "bridge":
             return self._write_new(lambda m, a: m.authored_bridge_add(a, pts, h=n.evalParm("ia_road_h")), "Bridge",
                                    lambda rid: "bridge %s built (%d points)" % (rid, n_pts))

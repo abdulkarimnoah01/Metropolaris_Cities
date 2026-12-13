@@ -1,14 +1,9 @@
 """Metropolaris Solaris sidewalk replacement. Embedded in a downstream Python LOP."""
 import hou
-import base64
-import io
-import tempfile
 import zipfile
-import sys
 import hashlib
 import json
 import math
-from pathlib import Path
 import subprocess
 import numpy as np
 from pxr import Gf, UsdGeom, UsdShade, Sdf, Vt
@@ -51,29 +46,16 @@ def paving(stage, path, module, plan, lop, key):
     def bind(prim, name):
         UsdShade.MaterialBindingAPI.Apply(prim).Bind(looks[name])
 
-    # Keep one immutable USD mesh per node. Reuse it across non-road city edits.
+    # Cache the render subtree across non-road edits. Keep large buffers out of proxy purpose.
     mesh_path = path+'/Stonework'
+    if not plan['flags'] and not len(plan['rectangles']):
+        return bind
     cached = lop.cachedUserData('stonework')
     layer = stage.GetEditTarget().GetLayer()
     if cached and cached[:2] == (key,mesh_path):
         Sdf.CreatePrimInLayer(layer,mesh_path)
         Sdf.CopySpec(cached[2],mesh_path,layer,mesh_path)
         return bind
-    points, counts, indices, uvs, shades = [], [], [], [], []
-
-    def face(vertices,brightness,offset):
-        indices.extend(range(len(points),len(points)+len(vertices)))
-        counts.append(len(vertices))
-        points.extend(vertices)
-        shades.append(brightness)
-        vertical = max(p[1] for p in vertices)-min(p[1] for p in vertices) > .018
-        for x,y,z in vertices:
-            if vertical:
-                run = math.hypot(x-vertices[0][0],z-vertices[0][2])
-                uvs.append((run/2.1+offset,y/1.5+offset*.7))
-            else:
-                uvs.append((x/3.8+offset,-z/3.8+offset*.7))
-
     def inset(points, distance):
         # Intersection of adjacent offset edges with a bounded miter at acute angles.
         normals = []
@@ -86,29 +68,104 @@ def paving(stage, path, module, plan, lop, key):
             result.append((x+(a[0]+b[0])*scale,z+(a[1]+b[1])*scale))
         return result
 
-    quads = []
-    def block(ring,top,base,bevel,brightness):
-        if len(ring) == 4:
-            quads.append((ring,top,base,bevel,brightness))
-            return
-        x,z = ring[0]
-        seed = math.sin(123.4*x+531.7*z)*4712.7 % 1
-        brightness *= .906+.19*seed
-        inner = inset(ring,bevel)
-        cap = [(x,top,z) for x,z in inner]
-        if len(cap) == 4:
-            face(cap[::-1],brightness,seed)
-        else:
-            for tri in module._earclip(inner):
-                face([cap[k] for k in reversed(tri)],brightness,seed)
-        lip = [(x,top-bevel,z) for x,z in ring]
-        for i,a in enumerate(lip):
-            b = lip[i-1]
-            face([a,b,cap[i-1],cap[i]],brightness*1.18,seed)
-            face([b,a,(a[0],base,a[2]),(b[0],base,b[2])],brightness*1.04,seed)
+    def emit(dest, blocks, rects):
+        points, counts, indices, uvs, shades = [], [], [], [], []
+
+        def face(vertices,brightness,offset):
+            indices.extend(range(len(points),len(points)+len(vertices)))
+            counts.append(len(vertices))
+            points.extend(vertices)
+            shades.append(brightness)
+            vertical = max(p[1] for p in vertices)-min(p[1] for p in vertices) > .018
+            for x,y,z in vertices:
+                if vertical:
+                    run = math.hypot(x-vertices[0][0],z-vertices[0][2])
+                    uvs.append((run/2.1+offset,y/1.5+offset*.7))
+                else:
+                    uvs.append((x/3.8+offset,-z/3.8+offset*.7))
+
+        quads = []
+        def block(ring,top,base,bevel,brightness):
+            if len(ring) == 4:
+                quads.append((ring,top,base,bevel,brightness))
+                return
+            x,z = ring[0]
+            seed = math.sin(123.4*x+531.7*z)*4712.7 % 1
+            brightness *= .906+.19*seed
+            inner = inset(ring,bevel)
+            cap = [(x,top,z) for x,z in inner]
+            if len(cap) == 4:
+                face(cap[::-1],brightness,seed)
+            else:
+                for tri in module._earclip(inner):
+                    face([cap[k] for k in reversed(tri)],brightness,seed)
+            lip = [(x,top-bevel,z) for x,z in ring]
+            for i,a in enumerate(lip):
+                b = lip[i-1]
+                face([a,b,cap[i-1],cap[i]],brightness*1.18,seed)
+                face([b,a,(a[0],base,a[2]),(b[0],base,b[2])],brightness*1.04,seed)
+
+        for args in blocks:
+            block(*args)
+        # Rectangular slabs and curb segments share the same indexed bevel topology.
+        # Reuse 12 vertices per block, compute cap offsets and normals in bulk.
+        pos = np.asarray(points,np.float32).reshape(-1,3)
+        uv = np.asarray(uvs,np.float32).reshape(-1,2)
+        idx = np.asarray(indices,np.int32)
+        sizes = np.asarray(counts,np.int32)
+        shade = np.asarray(shades,np.float32)
+        if quads or len(rects):
+            rings,top,base,bevel,brightness = zip(*quads) if quads else ((),)*5
+            q = np.concatenate((np.asarray(rings).reshape(-1,4,2),rects))
+            top,base,bevel,brightness = [np.concatenate((values,np.full(len(rects),value)))
+                                        for values,value in ((top,.2),(base,.18),(bevel,.006),(brightness,1.35))]
+            offset = np.sin(q[:,0,0]*123.4+q[:,0,1]*531.7)*4712.7 % 1
+            brightness = np.asarray(brightness)*(.906+.19*offset)
+            n = q-np.roll(q,1,axis=1)
+            n = n[:,:,[1,0]]*[-1,1]/np.maximum(1e-8,np.linalg.norm(n,axis=2,keepdims=True))
+            m = np.roll(n,-1,axis=1)
+            inner = q+(n+m)*np.asarray(bevel)[:,None,None]/np.maximum(.45,1+(n*m).sum(2,keepdims=True))
+            verts = np.empty((len(q),12,3),np.float32)
+            verts[:,:,[0,2]] = np.concatenate([inner,q,q],axis=1)
+            verts[:,:4,1] = np.asarray(top)[:,None]
+            verts[:,4:8,1] = (np.asarray(top)-bevel)[:,None]
+            verts[:,8:,1] = np.asarray(base)[:,None]
+            tex = verts[:,:,[0,2]]/[3.8,-3.8]+offset[:,None,None]*[1,.7]
+            tex[:,8:,1] -= .08
+            faces = [[3,2,1,0]]
+            for i in range(4):
+                j = (i-1)%4
+                faces.extend([[i+4,j+4,j,i],[j+4,i+4,i+8,j+8]])
+            ids = np.arange(len(q),dtype=np.int32)[:,None]*12+len(pos)
+            idx = np.concatenate([idx,(ids+np.asarray(faces,np.int32).ravel()).ravel()])
+            sizes = np.concatenate([sizes,np.full(9*len(q),4,np.int32)])
+            pos = np.concatenate([pos,verts.reshape(-1,3)])
+            uv = np.concatenate([uv,tex.reshape(-1,2).astype(np.float32)])
+            shade = np.concatenate([shade,(brightness[:,None]*([1.]+[1.18,1.04]*4)).ravel().astype(np.float32)])
+        prim = module._mesh(stage,dest,pos,sizes,idx,True)
+        mesh = UsdGeom.Mesh(prim)
+        mesh.CreatePurposeAttr('render')
+        first = np.cumsum(sizes)-sizes
+        starts = pos[idx[first]]
+        normals = np.cross(pos[idx[first+1]]-starts,pos[idx[first+2]]-starts)
+        normals /= np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-10)
+        mesh.CreateNormalsAttr(Vt.Vec3fArray.FromNumpy(normals))
+        mesh.SetNormalsInterpolation('uniform')
+        pv = UsdGeom.PrimvarsAPI(prim)
+        pv.CreatePrimvar('st',types.TexCoord2fArray,'vertex').Set(Vt.Vec2fArray.FromNumpy(uv))
+        pv.CreatePrimvar('shade',types.FloatArray,'uniform').Set(Vt.FloatArray.FromNumpy(shade))
+        bind(prim,'Stone')
+
+    # Bound NumPy working sets and give render delegates spatially cullable meshes.
+    rects = plan['rectangles']
+    tiled = len(rects) + len(plan['flags']) > 90000
+    parts, regular = {}, {}
+    def group(tile):
+        cell = tuple(math.floor(v/200) for v in tile[0]) if tiled else (0,0)
+        return parts.setdefault(cell, [])
 
     for tile in plan['flags']:
-        block(tile,.2,.18,.006,1.35)
+        group(tile).append((tile,.2,.18,.006,1.35))
     bounds = plan.get('bounds')
     for ring in plan['curbs']:
         # CCW road faces have sidewalk on their right, including reversed island rings.
@@ -128,57 +185,21 @@ def paving(stage, path, module, plan, lop, key):
                     x,z = along(a,b,(start+end)/2)
                     if not (bounds[0] <= x <= bounds[2] and bounds[1] <= z <= bounds[3]):
                         continue
-                block([along(a,b,end),along(a,b,start),along(c,d,start),along(c,d,end)],
-                      .204,.048,min(.013,length*.09),1.29)
-    # Rectangular slabs and curb segments share the same indexed bevel topology.
-    # Reuse 12 vertices per block, compute cap offsets and normals in bulk.
-    pos = np.asarray(points,np.float32).reshape(-1,3)
-    uv = np.asarray(uvs,np.float32).reshape(-1,2)
-    idx = np.asarray(indices,np.int32)
-    sizes = np.asarray(counts,np.int32)
-    shade = np.asarray(shades,np.float32)
-    rects = plan['rectangles']
-    if quads or len(rects):
-        rings,top,base,bevel,brightness = zip(*quads) if quads else ((),)*5
-        q = np.concatenate((np.asarray(rings).reshape(-1,4,2),rects))
-        top,base,bevel,brightness = [np.concatenate((values,np.full(len(rects),value)))
-                                    for values,value in ((top,.2),(base,.18),(bevel,.006),(brightness,1.35))]
-        offset = np.sin(q[:,0,0]*123.4+q[:,0,1]*531.7)*4712.7 % 1
-        brightness = np.asarray(brightness)*(.906+.19*offset)
-        n = q-np.roll(q,1,axis=1)
-        n = n[:,:,[1,0]]*[-1,1]/np.maximum(1e-8,np.linalg.norm(n,axis=2,keepdims=True))
-        m = np.roll(n,-1,axis=1)
-        inner = q+(n+m)*np.asarray(bevel)[:,None,None]/np.maximum(.45,1+(n*m).sum(2,keepdims=True))
-        verts = np.empty((len(q),12,3),np.float32)
-        verts[:,:,[0,2]] = np.concatenate([inner,q,q],axis=1)
-        verts[:,:4,1] = np.asarray(top)[:,None]
-        verts[:,4:8,1] = (np.asarray(top)-bevel)[:,None]
-        verts[:,8:,1] = np.asarray(base)[:,None]
-        tex = verts[:,:,[0,2]]/[3.8,-3.8]+offset[:,None,None]*[1,.7]
-        tex[:,8:,1] -= .08
-        faces = [[3,2,1,0]]
-        for i in range(4):
-            j = (i-1)%4
-            faces.extend([[i+4,j+4,j,i],[j+4,i+4,i+8,j+8]])
-        ids = np.arange(len(q),dtype=np.int32)[:,None]*12+len(pos)
-        idx = np.concatenate([idx,(ids+np.asarray(faces,np.int32).ravel()).ravel()])
-        sizes = np.concatenate([sizes,np.full(9*len(q),4,np.int32)])
-        pos = np.concatenate([pos,verts.reshape(-1,3)])
-        uv = np.concatenate([uv,tex.reshape(-1,2).astype(np.float32)])
-        shade = np.concatenate([shade,(brightness[:,None]*([1.]+[1.18,1.04]*4)).ravel().astype(np.float32)])
-    prim = module._mesh(stage,mesh_path,pos,sizes,idx,True)
-    mesh = UsdGeom.Mesh(prim)
-    mesh.CreatePurposeAttr('render')
-    first = np.cumsum(sizes)-sizes
-    starts = pos[idx[first]]
-    normals = np.cross(pos[idx[first+1]]-starts,pos[idx[first+2]]-starts)
-    normals /= np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-10)
-    mesh.CreateNormalsAttr(Vt.Vec3fArray.FromNumpy(normals))
-    mesh.SetNormalsInterpolation('uniform')
-    pv = UsdGeom.PrimvarsAPI(prim)
-    pv.CreatePrimvar('st',types.TexCoord2fArray,'vertex').Set(Vt.Vec2fArray.FromNumpy(uv))
-    pv.CreatePrimvar('shade',types.FloatArray,'uniform').Set(Vt.FloatArray.FromNumpy(shade))
-    bind(prim,'Stone')
+                tile = [along(a,b,end),along(a,b,start),along(c,d,start),along(c,d,end)]
+                group(tile).append((tile,.204,.048,min(.013,length*.09),1.29))
+    if tiled:
+        UsdGeom.Xform.Define(stage,mesh_path).CreatePurposeAttr('render')
+        if len(rects):
+            cells = np.floor(rects[:,0,:]/200).astype(np.int64)
+            order = np.lexsort((cells[:,1],cells[:,0]))
+            changes = np.any(np.diff(cells[order],axis=0), axis=1)
+            for ids in np.split(order, np.flatnonzero(changes)+1):
+                regular[tuple(cells[ids[0]])] = ids
+        for cell in sorted(set(parts) | set(regular)):
+            name = ('S_%d_%d' % cell).replace('-', 'm')
+            emit(mesh_path+'/'+name, parts.pop(cell, ()), rects[regular[cell]] if cell in regular else rects[:0])
+    else:
+        emit(mesh_path, parts.get((0,0), ()), rects)
     snapshot = Sdf.Layer.CreateAnonymous('stonework.usdc')
     Sdf.CreatePrimInLayer(snapshot,mesh_path)
     Sdf.CopySpec(layer,mesh_path,snapshot,mesh_path)
@@ -228,27 +249,11 @@ def hardware(stage,root,module,kind,bind):
 
 
 def layout(city, request):
-    # Never load GEOS into Houdini or import from the user's Python environment.
-    sections = city.type().definition().sections()
-    abi = "python%d%d" % sys.version_info[:2]
-    python = Path(hou.getenv("HFS"), abi, "python.exe")
-    with tempfile.TemporaryDirectory(prefix="metro_walk_") as tmp:
-        wheel = base64.b64decode(sections["PavingRuntime"].contents())
-        with zipfile.ZipFile(io.BytesIO(wheel)) as archive:
-            archive.extractall(tmp)
-        script = Path(tmp, "plan.py")
-        script.write_text(sections["PavingPlanner.py"].contents(), encoding="utf8")
-        cmd = [str(python), "-I", "-B", "-c",
-               "import sys,runpy;sys.path.insert(0,sys.argv[1]);runpy.run_path(sys.argv[2],run_name='__main__')",
-               tmp, str(script)]
-        process = subprocess.run(cmd, input=request, capture_output=True, timeout=180,
-                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        if process.returncode:
-            raise RuntimeError(process.stderr.decode(errors="replace")[-900:])
-        header, data = process.stdout.split(b'\n', 1)
-        result = json.loads(header)
-        result['rectangles'] = np.frombuffer(data, '<f8').reshape(-1,4,2)
-        return result
+    output = city.hdaModule().plan_worker(city, "PavingPlanner.py", request)
+    header, data = output.split(b'\n', 1)
+    result = json.loads(header)
+    result['rectangles'] = np.frombuffer(data, '<f8').reshape(-1,4,2)
+    return result
 
 
 def cook(lop):
@@ -264,10 +269,11 @@ def cook(lop):
     stage = lop.editableStage()
     roads, originals, details, signals = [], [], [], []
     bounds = None
+    imported = bool(city.evalParm("gis_file"))
     tiles = stage.GetPrimAtPath(root+'/Tiles')
     if not tiles:
         return
-    if mode == 'auto':
+    if mode == 'auto' and not imported:
         extents = []
         for tile in tiles.GetChildren():
             transport = tile.GetChild('Transport')
@@ -285,7 +291,7 @@ def cook(lop):
         w, h = max(10.,city.evalParm('paving_width')/2), max(10.,city.evalParm('paving_depth')/2)
         bounds = [x-w,z-h,x+w,z+h]
     def outside(points, pad):
-        return bounds and (points[:,0].max()<bounds[0]-pad or points[:,2].max()<bounds[1]-pad or
+        return not imported and bounds and (points[:,0].max()<bounds[0]-pad or points[:,2].max()<bounds[1]-pad or
                            points[:,0].min()>bounds[2]+pad or points[:,2].min()>bounds[3]+pad)
     for tile in tiles.GetChildren():
         transport = tile.GetChild('Transport')
@@ -310,9 +316,20 @@ def cook(lop):
                 if np.ptp(points[:,1]) > .01:
                     return
                 roads.append(points[:,[0,2]].reshape(2,-1,2).round(4).tolist())
-    if not originals or not roads:
+    # A large OSM download publishes the distant ground roads as batched quads.
+    # Use the actual edges, so junctions spanning the detail boundary share one curb.
+    far = stage.GetPrimAtPath(root+'/Far') if imported else None
+    if far:
+        for tile in far.GetChildren():
+            mesh = UsdGeom.Mesh.Get(stage, tile.GetPath().AppendChild('Roads'))
+            if not mesh:
+                continue
+            pts = np.asarray(mesh.GetPointsAttr().Get())[:,[0,2]]
+            idx = np.asarray(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1,4)
+            roads.extend(pts[idx[:,[0,1,3,2]]].reshape(-1,2,2,2).round(4).tolist())
+    if not roads or (not originals and not imported):
         return
-    request = json.dumps(dict(roads=sorted(roads), width=width, bounds=bounds)).encode()
+    request = json.dumps(dict(roads=sorted(roads), width=width, bounds=bounds, imported=imported)).encode()
     key = hashlib.sha256(request).hexdigest()
     module = city.hdaModule()
     saved = lop.cachedUserData('sidewalk_plan')
@@ -330,7 +347,7 @@ def cook(lop):
         except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired, zipfile.BadZipFile) as exc:
             raise hou.NodeWarning("Using basic sidewalks. Paving planner failed: " + str(exc))
         lop.setCachedUserData('sidewalk_plan',(key,plan))
-    if (not plan['flags'] and not len(plan['rectangles'])) or not plan['proxy'] or not plan['surface']:
+    if not plan['proxy'] or (not plan['surface'] and not plan['surround']):
         return
     path = root+'/SidewalkKit'
 
@@ -341,6 +358,8 @@ def cook(lop):
             counts.append(3)
             points.extend((x,height,z) for x,z in reversed(tri))
         edges = plan['proxy_edges'] if purpose == 'proxy' else plan['edges']
+        if name == 'Surround':
+            edges = plan['surround_edges']
         for ring in ([] if name == 'Apron' else edges):
             for a,b in zip(ring,ring[1:]):
                 indices.extend(range(len(points),len(points)+4))
@@ -360,6 +379,13 @@ def cook(lop):
                 'vertex').Set(Vt.Vec2fArray.FromNumpy(coords))
             for key, value in [('mk_lane',(3.25,0.,0.)), ('mk_f',(0.,0.,0.))]:
                 UsdGeom.PrimvarsAPI(prim).CreatePrimvar(key,Sdf.ValueTypeNames.Float3,'constant').Set(Gf.Vec3f(*value))
+        elif name == 'Surround':
+            bind(prim,'Stone')
+            pv = UsdGeom.PrimvarsAPI(prim)
+            coords = np.asarray(points,np.float32)[:,[0,2]]/[3.8,-3.8]
+            pv.CreatePrimvar('st',Sdf.ValueTypeNames.TexCoord2fArray,'vertex').Set(
+                Vt.Vec2fArray.FromNumpy(coords.astype(np.float32)))
+            pv.CreatePrimvar('shade',Sdf.ValueTypeNames.Float,'constant').Set(1.35)
         elif purpose == 'render':
             bind(prim,'Joint')
 
@@ -370,9 +396,12 @@ def cook(lop):
     if plan['apron']:
         slab('Apron',plan['apron'],.059,'default')
     slab('Proxy',plan['proxy'],.2,'proxy')
-    slab('Paving',plan['surface'],.18,'render')
+    if plan['surface']:
+        slab('Paving',plan['surface'],.18,'render')
+    if plan['surround']:
+        slab('Surround',plan['surround'],.2,'render')
     for prim in originals:
-        if bounds:
+        if bounds and not imported:
             # Keep the distant ribbon quads. Split boundary faces along the
             # four sides to avoid gaps or overlapping coplanar surfaces.
             mesh = UsdGeom.Mesh(prim)

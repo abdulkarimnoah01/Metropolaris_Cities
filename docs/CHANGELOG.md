@@ -1,6 +1,8 @@
 # Version history
 
-What each release added. The current version is 1.46. Releases are tagged `v<version>`.
+What each release added. The current version is 1.48. Releases are tagged `v<version>`.
+
+**Version 1.48** adds OSM adaptation, automatic street repairs, two-click Connect Roads and full-map detailed GIS paving with lightweight viewport proxies. Pull Assets supports individual Key Zone and Vegetation layers, Dressing and Crowds. Includes the 1.47 development fixes for industrial Match fallback and frame rates other than 24 fps. City and Building ship for Houdini 22 and 20.5. Existing versioned demos keep their saved definitions.
 
 **Version 1.46** brings the amber HUD to all six sections, including the Edit Mode button, compact navigation and district legend. City includes the offline sidewalk planner and materials for Houdini 22 and 20.5. [Manhattan Live v004](MANHATTAN.md) and the Streets, Crowds and Traffic v003 demos use 1.46 directly. Version 1.45 was an integration build.
 

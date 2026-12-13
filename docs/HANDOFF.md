@@ -1,4 +1,111 @@
-# Metropolaris 1.46 · public development handoff
+# Metropolaris 1.48 · public handoff
+
+## Release 1.48 · 13 December 2026
+
+City and Building 1.48 ship for Houdini 22.0.368 and 20.5.445. This release includes the local
+1.47 development work. The versioned HIPs remain on their original definitions. Create a new City
+or change a copy of an existing node to 1.48. Keep private benchmarks and galleries off GitHub.
+
+- **Automatic sidewalks** now cover the full level GIS network, including distant batched roads.
+  Stonework uses render purpose and splits into 200 m meshes on large maps. The viewport keeps
+  a single proxy. Focus Area still permits explicit limits. Terrain relief and sloping layouts use
+  basic ribbons. Large maps can take longer on first cook.
+- **Pull Assets** works independently on Key Zone model layers, Vegetation, Master Park, all 14
+  model groups under Dressing → Scatter Layer Assets, and Crowds. Traffic uses the Vehicles choice.
+  The existing Key Zone gallery import remains separate. Clear the selection and apply to restore
+  the previous query. Decals use textures. Static crowd models follow paths without skeletal motion.
+- **STATIC** Source and scene backups were kept outside the checkout. The original private scene
+  hash was unchanged. Both public HDA pairs match their tested builds. Only release files belong
+  in the package. The staged candidate passed git diff --cached --check and package verification
+  for 289 tracked files and 343 ZIP entries. The installer placed both HDA pairs under isolated
+  temporary roots. No change to user preferences. Rebuild and check the committed ZIP before upload.
+- **HYTHON** Both Houdini builds passed paving, OSM adaptation, industrial Match, planting/traffic,
+  Pull Assets, shortcuts and crowds. Offscreen Qt checked both Key Zone HUD rows, per-layer model
+  selection, resets, crowd prototypes and catalog isolation. The Building builder emitted its known
+  temporary export_file reference warning. Both Building cooks passed. Separate historical full
+  City and Building suites were unavailable in this checkout.
+- **HYTHON** H22 Manhattan Live v004 switched to 1.48 in memory. The first cook took 195.4 s
+  under concurrent load with 19,165 buildings, 2,026 vehicles, 718 drivers and 920 pedestrians.
+  Six timeline jumps kept generator and sidewalk cook counts at one. On the two private OSM
+  branches, 154 render meshes covered each map. Dense stonework had 12,370,408 vertices versus
+  514,990 for the proxy. Both stages cooked cleanly and retained animation through scrubbing.
+- **GUI** Live picking, viewport FPS, close-up Karma appearance and very large tiled imports
+  still need review. See [the new controls](REFERENCE.md#map-and-scatter-controls-in-148).
+
+## 1.48 · OSM adaptation and connected sidewalks
+
+- **Plan → OSM Adaptation** defaults to Original. Clean + Connect inserts crossing vertices, removes
+  duplicate segments and repairs gaps while keeping buildings and paths. Full City Plan also retires
+  ground footpaths, enables parcel infill and switches zoning from Off to Automatic for that cook.
+  Keep Source Buildings preserves footprint buildings. Use Original to compare the unmodified source.
+  Changing topology can change lot IDs. Make a copy before adapting a scene with existing lot edits.
+- Connect Gaps Up To defaults to 150 m. Zero disables automatic gap links. Link Crop Exits is a
+  separate Full option for georeferenced rectangular downloads with coverage and origin metadata.
+  It can add a conceptual perimeter street. Disable both controls to retain intentional dead ends.
+  Ground repairs exclude tagged grade separations, avoid water, reserved land, rail and retained
+  building buffers and can leave ends open. One connected ground graph does not guarantee every
+  one-way driving route. Only loaded detail tiles are adapted. Frozen Blueprint plans bypass import.
+- **Plan → Connect Roads** or **Road → Draw → Connect Roads** selects a two-click tool.
+  In Edit Mode (F6), snap to two ground streets. Red points show open ends. The second click
+  commits through Road Draw as one undo step. Esc cancels. Choose Bridge for water crossings.
+- The adapter runs src/osm_adapt.py via the same isolated, checksum-pinned GEOS runtime as
+  paving. The generate LOP caches normalized results by source content and options. The adapted
+  features feed PLAN, parcels, editing, traffic and paving. Inspect metropolaris:adaptation on
+  the city root for the import statistics before interactive edits.
+- **STATIC** Backed up source and the private scene. Verified the original HIP hash and both
+  local 1.48 City binaries against their tested builds. git diff --check passed.
+- **HYTHON** H22.0.368 and H20.5.445 passed tests/validate_osm_adapt.py (including simulated
+  viewer picks, obstacles, closed loops, mode changes and distant paving), validate_industrial.py,
+  validate_planting_traffic.py, validate_paving.py and validate_shortcuts.py.
+  Set METROPOLARIS_OTLS_DIR to the intended build folder
+  and METROPOLARIS_CITY_VERSION to 1.48 for the version-aware tests.
+  The private H22 raw benchmark went from 14 ground components and 231 loose ends to one
+  component and zero loose ends with 98 links and a perimeter. The already connected map kept
+  5,456 placements and needed no repairs. Both stages reopened cleanly, with animated vehicles
+  and crowds and no generate or sidewalk recook during the frame jumps.
+- **GUI** Offscreen Qt shortcut tests passed. Live picking, artist review of inferred links,
+  close-up Karma shading, and performance on larger tiled maps remain unverified.
+
+## 1.47 development · Vegetation layer assets and traffic timing
+
+- In Vegetation, **Pull Assets** opens the library for one scatter layer. Filter, check models and
+  choose **Apply to layer**. Clear the selection and apply to restore automatic Park type matching.
+  The HUD, Plantings and Master Park parameters use the same picker. Layers store independent USD
+  paths and reuse deployed models where available. A choice does not retag the library or redeploy
+  the city. Keep referenced files accessible on both PCs. Missing files are skipped during cooking.
+- Traffic now authors the scene time code rate like Crowds. With the USD default of 24 fps, samples
+  authored at 1001 in a 25 fps scene first appeared at 1042.71. Bumped the traffic cache key to 6.
+- **STATIC** Rebuilt only the two development City HDAs and compared their hashes to the tested builds.
+  Released files remain unchanged. Keep the private map, preview, catalog and embedded scene off GitHub.
+- **HYTHON** H22.0.368 and H20.5.445 passed tests/validate_planting_traffic.py and
+  tests/validate_industrial.py with the corresponding 1.47 builds. An H22 offscreen Qt test exercised
+  search, multi-selection, a second independent tree layer, Master Park and both HUD buttons.
+  A private H22 map cook resolved 5,456 buildings and three vegetation prototype sets. At 25 fps
+  both vehicle and pedestrian positions had 30 samples on frames 1001–1030. Four frame jumps
+  left the generate and sidewalks cook counts unchanged.
+- **GUI** Live interaction, viewport quality and final rendering still need artist review.
+  No release or push. Run full release checks before publishing.
+
+## 1.47 development · Industrial deployment on imported maps
+
+- Match now falls back to the closest deployed asset of the same district when uniform fitting fails.
+  The generic library flag previously blocked this for industrial, suburban and farm districts.
+  Refill, Blocking, manual overrides and the generic library retain their existing rules.
+  Match can distort a large asset to fill a narrow lot. A single model gives no visual variety.
+- **STATIC** Built new City and Building files for H22 and H20.5 without replacing released files.
+  The H20.5 installation here uses Python 3.11. Added the checksum-pinned Shapely 2.1.2 cp311
+  Windows wheel from PyPI alongside cp310 and cp313 for the isolated paving worker.
+  No package was installed. The original private HIP retained its SHA-256. Keep both HIPs,
+  the imported map and licensed models outside the public repository.
+- **HYTHON** The H22 private OSM benchmark went from 279 industrial placeholders to 279 deployed
+  instances. The other 1,098 lot IDs, picks and dimensions matched. Reopened the separate embedded
+  test HIP and counted all 279 on both generate and the final City stage. No City errors or warnings.
+  Both builds passed tests/validate_industrial.py (89 industrial lots, other districts, missing files,
+  empty snapshot, repeat deployment and Blocking) and the paving and shortcut tests retargeted to 1.47,
+  including offscreen Qt checks and the Building cook.
+  Building creation logged a temporary export_file parameter reference warning on both versions.
+- **GUI** Visual review of the fitted models is pending. No commit or release. Rerun the full handoff
+  checks before publishing.
 
 ## 1.46 · Amber HUDs, Edit Mode and built-in sidewalks
 
@@ -92,6 +199,10 @@ Houdini 20.5.445 has separate HDAs. Open the Manhattan Live scene in H22.
 
 ```powershell
 hython tests/validate_paving.py
+hython tests/validate_osm_adapt.py
+hython tests/validate_industrial.py
+hython tests/validate_planting_traffic.py
+hython tests/validate_pull_assets.py
 hython tests/validate_shortcuts.py
 hython tests/validate_crowds.py
 hython tests/validate_midtown.py

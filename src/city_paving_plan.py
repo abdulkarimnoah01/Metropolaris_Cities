@@ -25,12 +25,17 @@ def polygons(shape):
     return [p for p in geo.get_parts(shape) if p.geom_type == 'Polygon' and p.area > .001]
 
 
-def plan(roads, width, bounds=None):
+def plan(roads, width, bounds=None, imported=False):
     # Union the two actual edges of each Solaris ribbon. This also splits crossings
     # without shared centreline vertices and keeps island holes on closed paths.
     strips = []
     islands = []
+    caps = {}
     for left, right in roads:
+        if imported:
+            for i in (0, -1):
+                centre = tuple(round((a+b)*.5, 3) for a,b in zip(left[i], right[i]))
+                caps.setdefault(centre, []).append(math.dist(left[i], right[i])*.5)
         for a, b, c, d in zip(left, left[1:], right, right[1:]):
             strips.append(geo.Polygon([a,b,d,c]).buffer(0))
         if len(left) >= 9 and math.dist(left[0],left[-1]) < 3:
@@ -46,10 +51,18 @@ def plan(roads, width, bounds=None):
                 islands.append(inner.buffer(-width-.4))
     # Close narrow slivers at oblique junctions. Convex outside bends get round offsets.
     radius = min(width*.65, 2.)
-    road = asphalt.buffer(radius, quad_segs=6).buffer(-radius, quad_segs=6).union(asphalt)
+    # Split OSM ways have butt ends. Round the exposed wedge at a shared endpoint
+    # before offsetting the pavement. The apron below fills the additional asphalt.
+    caps = [geo.Point(c).buffer(min(r), quad_segs=6) for c,r in caps.items() if len(r) > 1]
+    joined = geo.union_all([asphalt, *caps], grid_size=.001) if caps else asphalt
+    road = joined.buffer(radius, quad_segs=6).buffer(-radius, quad_segs=6).union(asphalt)
     pavement = road.buffer(width+.52, quad_segs=6).difference(road)
+    surround = geo.Polygon()
     if bounds:
-        pavement = pavement.intersection(geo.box(*bounds))
+        area = geo.box(*bounds)
+        if imported:
+            surround = pavement.difference(area)
+        pavement = pavement.intersection(area)
     pieces = []
     fans = []
     flags = []
@@ -99,7 +112,8 @@ def plan(roads, width, bounds=None):
     for poly in polygons(road):
         poly = orient(poly, sign=1)
         for ring in (poly.exterior,*poly.interiors):
-            curbs.append(list(ring.simplify(.004).coords))
+            if not bounds or geo.box(*bounds).intersects(ring):
+                curbs.append(list(ring.simplify(.004).coords))
     # Median assemblies only inside reserved island space. No lane centre is a free median.
     medians = []
     for island in sorted(islands, key=lambda shape: shape.area):
@@ -123,13 +137,15 @@ def plan(roads, width, bounds=None):
             pieces.append(['Median',0,[x-run/2+(j+.5)*run/count,z],[1,0],run/count,1])
     # Close the road surface under the rounded curb.
     apron = road.difference(asphalt)
-    if bounds:
+    if bounds and not imported:
         apron = apron.intersection(geo.box(*bounds))
     if bounds:
         pieces = [p for p in pieces if bounds[0] <= p[2][0] <= bounds[2] and bounds[1] <= p[2][1] <= bounds[3]]
         medians = [m for m in medians if geo.box(*bounds).contains(m)]
     islands_base = geo.union_all(medians)
     proxy = pavement.union(islands_base)
+    if not surround.is_empty:
+        proxy = proxy.union(surround)
     apron = apron.union(islands_base)
     # Cut a metre-scale grid into individual slabs. Buffer inwards to expose the mortar.
     surface = surface.difference(geo.union_all(fans))
@@ -177,9 +193,10 @@ def plan(roads, width, bounds=None):
     bedding = pavement.difference(road.buffer(.025,quad_segs=6))
     # Bulk coordinates travel in a binary tail after the JSON header.
     quads = np.concatenate(rectangles) if rectangles else np.empty((0,4,2))
-    return dict(rectangles=quads, proxy=triangles(proxy), surface=triangles(bedding), pieces=pieces,
+    return dict(rectangles=quads, surround=triangles(surround), proxy=triangles(proxy), surface=triangles(bedding), pieces=pieces,
                 flags=flags,curbs=curbs,depth=depth,
                 apron=triangles(apron),
+                surround_edges=[list(r.coords) for p in polygons(surround) for r in (p.exterior,*p.interiors)],
                 edges=[list(r.coords) for p in polygons(bedding) for r in (p.exterior,*p.interiors)],
                 proxy_edges=[list(r.coords) for p in polygons(proxy) for r in (p.exterior,*p.interiors)])
 

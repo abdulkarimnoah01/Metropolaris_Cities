@@ -3860,7 +3860,7 @@ def open_trees(site, roads, P):
 # layers keep this far from its items), edge (none nearer the area border; a soft ramp to twice that), clump (0..1 noise
 # thinning: groups and glades) and clump_size (m), smin / smax (scale), turn (0..1 of a full random turn), seed, on.
 VEG_TYPES = ("tree", "shrub", "flower", "grass", "rock", "hedge")
-VEG_LAYER = dict(name="layer", type="tree", density=1.0, spacing=4.0, clearance=0.0, edge=2.0, clump=0.3, clump_size=25.0,
+VEG_LAYER = dict(name="layer", files="", type="tree", density=1.0, spacing=4.0, clearance=0.0, edge=2.0, clump=0.3, clump_size=25.0,
                  smin=.8, smax=1.2, turn=1.0, seed=0, on=1)
 VEG_KEYS = tuple(VEG_LAYER)
 VEG_MAX = 20000  # items per area and layer
@@ -3874,6 +3874,169 @@ def veg_layer(**kw):
     if out["type"] not in VEG_TYPES:
         raise ValueError("Vegetation layer %s: type %r (use %s)" % (out["name"], out["type"], ", ".join(VEG_TYPES)))
     return out
+
+
+def veg_files(layer):
+    """Empty means use the automatic Park type. Store explicit choices on the layer, independent of Deploy."""
+    return json.loads(layer.get("files") or "[]")
+
+
+# Direct selections are independent of the deployed building snapshot and legacy asset queries.
+SCATTER_LABELS = dict(lights="Street Lights", furniture="Street Furniture", trees="Street Trees",
+                      vehicles="Vehicles", people="Street Pedestrians", promenade="Promenade",
+                      utilities="Utilities", signals="Signals", roaddetail="Road Details",
+                      weathering="Weathering", micro="Micro Detail", rooftop="Rooftop Units",
+                      props="Urban Props", park="Park Trees")
+
+
+def pull_assets(node, parm_name):
+    import hou
+    from hutil.PySide import QtCore, QtGui, QtWidgets as W
+
+    parm = node.parm(parm_name)
+    lib = library_module()
+    data = lib.load_library()
+    current = json.loads(parm.evalAsString() or "[]")
+    group = parm_name.split("_files")[0]
+    park = group in ("vl", "ml", "park")
+    if group == "kzl" and node.parm(parm_name.replace("_files", "_kind")).evalAsString() == "decal":
+        return veg_say("Decal layers use the Decal texture field. Choose Asset to pull USD models.")
+    layer = ("Crowds" if group == "crowd" else SCATTER_LABELS.get(group) or
+             node.evalParm(parm_name.replace("_files", "_name")))
+    dialog = W.QDialog(hou.qt.mainWindow() if hou.isUIAvailable() else None)
+    dialog.setWindowTitle("Pull Assets  /  " + layer + "  /  Asset Library")
+    dialog.resize(820, 590)
+    layout = W.QVBoxLayout(dialog)
+    filters = W.QHBoxLayout()
+    layout.addLayout(filters)
+    category = W.QComboBox()
+    category.addItem("All categories", "")
+    for cat in lib.all_categories(data):
+        if any(a["category"] == cat for a in data["assets"]):
+            category.addItem(cat, cat)
+    search = W.QLineEdit()
+    search.setPlaceholderText("Search name, kit or tag")
+    filters.addWidget(category)
+    filters.addWidget(search, 1)
+    selected = W.QCheckBox("Selected only")
+    filters.addWidget(selected)
+    grid = W.QListWidget()
+    grid.setViewMode(W.QListView.IconMode)
+    grid.setMovement(W.QListView.Static)
+    grid.setResizeMode(W.QListView.Adjust)
+    grid.setIconSize(QtCore.QSize(100, 84))
+    grid.setGridSize(QtCore.QSize(145, 140))
+    grid.setWordWrap(True)
+    grid.setSelectionMode(W.QAbstractItemView.NoSelection)
+    layout.addWidget(grid)
+    rows = []
+    known = {a["file"] for a in data["assets"]}
+    assets = data["assets"] + [dict(file=f, name=os.path.basename(f), category="Unavailable") for f in current if f not in known]
+    for a in assets:
+        path = a["file"]
+        item = W.QListWidgetItem(a["name"])
+        item.setToolTip(a["category"] + "  /  " + path)
+        item.setCheckState(QtCore.Qt.Checked if path in current else QtCore.Qt.Unchecked)
+        if a.get("thumb"):
+            item.setIcon(QtGui.QIcon(os.path.join(lib.library_dir(), a["thumb"])))
+        grid.addItem(item)
+        rows.append((item, path, a["category"], " ".join([a["name"], os.path.basename(path)] + a.get("tags", [])).lower()))
+    bottom = W.QHBoxLayout()
+    layout.addLayout(bottom)
+    count = W.QLabel()
+    bottom.addWidget(count, 1)
+    clear = W.QPushButton("Clear selection")
+    cancel = W.QPushButton("Cancel")
+    apply = W.QPushButton("Apply to layer")
+    for button in (clear, cancel, apply):
+        button.setAutoDefault(False)
+        bottom.addWidget(button)
+
+    def choices():
+        return [path for item, path, _, _ in rows if item.checkState() == QtCore.Qt.Checked]
+
+    def refresh(*args):
+        words, cat = search.text().lower().split(), category.currentData()
+        for item, path, group, text in rows:
+            item.setHidden(bool((cat and cat != group) or any(w not in text for w in words) or
+                                (selected.isChecked() and item.checkState() != QtCore.Qt.Checked)))
+        n = len(choices())
+        count.setText("%d selected for %s" % (n, layer) if n else "Use layer defaults")
+
+    def reset():
+        grid.blockSignals(True)
+        for item, *_ in rows:
+            item.setCheckState(QtCore.Qt.Unchecked)
+        grid.blockSignals(False)
+        selected.setChecked(False)
+        refresh()
+
+    def accept():
+        missing = [f for f in choices() if not os.path.isfile(f)]
+        if missing:
+            W.QMessageBox.warning(dialog, "Missing model", missing[0])
+            return
+        dialog.accept()
+
+    def toggle(item):
+        item.setCheckState(QtCore.Qt.Unchecked if item.checkState() == QtCore.Qt.Checked else QtCore.Qt.Checked)
+
+    grid.itemDoubleClicked.connect(toggle)
+    grid.itemChanged.connect(refresh)
+    search.textChanged.connect(refresh)
+    selected.toggled.connect(refresh)
+    category.currentIndexChanged.connect(refresh)
+    clear.clicked.connect(reset)
+    cancel.clicked.connect(dialog.reject)
+    apply.clicked.connect(accept)
+    if park and (not current or all(a["category"] == "Park" for a in assets if a["file"] in current)):
+        category.setCurrentIndex(max(0, category.findData("Park")))
+    refresh()
+    try:
+        if (dialog.exec() if hasattr(dialog, "exec") else dialog.exec_()):
+            files = choices()
+            with hou.undos.group("Metropolaris Pull Assets"):
+                parm.set(json.dumps(files) if files else "")
+    finally:
+        dialog.deleteLater()
+
+
+def pull_veg_assets(node, parm_name):
+    return pull_assets(node, parm_name)
+
+
+def scatter_overrides(P, specs):
+    """Resolve paths once, including undeployed choices. Preserve the deployed fallback per layer."""
+    groups = list(P.get("plantings", ())) + list(P.get("kzones", ()))
+    selected = {k: dict(files=P[k+"_files"]) for k in SCATTER_LABELS if P.get(k+"_files")}
+    by_file = veg_models(groups + [dict(layers=list(selected.values()))], specs)
+    palettes = {k: tuple(by_file[f] for f in veg_files(v) if f in by_file) for k, v in selected.items()}
+    return by_file, palettes
+
+
+def assign_scatter(items, palette, specs):
+    """Keep placement, scale, animation ID and lean. Match the model facing convention of Swap."""
+    if not palette:
+        return items
+    return [(iid, palette[zlib.crc32(iid.encode()) % len(palette)], pos,
+             yaw + (0. if isinstance(specs.get(kind), dict) else LIB_YAW), scale, *rest)
+            for iid, kind, pos, yaw, scale, *rest in items]
+
+
+def veg_models(plantings, specs):
+    """Resolve each chosen file once, including models outside the current deployment."""
+    by_file = {v["file"]: k for k, v in specs.items() if isinstance(v, dict) and v.get("file")}
+    for group in plantings:
+        for layer in group["layers"]:
+            for path in veg_files(layer):
+                if path not in by_file:
+                    try:
+                        model = swap_model(path)
+                    except (ValueError, OSError):
+                        continue
+                    specs[model["name"]] = model
+                    by_file[path] = model["name"]
+    return by_file
 
 
 def _vhash(*cols):
@@ -5080,7 +5243,7 @@ KZ_DETAIL = {"city": dict(budget=.25, res="1k", full=False), "mid": dict(budget=
 KZ_FLAT = ("sidewalk", "road", "curb", "rooftop", "terrain", "intersection", "railway")  # what a decal lies on (not a wall or a door)
 KZ_MAX = 20000  # instances per layer
 KZ_ID = re.compile(r"^KZ_\d{3,}$")
-KZ_LAYER = dict(name="layer", on=True, kind="asset", target="sidewalk", mode="procedural", assets="", density=1.0, count=0, spacing=2.0,
+KZ_LAYER = dict(name="layer", on=True, kind="asset", target="sidewalk", mode="procedural", assets="", files="", density=1.0, count=0, spacing=2.0,
                 clump=0.0, clump_size=10.0, jitter=.3, smin=.9, smax=1.1, yaw=360.0, tilt=0.0, offset=0.0, align=True, slope=90.0,
                 hmin=-1000.0, hmax=1000.0, noise=0.0, noise_size=20.0, footprint=.5, priority=0, seed=0, budget=750,
                 decal="", decal_size=1.0, solo=False, lock=False)
@@ -5141,7 +5304,7 @@ def kz_layer(**kw):
             raise ValueError("Key Zone layer %s is one of %s, not %r" % (key, ", ".join(allowed), out[key]))
     for key in KZ_RANGE:
         out[key] = _kz_num(key, out[key])
-    for key in ("name", "assets", "decal"):
+    for key in ("name", "assets", "decal", "files"):
         out[key] = str(out[key]).strip()
     if not out["name"] or ":" in out["name"] or "/" in out["name"] or "\\" in out["name"]:
         raise ValueError("A Key Zone layer name is not empty and has no ':', '/' or backslash, not %r" % out["name"])
@@ -5498,7 +5661,7 @@ def planting_of(P, A, area_id):
     return "master" if any(p.get("id") == "master" for p in P.get("plantings") or ()) else ""
 
 
-def _vegetation(P, A, osite, park_lots, zone_of, flots, polys, lines, choice, gy, hfun, wl, skey):
+def _vegetation(P, A, osite, park_lots, zone_of, flots, polys, lines, choice, gy, hfun, wl, skey, layer_models):
     """1.37 Vegetation: ({"veg:<layer>": [(id, model, (x, y, z), yaw, scale)]}, planted area ids), cached on its inputs. A plant
     takes a Library Park asset of its layer's type (Deploy; trees also the Street Dressing trees), else the built-in proxy."""
     plant = {p.get("id") or p["name"]: p["layers"] for p in P.get("plantings") or () if p.get("name")}
@@ -5508,7 +5671,8 @@ def _vegetation(P, A, osite, park_lots, zone_of, flots, polys, lines, choice, gy
     use = [(aid, ring, planting_of(P, A, aid), tuple(v[0] for v in veg_area_values(mast, A, aid).values())) for aid, ring in areas]
     use = [u for u in use if u[2]]
     planted = {u[0] for u in use}
-    vkey = (skey, repr(sorted(plant.items())), repr(use), P["seed_dressing"]) if use else None
+    assigned = tuple((f, layer_models.get(f)) for layers in plant.values() for layer in layers for f in veg_files(layer))
+    vkey = (skey, assigned, repr(sorted(plant.items())), repr(use), P["seed_dressing"]) if use else None
     if vkey is not None and _LOT_CACHE.get("vkey") == vkey:
         return _LOT_CACHE["veg_items"], planted
     holes = [f["ring"] for f in polys if f["kind"] == "water"] + [r["pts"] for r in osite.get("lakes", ())]
@@ -5527,6 +5691,9 @@ def _vegetation(P, A, osite, park_lots, zone_of, flots, polys, lines, choice, gy
             ty = L["type"]
             types[_legal(lname)] = ty
             ms = choice.get("park_" + ty) or ((choice.get("park_tree") or choice.get("tree")) if ty == "tree" else None)
+            files = veg_files(L)
+            if files:
+                ms = [layer_models[f] for f in files if f in layer_models]
             items = out.setdefault("veg:" + lname, [])
             for iid, x, z, yaw, s in got.get(lname, ()):
                 q = (x, gy(x, z) if gy else 0.0, z)
@@ -5825,6 +5992,10 @@ def kz_palette(layer, choice, specs):
     Zone type, deployed as kz_<type>), kind:<street kind> (Street Dressing: tree, car, person, bench, bin, hydrant, light, props) or
     asset:<Library name, _ for anything but letters and digits> (that one deployed Library asset; section HUDs write it). Names
     `specs` does not know are returned apart (a model missing on this PC), never placed."""
+    if layer.get("files"):
+        paths = veg_files(layer)
+        by_file = {v["file"]: k for k, v in specs.items() if isinstance(v, dict) and v.get("file")}
+        return ([by_file[f] for f in paths if f in by_file], [f for f in paths if f not in by_file])
     names, missing = set(), set()
     for tok in re.split(r"[\s,;]+", layer["assets"]):
         if tok:
@@ -6232,7 +6403,7 @@ def kz_rules_apply(stage, A, zones, rules, cams, f1=1.0, f2=1.0, max_dist=150.0)
 
 # ----- 1.39 Key Zones tab: the zones as HDA parameters (multiparm kzones, nested kzl_count#), the buttons, and the helpers of the viewer tool
 KZ_ZONE_KEYS = ("name", "type", "on", "detail", "overlap", "priority", "falloff", "saved", "lock")
-KZ_BOOLS, KZ_STRINGS = ("on", "align", "solo", "lock"), ("name", "assets", "decal")
+KZ_BOOLS, KZ_STRINGS = ("on", "align", "solo", "lock"), ("name", "assets", "decal", "files")
 
 
 def kzones_of(node):
@@ -7947,6 +8118,48 @@ def select_linked(root, kind, id_):
     return BLUEPRINT_SEL[root.rstrip("/")]["serial"]
 
 
+def connect_mode(node):
+    import hou
+    with hou.undos.group("Connect Roads"):
+        node.setParms(dict(ia_mode="road", ia_road_type="connect"))
+
+
+def connection_data(ix):
+    """Snap only to ground streets. Count neighbours rather than way IDs at a split."""
+    roads = ix.get("connectable", ix["roads"])
+    adj = collections.defaultdict(set)
+    for r in roads:
+        for a, b in zip(r[1], r[1][1:]):
+            a, b = (tuple(round(x, 3) for x in q) for q in (a, b))
+            if a != b:
+                adj[a].add(b)
+                adj[b].add(a)
+    return road_snap_arrays(roads), sorted(q for q in adj if len(adj[q]) == 1)
+
+
+def connect_roads(a, ix, pts, cls):
+    """Commit a two-click connector against the current index, with the usual Road Draw undo."""
+    arrays, _ = connection_data(ix)
+    ends = [snap_plan_point(arrays, x, z, .025) for x, z in pts]
+    if len(ends) != 2 or not all(q[2] for q in ends):
+        raise ValueError("Pick two ground streets")
+    p, q = [xy[:2] for xy in ends]
+    if math.dist(p, q) < 1:
+        raise ValueError("Pick two different locations")
+    for ring in ix.get("water", ()):
+        if _in_poly(p, ring) or _in_poly(q, ring) or _crosses_ring(p, q, ring):
+            raise ValueError("This crosses water. Use Bridge")
+    sa, sb = arrays[:2]
+    v = np.subtract(q, p)
+    along = lambda r: ((r - p) @ v) / v.dot(v)
+    side = lambda r: (r[:, 0] - p[0]) * v[1] - (r[:, 1] - p[1]) * v[0]
+    t, u = along(sa), along(sb)
+    if np.any((np.maximum(t, u) > .001) & (np.minimum(t, u) < .999) &
+              (np.maximum(abs(side(sa)), abs(side(sb))) < .02 * np.linalg.norm(v))):
+        raise ValueError("A street already occupies this segment")
+    return authored_add_road(a, [p, q], cls)
+
+
 def road_snap_arrays(roads):
     """Snap data of the lot index roads (moved from the 1.15 viewer state, 1.21): segment starts sa and ends sb (n, 2),
     the road index of each segment sr, its street's full width sw, and the snap points sv (street ends, junctions)."""
@@ -8719,6 +8932,9 @@ def _lot_index(root, lots, skip, lines=(), site=None, water=()):
              str(g["props"].get("name") or ""), float(g.get("level") or 0.0), "rail" if g["kind"] == "rail" else str(g["props"].get("road_kind") or ""),
              str(g.get("src", "")).startswith("proposal:")) for g in lines if g["kind"] in ("road", "rail")]  # 1.37: a railway is on the map and a block edge
     roads = [r[:7] for r in allr if not r[7]]  # previews are not picked
+    connectable = [r[:7] for r, g in zip(allr, (g for g in lines if g["kind"] in ("road", "rail")))
+                   if not r[7] and g["kind"] == "road" and not g.get("elevated") and
+                   not g.get("level") and not g["props"].get("tunnel") and not g["props"].get("bridge")]
     proposal_roads = [r[:7] for r in allr if r[7]]  # 1.25: but pin_resolution clears them
     site = site or _site_empty()
     site = {"boundary": [tuple(p) for p in site["boundary"]], "water": [[tuple(p) for p in w["pts"]] for w in site["water"]],
@@ -8733,7 +8949,7 @@ def _lot_index(root, lots, skip, lines=(), site=None, water=()):
                       gone=np.array([l["id"] in skip for l in lots], bool), row={l["id"]: i for i, l in enumerate(lots)},
                       ring={l["id"]: l["ring"] for l in lots if l.get("ring")},  # 1.32: a footprint building's outline, drawn on the map
                       water=[[(float(x), float(z)) for x, z in r] for r in water],  # 1.32: the water of a map (rivers, bays, the sea), drawn on the Blueprint map
-                      serial=(old["serial"] + 1) if old else 1, roads=roads, proposal_roads=proposal_roads, site=site)
+                      serial=(old["serial"] + 1) if old else 1, roads=roads, connectable=connectable, proposal_roads=proposal_roads, site=site)
 
 
 def build(stage, feats, P):
@@ -9358,8 +9574,9 @@ def build(stage, feats, P):
         choice[k_] = choice.get(k_) or [m["name"] for m in ms_ if k_ != "props" or m["h"] <= 3]
     specs = dict(PROXY)
     specs.update({m["name"]: m for m in list(P["props_lib"]) + list(P["roof_lib"]) + [m for ms_ in P["street_lib"].values() for m in ms_]})
+    layer_models, palettes = scatter_overrides(P, specs)
     _LOT_CACHE["model_files"] = {k_: s_["file"] for k_, s_ in specs.items() if isinstance(s_, dict) and s_.get("file")}  # 1.37 Inspect
-    skey = ("street", tuple((g["id"], tuple(g["pts"]), g["width"], road_lanes(g) if g["kind"] == "road" else ())
+    skey = ("street", tuple(sorted(palettes.items())), tuple((g["id"], tuple(g["pts"]), g["width"], road_lanes(g) if g["kind"] == "road" else ())
                             for g in lines),
             tuple(P[k] for k in ("sidewalk", "seed_dressing", "lay_roads", "view_paint", "lay_lights", "lay_furniture", "lay_trees",
                                  "lay_vehicles", "lay_people", "dens_vehicles", "dens_people", "dens_trees", "dens_furniture",
@@ -9379,8 +9596,11 @@ def build(stage, feats, P):
         if P["lay_promenade"]:  # 1.23 11 Dress
             street["promenade"] = _promenade([(f["id"], f["ring"]) for f in polys if f["kind"] == "water"], P, gy,
                                              _ground_roads(lines))
+        for layer, palette in palettes.items():
+            if layer in street:
+                street[layer] = assign_scatter(street[layer], palette, specs)
         _LOT_CACHE.update(skey=skey, street=street)
-    VG, planted = _vegetation(P, A, osite, park_lots, zone_of if zoning else None, flots, polys, lines, choice, gy, hfun, wl, skey)
+    VG, planted = _vegetation(P, A, osite, park_lots, zone_of if zoning else None, flots, polys, lines, choice, gy, hfun, wl, skey, layer_models)
     if VG:  # 1.37 Vegetation: the Plantings' layers are street layers "veg:<name>" (Dress, Demolish, swaps, Inspect, ID AOVs)
         street = dict(street, **VG)
     KZ, kzmeta = _keyzones(P, A, lines, lots, choice, specs, gy, skey)  # 1.39 Key Zones: layers "kz:<zone>:<layer>", merged like the Plantings'
@@ -9852,7 +10072,10 @@ def build(stage, feats, P):
                     use_lib = fit is None and bool(lib) and (zn is None or zn["lib"]) and not stamped
                     fit = fit if fit is not None else _fit(lib, libkey, lp, P["seed_massing"]) if use_lib else None
                     stretched = False
-                    if fit is None and (P["lib_fill"] or deploy) and (bank or lib) and (zn is None or zn["lib"]) and not stamped:
+                    # Match uses the district's own snapshot, even where generic library models are disabled.
+                    # fill_fit keeps districts without a deployed asset procedural.
+                    if (fit is None and not stamped and (bank or lib) and
+                            (P["deploy"] == "match" or ((P["lib_fill"] or deploy) and (zn is None or zn["lib"])))):
                         fit = fill_fit(lp, l["zone"] if zn else "any")
                         stretched = fit is not None
                         report["filled"] += stretched
@@ -10034,7 +10257,7 @@ def build(stage, feats, P):
                     bind(path, k)
 
         trees = []
-        ptree = choice.get("park_tree") or choice.get("tree")  # 1.27: Park assets, else Street Dressing trees
+        ptree = palettes.get("park") or choice.get("park_tree") or choice.get("tree")  # 1.27: Park assets, else Street Dressing trees
         dens = P["park_density"] / 1000.0  # Park Trees (1.10): per square metre; 0 = the zone's trees per lot
         lakes = [(min(q[0] for q in f["ring"]), min(q[1] for q in f["ring"]), max(q[0] for q in f["ring"]),
                   max(q[1] for q in f["ring"]), f["ring"]) for f in polys if f["kind"] == "water"] if dens else []
@@ -10144,6 +10367,7 @@ def build(stage, feats, P):
             bind(tp + "/Dressing/Cables", "iron")
         for items, path in ((roof_items, "/Dressing/Rooftop"), (prop_items, "/Dressing/Props")):
             if items:
+                items = assign_scatter(items, palettes.get(path.rsplit("/", 1)[1].lower()), specs)
                 _author_scatter(stage, tp + path, items, specs, bind, P["library_detail"])
                 report["scatter"][path.rsplit("/", 1)[1].lower()] = report["scatter"].get(path.rsplit("/", 1)[1].lower(), 0) + len(items)
 
@@ -11818,7 +12042,7 @@ def _atmo_range_cb(event, frame):
     import hou
     if event != hou.playbarEvent.GlobalFrameRangeChanged:
         return
-    t = hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.46")
+    t = hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.48")
     for n in t.instances() if t else ():
         if n.evalParm("atmo_on") and not n.evalParm("atmo_shot_range"):
             atmo_sync_shot(n)
@@ -12281,6 +12505,72 @@ def author_far(stage, root, folder, far, P):
     FAR_STATS["author_s"] = time.perf_counter() - t0
 
 
+def plan_worker(city, section, request):
+    import base64
+    import io
+    import subprocess
+    import sys
+    import tempfile
+    import zipfile
+    import hou
+    from pathlib import Path
+    # Never load GEOS into Houdini or import from the user's Python environment.
+    sections = city.type().definition().sections()
+    abi = "python%d%d" % sys.version_info[:2]
+    python = Path(hou.getenv("HFS"), abi, "python.exe")
+    with tempfile.TemporaryDirectory(prefix="metro_plan_") as tmp:
+        wheel = base64.b64decode(sections["PavingRuntime"].contents())
+        with zipfile.ZipFile(io.BytesIO(wheel)) as archive:
+            archive.extractall(tmp)
+        script = Path(tmp, "plan.py")
+        script.write_text(sections[section].contents(), encoding="utf8")
+        cmd = [str(python), "-I", "-B", "-c",
+               "import sys,runpy;sys.path.insert(0,sys.argv[1]);runpy.run_path(sys.argv[2],run_name='__main__')",
+               tmp, str(script)]
+        process = subprocess.run(cmd, input=request, capture_output=True, timeout=180,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if process.returncode:
+            raise RuntimeError(process.stderr.decode(errors="replace")[-900:])
+        return process.stdout
+
+
+def adapt_import(lop, features, P, meta=None):
+    """Adapt the detail region only. Cache by normalized source, not the filename or frame."""
+    mode = P["osm_adapt"]
+    if mode == "off" or not features:
+        return features
+    import subprocess
+    import zipfile
+    hda = lop.parent()
+    if mode == "full":
+        P.update(infill=1, lot_method="parcels", parcel_fill=1)
+        if P["zone_mode"] == "off":
+            P["zone_mode"] = "auto"
+    crop = None
+    if P["osm_edge"] and meta and meta.get("crs", "EPSG:4326") == "EPSG:4326" and meta.get("origin"):
+        c = meta.get("coverage") or {}
+        if all(k in c for k in ("west", "east", "north", "south")):
+            x0, n0 = project(c["west"], c["south"], meta["origin"])
+            x1, n1 = project(c["east"], c["north"], meta["origin"])
+            crop = [round(v, 3) for v in (x0, -n1, x1, -n0)]
+    request = json.dumps(dict(features=features, mode=mode, crop=crop, gap=max(0., P["osm_gap"]),
+                              keep=P["osm_keep"], clearance=5.5 + P["sidewalk"]),
+                         separators=(",", ":")).encode()
+    key = hashlib.sha256(request).hexdigest()
+    hit = lop.cachedUserData("adapted_osm")
+    if not hit or hit[0] != key:
+        try:
+            result = json.loads(plan_worker(hda, "OSMPlanner.py", request))
+        except (subprocess.TimeoutExpired, RuntimeError, zipfile.BadZipFile, ValueError) as exc:
+            raise ValueError("OSM adaptation failed: " + str(exc)) from exc
+        for f in result["features"]:
+            f["pts"] = list(map(tuple, f["pts"]))
+        hit = (key, result)
+        lop.setCachedUserData("adapted_osm", hit)
+    P["adapt_report"] = hit[1]["report"]
+    return hit[1]["features"]
+
+
 def cook(lop):
     """Called by the Python LOP inside the HDA."""
     import hou
@@ -12363,14 +12653,18 @@ def cook(lop):
         elif tiled_folder(P["gis_file"]):  # 1.35 a big map: the Detail Area in full, the other tiles as boxes (author_far, below)
             tiled = tiled_folder(P["gis_file"])
             detail, far = load_tiled(tiled, P)
-            feats += detail
+            feats += adapt_import(lop, detail, P)
         elif P["gis_file"]:
             with open(P["gis_file"], encoding="utf-8") as fh:
-                feats += load_features(json.load(fh), "gis")
+                fc = json.load(fh)
+            feats += adapt_import(lop, load_features(fc, "gis"), P, fc.get("metropolaris"))
         if P["plan_source"] != "blueprint":
             PLAN[P["city_root"].rstrip("/")] = dict(feats=feats, zone_cell=tuple(P["zone_cell"]), file=P["gis_file"],
                                                     source=P["plan_source"] + ("+gis" if P["gis_file"] else ""))
         rep = build(lop.editableStage(), feats, P)
+        if "adapt_report" in P:
+            lop.editableStage().GetPrimAtPath(P["city_root"].rstrip("/")).SetCustomDataByKey(
+                "metropolaris:adaptation", P["adapt_report"])
         if far:
             author_far(lop.editableStage(), P["city_root"].rstrip("/"), tiled, far, P)  # tiled: the map folder, set above
     except (ValueError, OSError) as e:

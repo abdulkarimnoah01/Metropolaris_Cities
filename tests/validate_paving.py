@@ -1,11 +1,11 @@
-"""Cook standalone 1.46 City nodes without external planners or helper nodes."""
+"""Cook standalone 1.48 City nodes without external planners or helper nodes."""
 from pathlib import Path
 import os, hou, time
 from pxr import UsdGeom
 root = Path(__file__).resolve().parents[1]
 otls = Path(os.getenv("METROPOLARIS_OTLS_DIR", root/"otls"))
-hou.hda.installFile(str(otls/"metropolaris_city_1.46.hda"), change_oplibraries_file=False, force_use_assets=True)
-city = hou.node("/stage").createNode("metropolaris::city::1.46")
+hou.hda.installFile(str(otls/"metropolaris_city_1.48.hda"), change_oplibraries_file=False, force_use_assets=True)
+city = hou.node("/stage").createNode("metropolaris::city::1.48")
 city.setParms(dict(plan_source="grid", street_pattern="grid", grid_sizex=230, grid_sizey=230,
                    grid_blockx=70, grid_blocky=70, lay_roaddetail=1, merge_on=1))
 walk = city.node("sidewalks")

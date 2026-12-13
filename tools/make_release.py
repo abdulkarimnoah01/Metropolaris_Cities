@@ -62,8 +62,10 @@ def build(out, allow_dirty=False, ver=None):
                 "vendor/LICENSE.txt", "vendor/LICENSE_GEOS", "vendor/LICENSE_win32",
                 "h22/metropolaris_manhattan_live_v004.hip", "docs/HANDOFF.md"}
     required.update(f"h22/metropolaris_{name}_v003.hip" for name in ("traffic", "crowds", "streets"))
+    required.update({"src/osm_adapt.py", "tests/validate_osm_adapt.py", "tests/validate_pull_assets.py",
+                     "tests/validate_industrial.py", "tests/validate_planting_traffic.py"})
     required.update({"src/hud_overlay.py", "src/section_hud_overlay.py", "src/city_state.py", "tests/validate_shortcuts.py"})
-    required.update(f"vendor/shapely-2.1.2-{abi}-{abi}-win_amd64.whl" for abi in ("cp310", "cp313"))
+    required.update(f"vendor/shapely-2.1.2-{abi}-{abi}-win_amd64.whl" for abi in ("cp310", "cp311", "cp313"))
     required.update(f"{folder}otls/metropolaris_{kind}_{version()}.hda"
                     for folder in ("", "h20.5/") for kind in ("city", "building"))
     required.update(f"textures/street/{name}.png" for name in
