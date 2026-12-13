@@ -236,6 +236,30 @@ categories replace palettes and Deploy places them. The remaining steps are 1 Bo
   parks, per-building edits and cameras come in later pieces (the data for site water, protected areas, entries, cameras and drawn roads is kept).
 
 ## Interactive Mode
+
+### Interactive shortcuts in 1.44
+
+Select a `metropolaris::city::1.44` node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once. While **EDIT ON** is visible, use the keys below without a prefix. Press **F6** again or click the same button to restore native shortcuts. **Esc** cancels a draft, stroke or picker first, then leaves Edit Mode. The clickable HUD works in either mode. Press **Shift+F9** to show or hide the HUD.
+
+| Key | Tool | Key | Tool |
+|---|---|---|---|
+| Q | Inspect | W | Zoning |
+| E | Districts | R | Density |
+| T | Road | Y | Height |
+| U | Edit Building | I | Override |
+| O | Building Stamp | P | Lock |
+| A | Demolish | S | Regenerate |
+| F | Railway | D | Atmosphere / Emitter |
+| G | Vegetation | K | Key Zones |
+| J | Traffic | C | Crowds |
+| X | Delete the selected emitter in Emitter mode | | |
+
+In Edit Mode, use **1–9** for the available zone, planting, or Key Zone tool choices. Use `[` or `]` for brush radius, or `-` or `=` for brush strength in Height and Density. While drawing a road, railway, or Key Zone boundary, Enter finishes the draft, Backspace removes its last point, and Esc cancels.
+
+Only F6 and Shift+F9 are registered with Houdini. Both were checked against the shipped Houdini 22.0.368 and 20.5.445 keymaps. Use Houdini's Hotkey Manager to change these toggles for the `metropolaris_city_1_44` viewer state. The sections below document bindings from earlier asset versions.
+
+### Interactive tools in earlier versions
+
 1.14. Select the city node, move the mouse into the viewport and press Enter: the viewer state *Metropolaris Interactive*
 takes over the viewport and its HUD lists the keys. Twelve tools (also *Interactive > Tool*, which shows the
 active tool's settings; 1.26 removed A Architecture Paint and T Terrain Sculpt, described below for older scenes:

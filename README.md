@@ -19,7 +19,13 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 
 [Open the new Midtown scene](h22/metropolaris_manhattan_live_v002.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
 
-The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. The six viewport sections share a common HUD. Press **J** for Traffic and **C** for Crowds in Interactive mode.
+The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. The six viewport sections share a common HUD. In this v1.43 scene, press **J** for Traffic and **C** for Crowds in Interactive mode.
+
+## Interactive shortcuts in v1.44
+
+Select a v1.44 City node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once.
+Use **J** for Traffic or **C** for Crowds. **Esc** cancels a draft first, then exits Edit Mode. Press **Shift+F9** to show or hide the HUD.
+[Full shortcut list](docs/REFERENCE.md#interactive-shortcuts-in-144)
 
 ## Original Manhattan case study
 
@@ -42,21 +48,23 @@ The Battery to 120th Street, from OpenStreetMap, built with the city HDA and nat
 
 ## What is inside
 
-- **Metropolaris City** (`metropolaris::city::1.43`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
+- **Metropolaris City** (`metropolaris::city::1.44`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
   GeoJSON file or a Blueprint. Terrain, zoning, parcels, buildings, street dressing, utilities, lookdev, atmosphere, camera
   culling and level of detail, versioned publishes.
-- **Metropolaris Building** (`metropolaris::building::1.43`, SOP): a detailed building from native SOP nodes and one VEX
+- **Metropolaris Building** (`metropolaris::building::1.44`, SOP): a detailed building from native SOP nodes and one VEX
   wrangle, exported as a USD model for the city's Asset Library.
 
-Highlights of version 1.43
+Highlights of version 1.44
 
-- **Crowds** adds a pedestrian section and a dedicated viewport HUD. Press **C** in Interactive mode to change the population, paint local demand and inspect walking routes. Intelligent mode checks signals and vehicle paths at crossings.
+- **Edit Mode** enables single-key viewport tools while active. Press F6 to toggle it or use the HUD button. Existing scenes retain their saved asset version.
+
+- **Crowds** adds a pedestrian section and a dedicated viewport HUD. Press **C** in Edit Mode to change the population, paint local demand and inspect walking routes. Intelligent mode checks signals and vehicle paths at crossings.
 - Open the [Houdini 22 crowd demo](h22/metropolaris_crowds.hip) for 320 pedestrians and Standard traffic. The scene uses animated proxies. The [Crowds guide](docs/CROWDS.md) explains how to build a local Electra library and retarget your own FBX clips.
 
 - **Street surfaces** add lane-aware tyre tracks, cracked paint, oil stains and reflective puddles. Use Dressing to adjust the finish or supply a scanned asphalt folder. Parallel parking marks follow the 6.5 m vehicle spacing.
 - **Detailed sidewalks** in the [Houdini 22 streets demo](h22/metropolaris_streets.hip) add beveled slabs, segmented curbs, tactile panels, covers and grates. The scene includes its pavement layout and procedural materials. [Street controls and layout changes](docs/REFERENCE.md#streets-in-141)
 
-- **Traffic** adds native Off, Lite and Standard modes. Open Traffic in the parameter pane or press J in the interactive viewport. Lite follows connected lanes. Standard adds following distances, queues at red lights, acceleration, braking and merge reservations. Existing vehicle placements supply the IDs and Library prototypes. Parked cars stay at the curb.
+- **Traffic** adds native Off, Lite and Standard modes. Open Traffic in the parameter pane or press J in Edit Mode. Lite follows connected lanes. Standard adds following distances, queues at red lights, acceleration, braking and merge reservations. Existing vehicle placements supply the IDs and Library prototypes. Parked cars stay at the curb.
 - **Street dimensions** follow the travel and parking lanes. A default residential street is 11 m wide, with two 3.25 m moving lanes and a 2.25 m parking strip on either side. A primary street is 13 m wide with four moving lanes. Explicit widths take precedence. Wider streets affect setbacks when an old plan is regenerated with 1.40.
 - **Shot playback** uses shared USD PointInstancers and sampled transforms. Set the shot frames, cruise speed, route seed and signal phase in Traffic. A Shot Cache Folder enables disk reuse. Standard starts from the existing scatter and holds its endpoint poses outside the shot range. Open the 12-second example in [the traffic demo](h22/metropolaris_traffic.hip).
 - **Key Zones**: a place you dress at high detail. Pick the area (polygon, freehand, exclusion holes, paint masks), give it layers of Library assets

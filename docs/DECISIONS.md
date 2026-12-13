@@ -251,3 +251,6 @@
 - The fixed Manhattan shot evaluates cam_frame at 1. A live $FF made the downstream paving cook on every scrub. Check animated positions on the final output because downstream layer composition can mask the traffic samples.
 
 - 2026-12-13 (1.43) Public HIPs resolve siblings through `$HIP/../`, so h22/ replaces demos/ without editing scenes. Generate the legacy ZIP alias from tracked h22/ files only.
+- 2026-12-13 (1.44) Use Shift+F8 as the first stroke in the Interactive shortcuts. Alt interrupts the viewer state and hides its HUD, and bare Shift+letter combinations are already assigned in Houdini. Houdini parses `Shift+F8>W` as two strokes in the versioned Solaris context. Shift+F9 independently toggles the HUD. Bare letters, digits and brackets pass through.
+
+- 2026-12-13 (1.44) Option E supersedes the Shift+F8 sequences after user testing. F6 or the HUD button toggles a viewport-local Edit Mode. Only F6 and Shift+F9 get Houdini bindings. The existing viewer filter handles plain edit keys on its own drawable so native transform commands cannot take priority there. State exit resets the mode.

@@ -36,12 +36,17 @@ if QtCore is not None:
                 if self.switch_buttons:
                     hud_divider(row, True)
                 b = self._button(self.switch, SECTION_LABELS[s], "nav")
-                b.setToolTip(SECTION_LABELS[s])
+                b.setToolTip("%s (%s)" % (SECTION_LABELS[s], KEYS[SECTION_MODE[s]]))
                 b.setAccessibleName(SECTION_LABELS[s])
                 b.setIconSize(QtCore.QSize(20,20))
                 b.clicked.connect(lambda checked=False, s=s: self.on_action("section", section=s))
                 row.addWidget(b)
                 self.switch_buttons[s] = b
+            hud_divider(row, True)
+            self.edit_button = self._button(self.switch, "Edit Mode  F6", "nav")
+            self.edit_button.setToolTip("Toggle single-key tools in this viewport (F6). Esc cancels a draft before exiting.")
+            self.edit_button.clicked.connect(lambda checked=False: self.on_action("toggle_edit"))
+            row.addWidget(self.edit_button)
             self.bar = self._frame(True)
             QW.QHBoxLayout(self.bar).setContentsMargins(6, 5, 6, 5)
             self.bar_buttons = {}
@@ -63,6 +68,14 @@ if QtCore is not None:
                 w.setStyleSheet(SHUD_CSS)
             self.pieces.append(self.brand)
             self.show(True)
+
+        def set_edit_mode(self, active):
+            b = self.edit_button
+            b.setText("EDIT ON  Esc" if active else "Edit Mode  F6")
+            b.setProperty("active", active)
+            b.style().unpolish(b)
+            b.style().polish(b)
+            self.layout()
 
         # ----- building blocks
         def _frame(self, mouse):
@@ -536,7 +549,7 @@ if QtCore is not None:
             """The switch top centre, the tool bar under it on the left, the inspector (or the picker) on the right, the status line bottom centre."""
             W, H = self.parent.width(), self.parent.height()
             # Keep all six section targets accessible in narrow viewers.
-            compact = W < 900
+            compact = W < 1040
             for key, button in self.switch_buttons.items():
                 caption = "" if compact else " " + SECTION_LABELS[key]
                 if button.text() != caption:

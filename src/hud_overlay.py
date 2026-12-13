@@ -255,7 +255,7 @@ if QtCore is not None:
                 button.setCursor(QtCore.Qt.PointingHandCursor)
                 inner = QW.QHBoxLayout(button)
                 inner.setContentsMargins(4, 0, 4, 0)
-                glyph, name, key = QW.QLabel(), QW.QLabel(RAIL_LABELS[mode]), QW.QLabel(KEYS[mode].upper())
+                glyph, name, key = QW.QLabel(), QW.QLabel(RAIL_LABELS[mode]), QW.QLabel(KEYS[mode])
                 glyph.setFixedSize(18,18)
                 glyph.setScaledContents(True)
                 self.glyphs[mode] = glyph
@@ -265,7 +265,7 @@ if QtCore is not None:
                 inner.addWidget(glyph)
                 inner.addWidget(name, 1)
                 inner.addWidget(key)
-                button.setFixedSize(174, 29)
+                button.setFixedSize(216, 29)
                 button.setAccessibleName(RAIL_LABELS[mode])
                 button.clicked.connect(lambda checked=False, md=mode: self.pick(md))
                 lay.addWidget(button)
@@ -301,7 +301,7 @@ if QtCore is not None:
             bl.setSpacing(10)
             self.chips = {}
             for mode in PLAN_RAIL:
-                chip = QW.QLabel("<b>%s</b> %s" % (KEYS[mode].upper(), RAIL_LABELS[mode]))
+                chip = QW.QLabel("<b>%s</b> %s" % (KEYS[mode], RAIL_LABELS[mode]))
                 chip.setTextFormat(QtCore.Qt.RichText)
                 bl.addWidget(chip)
                 self.chips[mode] = chip
@@ -340,9 +340,6 @@ if QtCore is not None:
                 w.setVisible(self.shown and has_legend)
             if self.shown:
                 self.layout()
-
-        def toggle(self):
-            self.show(not self.shown)
 
         def toggle_compact(self):
             self.compact = not self.compact

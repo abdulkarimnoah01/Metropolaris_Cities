@@ -1,8 +1,8 @@
-# Metropolaris 1.43 · public development handoff
+# Metropolaris 1.44 · public development handoff
 
 Updated 13 December 2026. Start with [Manhattan Live](handoff/Manhattan_Live_143.md).
 Open `h22/metropolaris_manhattan_live_v002.hip` at frame 97 in Houdini 22.0.368.
-The next task is to profile GUI startup and playback. Preserve the released HDAs and start HDA changes at 1.44.
+The released benchmark still needs GUI startup and playback profiling. The 1.44 release includes the Interactive shortcut update below.
 
 ## Moving between PCs
 
@@ -29,11 +29,11 @@ Procedural cities for Houdini Solaris, shipped as two digital assets that share 
 
 | Asset | Type name | Context | What it does |
 |---|---|---|---|
-| City | `metropolaris::city::1.43` | LOP | Builds a whole city as USD: plan (grid patterns, drawn curves, GeoJSON, Blueprint), terrain, roads, blocks, lots, buildings, street dressing, lookdev, atmosphere, camera culling / LOD, publish. |
-| Building | `metropolaris::building::1.43` | SOP | One detailed building from native SOP nodes and one VEX layout wrangle; exports one USD per building for the city's Asset Library. |
-| Atmosphere layer | `metropolaris::atmolayer::1.43` | SOP | Internal to the city (one instance per atmosphere layer and LOD tier), stored in the city's HDA file. A copy of the NIMBUS volume chain, built by `tools/build_atmosphere.py`. |
+| City | `metropolaris::city::1.44` | LOP | Builds a whole city as USD: plan (grid patterns, drawn curves, GeoJSON, Blueprint), terrain, roads, blocks, lots, buildings, street dressing, lookdev, atmosphere, camera culling / LOD, publish. |
+| Building | `metropolaris::building::1.44` | SOP | One detailed building from native SOP nodes and one VEX layout wrangle; exports one USD per building for the city's Asset Library. |
+| Atmosphere layer | `metropolaris::atmolayer::1.44` | SOP | Internal to the city (one instance per atmosphere layer and LOD tier), stored in the city's HDA file. A copy of the NIMBUS volume chain, built by `tools/build_atmosphere.py`. |
 
-Files: `otls/metropolaris_city_1.43.hda`, `otls/metropolaris_building_1.43.hda` (Houdini 22.0.368) and the same names
+Files: `otls/metropolaris_city_1.44.hda`, `otls/metropolaris_building_1.44.hda` (Houdini 22.0.368) and the same names
 in `h20.5/otls/` (built with Houdini 20.5.445). Older public builds stay in `otls/` for the older scenes; never
 rebuild them. Houdini 21.0 is untested.
 
@@ -57,6 +57,8 @@ run `powershell -File tools/link_h22.ps1` once in the checkout. Keep generated c
 Houdini 20.5.445 has separate HDAs. Open the Manhattan Live scene in H22.
 
 ```powershell
+$env:METROPOLARIS_CITY_VERSION="1.44"
+hython tests/validate_shortcuts.py
 hython tests/validate_crowds.py
 hython tests/validate_midtown.py
 # From a clean Git checkout
@@ -66,6 +68,47 @@ python tests/validate_release.py
 
 The full City and Building suites and historical demos referenced below belong to the development
 workspace. Run both full suites there before commits when available. Record any unavailable checks.
+
+### Public baseline at `91af209` · 13 December 2026
+
+- **HYTHON, 22.0.368 and 20.5.445.** Crowds passed using each build's own 1.43 HDA.
+- **HYTHON, 22.0.368.** Manhattan Live v002 passed. The first stage cook took 106.3 s after loading
+  the HIP. The stage contained 19,165 buildings, 2,026 vehicles including 718 drivers, and 920
+  pedestrians. Vehicles and pedestrians each had 81 position samples. Six frame changes kept
+  both the city generator and Midtown paving at one cook each. The two largest reported cook
+  phases were setup (35.5 s) and camera plus LOD (32.1 s).
+- **STATIC.** The 1.43 ZIP built from a clean temporary checkout and passed package validation
+  for 250 tracked files and 296 archive entries, including the legacy `demos/` aliases.
+- **GUI pending.** Measure first viewport draw, peak memory and playback FPS on the public HIP.
+  Compare its editable network with a USD Sublayer from the render branch at frame 97. The
+  first-draw stall in the private v008 scene remains unresolved. See the Manhattan Live handoff.
+
+### 1.44 Interactive shortcuts · 13 December 2026
+
+- The owner confirmed the v005 sequences worked but found them cumbersome. Option E replaces those sequences.
+  Enter the City viewer state. Press F6 or click Edit Mode once for [single-key tools](REFERENCE.md#interactive-shortcuts-in-144).
+  Esc cancels a draft, stroke or picker before leaving Edit Mode. F6 toggles directly. Shift+F9 toggles the HUD.
+  Editing starts off, pauses on viewer interruption and resets on state exit. The existing Qt filter handles plain
+  edit keys on this viewer's drawable. No persistent assignments or preference changes.
+- Ship City and Building 1.44 for both Houdini versions. Preserve 1.43 and the Manhattan Live HIP.
+  The benchmark uses 1.43 by default. Tests switch the City to 1.44 in memory.
+- **GUI** The owner reported E, R, T and S failing in the local v006 preview. These correspond to Scale, Rotate,
+  Move and temporary selection. The approved v007 change handles window events over the active drawable
+  and resolves those viewer commands when the device reports an empty key string in Edit Mode.
+  The owner approved publication. Independent physical keyboard and navigation testing is still outstanding.
+  The preview HIPs stay local. In the public build, create a 1.44 City and press Enter over the viewport.
+- **HYTHON** H22 reopened and cooked the embedded v007 demo. The H22 build logged ExtraFileOptions load
+  warnings. The release candidate passed validate_shortcuts.py and validate_crowds.py on 22.0.368 and
+  20.5.445 with the matching METROPOLARIS_OTLS_DIR. Tests cover the four command symbols, offscreen
+  window events with simulated cursor targets, viewport isolation, modified keys, Esc and a Building cook.
+  No separate full City or Building suite is present in the public repository.
+- **HYTHON** validate_midtown.py passed on H22 with the final 1.44 build. First stage cook took 72.0 s.
+  Counts matched 1.43 with 19,165 buildings, 2,026 vehicles and 920 pedestrians. No generator or paving
+  recooks over six scrubs.
+- **STATIC** Reviewed the 17 changed paths against public main and checked whitespace. The clean checkout passed
+  tests/validate_release.py with 255 tracked files and 301 ZIP entries. The extracted installer set up
+  both builds in isolated folders. H22 passed validate_midtown.py on the installed scene with the same
+  counts and zero additional cooks. First stage cook took 99.4 s in that run.
 
 ## 3. How the city HDA works
 
