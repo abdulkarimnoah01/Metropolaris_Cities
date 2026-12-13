@@ -6,22 +6,22 @@ from pxr import UsdGeom
 import numpy as np
 root=Path(__file__).resolve().parents[1]
 args=dict(a[2:].split('=',1) for a in sys.argv[1:])
-out=Path(args.get('out',root/'h22/metropolaris_manhattan_live_v003.hip')).resolve()
+out=Path(args.get('out',root/'h22/metropolaris_manhattan_live_v004.hip')).resolve()
 if out.exists():
     raise SystemExit('Choose an unused output name')
 hou.setUpdateMode(hou.updateMode.Manual)
-hou.hda.installFile((root/'otls/metropolaris_city_1.45.hda').as_posix(),change_oplibraries_file=False,force_use_assets=True)
+hou.hda.installFile((root/'otls/metropolaris_city_1.46.hda').as_posix(),change_oplibraries_file=False,force_use_assets=True)
 if 'source' in args:
     hou.hipFile.load(str(Path(args['source']).resolve()))
     city=hou.node('/stage/Metropolaris')
-    city=city.changeNodeType('metropolaris::city::1.45',keep_parms=True,keep_network_contents=False)
+    city=city.changeNodeType('metropolaris::city::1.46',keep_parms=True,keep_network_contents=False)
     water=city.outputs()[0]
     final=hou.node('/stage/karmarendersettings')
 else:
     hou.hipFile.clear(suppress_save_prompt=True)
     hou.hipFile.setName(out.as_posix())
     net=hou.node('/stage')
-    city=net.createNode('metropolaris::city::1.45','Metropolaris')
+    city=net.createNode('metropolaris::city::1.46','Metropolaris')
     city.setParms(dict(plan_source='none',gis_file='$HIP/../fixtures/manhattan.geojson',zone_mode='painted',
         region='generic',lot_frontage=42,lot_depth=55,max_height=300,min_height=12,
         library_max_tris=2000000,library_detail='full',tags_on=0,zone_tint=0,lib_fill=1,
@@ -117,7 +117,7 @@ stage=walk.stage()
 print(walk.errors(),walk.warnings())
 assert stage and not walk.errors() and walk.cachedUserData('sidewalk_plan')
 key,plan=walk.cachedUserData('sidewalk_plan')
-print('paving',len(plan['flags']),len(plan['pieces']))
+print('paving',len(plan['flags'])+len(plan['rectangles']),len(plan['pieces']))
 stage=final.stage()
 print('output',final.errors(),final.warnings(),walk.warnings())
 assert stage and not final.errors() and stage.GetPrimAtPath(base+'/SidewalkKit/Stonework')

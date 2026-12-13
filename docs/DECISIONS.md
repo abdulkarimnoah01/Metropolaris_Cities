@@ -253,3 +253,9 @@
 - 2026-12-13 (1.43) Public HIPs resolve siblings through `$HIP/../`, so h22/ replaces demos/ without editing scenes. Generate the legacy ZIP alias from tracked h22/ files only.
 
 - 1.45 Place static paving before optimize to isolate it from camera and shot edits. Index bevel vertices in batches and use GEOS only for cut slabs. Extract the matching wheel into an isolated worker so Houdini never loads its DLLs.
+- 2026-12-13 (1.44) Use Shift+F8 as the first stroke in the Interactive shortcuts. Alt interrupts the viewer state and hides its HUD, and bare Shift+letter combinations are already assigned in Houdini. Houdini parses `Shift+F8>W` as two strokes in the versioned Solaris context. Shift+F9 independently toggles the HUD. Bare letters, digits and brackets pass through.
+
+- 2026-12-13 (1.44) Option E supersedes the Shift+F8 sequences after user testing. F6 or the HUD button toggles a viewport-local Edit Mode. Only F6 and Shift+F9 get Houdini bindings. The existing viewer filter handles plain edit keys on its own drawable so native transform commands cannot take priority there. State exit resets the mode.
+
+- 1.46 Keep the amber theme local to the HUD widgets. A resize of the active drawable reflows both overlays without changing Houdini's keymap or global palette.
+- 1.46 Query adjacent pavement polygons for corner cuts and transfer regular slabs from the worker as a little-endian float64 array after one JSON line. The 1 km grid keeps the same 63,227 slab footprints while avoiding per-coordinate JSON overhead.

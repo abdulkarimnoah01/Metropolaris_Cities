@@ -21,13 +21,13 @@ On the City node, open **Dressing** and enable **Sidewalks & Markings**. Use Kar
 
 Parallel parking limits sit halfway between the 6.5 m vehicle positions. Paint uses the street lane profile. Asphalt and water use world coordinates so adjacent ribbons share the same pattern.
 
-Open `h22/metropolaris_streets_v002.hip` in Houdini 22 or create a new City. Under **Plan & Layout → Roads / Streets → Sidewalk Detail**, Automatic generates rounded paving for a level plan up to 1050 m across. Larger plans use a centered 600 m patch with basic ribbons outside it. Choose Full City for unrestricted detail, Focus Area for an art-directed rectangle, or Basic for original ribbons. Sloped layouts and terrain relief use basic walks.
+Open `h22/metropolaris_streets_v003.hip` in Houdini 22 or create a new City. Under **Plan & Layout → Roads / Streets → Sidewalk Detail**, Automatic generates rounded paving for a level plan up to 1050 m across. Larger plans use a centered 600 m patch with basic ribbons outside it. Choose Full City for unrestricted detail, Focus Area for an art-directed rectangle, or Basic for original ribbons. Sloped layouts and terrain relief use basic walks.
 
 Use proxy purpose in the viewport and render purpose in Karma. Road Details adds tactile studs, covers and grates. After a street edit the embedded planner updates the geometry. On migration bypass legacy external sidewalk nodes to prevent duplicate geometry.
 
 ## Traffic
 
-Open the Traffic section on the city node or press **J** in the Interactive viewer state. The HUD provides Off, Lite and Standard. Dressing > Vehicles controls the source population. Library assets categorized as Street Dressing / car use the same assignments during motion.
+Open the Traffic section on the city node or press **J** in Edit Mode (F6). The HUD provides Off, Lite and Standard. Dressing > Vehicles controls the source population. Library assets categorized as Street Dressing / car use the same assignments during motion.
 
 | Control | Effect |
 | --- | --- |
@@ -236,6 +236,32 @@ categories replace palettes and Deploy places them. The remaining steps are 1 Bo
   parks, per-building edits and cameras come in later pieces (the data for site water, protected areas, entries, cameras and drawn roads is kept).
 
 ## Interactive Mode
+
+<a id="interactive-shortcuts-in-144"></a>
+
+### Interactive shortcuts in 1.46
+
+Select a `metropolaris::city::1.46` node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once. While **EDIT ON** is visible, use the keys below without a prefix. Press **F6** again or click the same button to restore native shortcuts. **Esc** cancels a draft, stroke or picker first, then leaves Edit Mode. The clickable HUD works in either mode. Press **Shift+F9** to show or hide the HUD.
+
+| Key | Tool | Key | Tool |
+|---|---|---|---|
+| Q | Inspect | W | Zoning |
+| E | Districts | R | Density |
+| T | Road | Y | Height |
+| U | Edit Building | I | Override |
+| O | Building Stamp | P | Lock |
+| A | Demolish | S | Regenerate |
+| F | Railway | D | Atmosphere / Emitter |
+| G | Vegetation | K | Key Zones |
+| J | Traffic | C | Crowds |
+| X | Delete the selected emitter in Emitter mode | | |
+
+In Edit Mode, use **1–9** for the available zone, planting, or Key Zone tool choices. Use `[` or `]` for brush radius, or `-` or `=` for brush strength in Height and Density. While drawing a road, railway, or Key Zone boundary, Enter finishes the draft, Backspace removes its last point, and Esc cancels.
+
+Only F6 and Shift+F9 are registered with Houdini. Both were checked against the shipped Houdini 22.0.368 and 20.5.445 keymaps. Use Houdini's Hotkey Manager to change these toggles for the `metropolaris_city_1_46` viewer state. The sections below document bindings from earlier asset versions.
+
+### Interactive tools in earlier versions
+
 1.14. Select the city node, move the mouse into the viewport and press Enter: the viewer state *Metropolaris Interactive*
 takes over the viewport and its HUD lists the keys. Twelve tools (also *Interactive > Tool*, which shows the
 active tool's settings; 1.26 removed A Architecture Paint and T Terrain Sculpt, described below for older scenes:
@@ -346,7 +372,7 @@ dict(authored=text))`, with `authored_paint_zone`, `authored_paint_height`, `aut
 Demo `h22/metropolaris_markings.hip`.
 
 - **Interactive HUD.** One overlay replaces the old text block: a rail of the thirteen tools (the active one lit), the active
-  tool's name, a card with its settings and one-line hint, the edit counter, and an *i* button that folds the key hints. Shift+F1
+  tool's name, a card with its settings and one-line hint, the edit counter, and an *i* button that folds the key hints. Shift+F9
   hides it. The keys now run along the keyboard: **Q** Inspect, **W** Zoning, **E** Districts, **R** Density, **T** Road,
   **Y** Height, **U** Building, **I** Override, **O** Stamp, **P** Lock, **A** Demolish, **S** Regenerate, **D** Emitter. The key
   letters written in the Interactive Mode section below are the pre-1.35 ones.
@@ -589,8 +615,8 @@ Blueprint Site camera, None) and *Shot Range* drive the level of detail over the
 `<Cache Folder>/<node>/<shot>/<layer>/v###/` (`.vdb` per frame when animated) and load them (*Load From Disk*);
 *Regenerate* goes live again and keeps the files; a stale cache still renders, with a node warning. **Emitters**:
 the automatic kinds switch off by kind (Chimneys, Roof Vents, Tagged Assets); *Place Emitters* starts the Emitter
-tool (**M** in the Interactive Mode): click a roof or the ground to add a smoke, steam or fog-pocket emitter, click
-one to select it, drag to move, Delete to remove. **Karma**: every layer's volumes carry the LPE tag
+tool (**D** in Edit Mode): click a roof or the ground to add a smoke, steam or fog-pocket emitter, click
+one to select it, drag to move, **X** to remove. **Karma**: every layer's volumes carry the LPE tag
 `atmo_<layer>` (Global Atmosphere `atmo_global`), and the render settings get AOVs `atmosphere` (all of it) and one per
 layer (`atmo_smoke`, ...), on Karma CPU and XPU; Animate writes `vel` and turns velocity blur on. A **shot publish**
 (Blueprint 13 Publish) copies the shot's cached `.vdb` files into the version and asks to save stale or unsaved

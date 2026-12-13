@@ -1,16 +1,20 @@
 """H22 hython tests/validate_midtown.py [scene.hip] [review.usdc]"""
-import sys,time
+import os,sys,time
 from pathlib import Path
 import numpy as np
 import hou
 from pxr import Usd,UsdGeom,UsdRender,UsdLux,UsdUtils,Gf,Sdf,Vt
 root=Path(__file__).resolve().parents[1]
-scene=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root/'h22/metropolaris_manhattan_live_v003.hip'
-hou.hda.installFile(str(root/'otls/metropolaris_city_1.45.hda'),change_oplibraries_file=False,force_use_assets=True)
+scene=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root/'h22/metropolaris_manhattan_live_v004.hip'
+version=os.getenv('METROPOLARIS_CITY_VERSION', '1.46')
+city_type=f'metropolaris::city::{version}'
+hou.hda.installFile(str(root/'otls'/f'metropolaris_city_{version}.hda'),change_oplibraries_file=False,force_use_assets=True)
 hou.hipFile.load(scene.as_posix(),suppress_save_prompt=True)
 n=hou.node('/stage/Metropolaris')
+if version != '1.46' and n.type().name() != city_type:
+    n=n.changeNodeType(city_type, keep_network_contents=False)
 walk=n.node('sidewalks')
-assert n.type().name()=='metropolaris::city::1.45' and walk and not hou.node('/stage/Midtown_Paving')
+assert n.type().name()==city_type and walk and not hou.node('/stage/Midtown_Paving')
 out=hou.node('/stage/karmarendersettings') or hou.node('/stage/harbor_water')
 start=time.monotonic()
 s=out.stage()

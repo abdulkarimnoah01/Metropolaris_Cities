@@ -23,7 +23,7 @@ with zipfile.ZipFile(archive) as z:
         if f.startswith("h22/"):
             assert z.read(payload + "demos/" + f[4:]) == z.read(payload + f), f
     for f in ("docs/HANDOFF.md", "docs/handoff/Manhattan_Live_143.md",
-              "h22/metropolaris_manhattan_live_v003.hip", "tests/validate_midtown.py"):
+              "h22/metropolaris_manhattan_live_v004.hip", "tests/validate_midtown.py"):
         assert payload + f in names
     doc = z.read(payload + "docs/HANDOFF.md")
     assert z.read(top + "HANDOFF.md") == doc.replace(b"](handoff/", b"](payload/docs/handoff/")

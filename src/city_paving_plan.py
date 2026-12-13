@@ -2,6 +2,7 @@
 import json
 import math
 import sys
+import numpy as np
 import shapely as geo
 from shapely.geometry.polygon import orient
 
@@ -16,7 +17,8 @@ def unit(a, b):
 
 
 def triangles(shape):
-    return [list(face.exterior.coords)[:3] for face in geo.constrained_delaunay_triangles(shape).geoms]
+    faces = geo.constrained_delaunay_triangles(shape)
+    return geo.get_coordinates(faces).reshape(-1,4,2)[:,:3].tolist()
 
 
 def polygons(shape):
@@ -55,6 +57,9 @@ def plan(roads, width, bounds=None):
     depth = min(.24, width*.23)
     surface = pavement.difference(road.buffer(depth, quad_segs=6))
     geo.prepare(surface)
+    # A corner sector touches only the neighbouring pavement components.
+    components = geo.get_parts(surface)
+    index = geo.STRtree(components)
     if width >= 1.6:
         for polygon in polygons(asphalt):
             poly = orient(polygon, sign=1)
@@ -82,7 +87,8 @@ def plan(roads, width, bounds=None):
                             ends = [local(reach,0),local(width*.39,0),local(0,width*.39),local(0,reach)]
                             for a,b in zip(ends,ends[1:]):
                                 sector = geo.Polygon([apex,a,point,b]) if a==ends[1] else geo.Polygon([apex,a,b])
-                                for patch in polygons(surface.intersection(sector).buffer(-.006,join_style='mitre')):
+                                local_surface = geo.union_all(components[index.query(sector)])
+                                for patch in polygons(local_surface.intersection(sector).buffer(-.006,join_style='mitre')):
                                     flags.append(list(orient(patch,sign=1).exterior.coords)[:-1])
                         pieces.append(['Tactile',0,pos,tangent,min(1,width/2.5),1])
                     for name, direction, side in [('Cover',u,v),('Grate',v,u)]:
@@ -126,8 +132,8 @@ def plan(roads, width, bounds=None):
     proxy = pavement.union(islands_base)
     apron = apron.union(islands_base)
     # Cut a metre-scale grid into individual slabs. Buffer inwards to expose the mortar.
-    import numpy as np
     surface = surface.difference(geo.union_all(fans))
+    rectangles = []
     pitch = 1.8
     for poly in polygons(surface):
         if poly.area < .05:
@@ -151,15 +157,27 @@ def plan(roads, width, bounds=None):
         if full.any():
             a,b = x[full]+.005,z[full]+.005
             c,d = a+pitch-.01,b+pitch-.01
-            flags.extend(np.column_stack((a,b,c,b,c,d,a,d)).reshape(-1,4,2).tolist())
+            rectangles.append(np.column_stack((a,b,c,b,c,d,a,d)).reshape(-1,4,2))
         clipped = geo.intersection(boxes[hit & ~full],poly)
-        slabs = geo.buffer(geo.get_parts(clipped),-.005,join_style='mitre')
+        # Straight edges produce rectangular cuts. Inset these analytically
+        # instead of buffering tens of thousands of rectangles through GEOS.
+        parts = geo.get_parts(clipped)
+        ax,az,bx,bz = geo.bounds(parts).T
+        area = geo.area(parts)
+        rect = (area > 0) & (np.abs(area-(bx-ax)*(bz-az)) < 1e-10)
+        valid = rect & (bx-ax > .01) & (bz-az > .01) & ((bx-ax-.01)*(bz-az-.01) > .002)
+        if valid.any():
+            a,b,c,d = ax[valid]+.005,az[valid]+.005,bx[valid]-.005,bz[valid]-.005
+            rectangles.append(np.column_stack((a,b,c,b,c,d,a,d)).reshape(-1,4,2))
+        slabs = geo.buffer(parts[~rect & (area > 0)],-.005,join_style='mitre')
         tiles = geo.get_parts(slabs)
         tiles = geo.simplify(tiles[geo.area(tiles) > .002],.002)
         coords, ids = geo.get_coordinates(geo.orient_polygons(tiles),return_index=True)
         flags.extend([c[:-1].tolist() for c in np.split(coords,np.flatnonzero(np.diff(ids))+1) if len(c)>3])
     bedding = pavement.difference(road.buffer(.025,quad_segs=6))
-    return dict(proxy=triangles(proxy), surface=triangles(bedding), pieces=pieces,
+    # Bulk coordinates travel in a binary tail after the JSON header.
+    quads = np.concatenate(rectangles) if rectangles else np.empty((0,4,2))
+    return dict(rectangles=quads, proxy=triangles(proxy), surface=triangles(bedding), pieces=pieces,
                 flags=flags,curbs=curbs,depth=depth,
                 apron=triangles(apron),
                 edges=[list(r.coords) for p in polygons(bedding) for r in (p.exterior,*p.interiors)],
@@ -167,4 +185,7 @@ def plan(roads, width, bounds=None):
 
 
 if __name__ == '__main__':
-    sys.stdout.write(json.dumps(plan(**json.load(sys.stdin)),separators=(',',':')))
+    result = plan(**json.load(sys.stdin))
+    quads = result.pop('rectangles')
+    sys.stdout.buffer.write(json.dumps(result,separators=(',',':')).encode() + b'\n')
+    sys.stdout.buffer.write(quads.astype('<f8',copy=False).tobytes())

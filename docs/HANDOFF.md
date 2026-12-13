@@ -1,10 +1,17 @@
-# Metropolaris 1.45 · public development handoff
+# Metropolaris 1.46 · public development handoff
 
-## 1.45 integration preview
+## 1.46 · Amber HUDs, Edit Mode and built-in sidewalks
 
-The owner is developing 1.44 shortcuts separately. This build starts from public 91af209.
-Merge the 1.44 source and rebuild both 1.45 HDAs before public release. Preserve the 1.44 shortcuts
-and test them in the GUI. Never replace either version's source with an older binary.
+City and Building 1.46 combine the 1.44 shortcuts from b11bb16 with the 1.45 paving work.
+1.45 was an integration build. Start new work on a later version and keep existing scenes intact.
+
+Select the City in Solaris and press Enter in the viewport. F6 or the Edit Mode button enables
+the single keys. Use Q for Inspect, K for Key Zones, G for Vegetation, D for Atmosphere, J for
+Traffic and C for Crowds. X removes the selected emitter in Edit Mode. Esc cancels a draft first,
+then exits Edit Mode. Shift+F9 toggles the HUD. A narrower viewer uses icons with tooltips.
+The HUD lives in the embedded ViewerStateModule. Keep the common palette and HudFrame in
+src/hud_overlay.py, the section controls in src/section_hud_overlay.py and the shortcuts in
+src/city_state.py. Changing the HUD requires rebuilding City on both supported Houdini versions.
 
 City now contains the internal chain `generate → sidewalks → optimize`. The internal Python LOP uses
 `src/city_paving.py` and the embedded `src/city_paving_plan.py` planner. It calls Houdini's own
@@ -20,11 +27,11 @@ controls tactile panels, grates and covers. Disable Sidewalks & Markings to remo
 When upgrading older scenes with a separate paving node, bypass that old pass to avoid double paving.
 Use Basic if retaining a custom external paving pass.
 
-Open `h22/metropolaris_manhattan_live_v003.hip` in the public checkout or installed package.
+Open `h22/metropolaris_manhattan_live_v004.hip` in the public checkout or installed package.
 Use Fifth_34th at frame 97. Test the City in isolation with `hython tests/validate_paving.py`.
 The default grid should keep 501 buildings and the scene should retain 718 drivers and 920 pedestrians.
 
-Updated 13 December 2026. Start with [Manhattan Live](handoff/Manhattan_Live_143.md).
+Updated 13 December 2026. For historical context see [Manhattan Live 1.43](handoff/Manhattan_Live_143.md).
 For the previous release open `h22/metropolaris_manhattan_live_v002.hip` at frame 97 in Houdini 22.0.368.
 The earlier development benchmark still needs GUI profiling.
 
@@ -44,7 +51,7 @@ Before switching PCs, update this handoff, run the checks below, review the diff
 public files. Commit and push to public main when authorized. On the other PC pull from a clean checkout
 and compare `git rev-parse HEAD`. Resolve divergent work before continuing. Never force a sync.
 The release ZIP is a snapshot. Its project root is `payload/`. Installed copies have no Git history.
-Tag v1.43 (b790ae7) preserves the original release. Use public main or the refreshed ZIP for these notes.
+For this snapshot use tag v1.46. Public main may have newer changes.
 Read AGENTS.md, README.md and docs/DECISIONS.md in the project root before editing.
 
 ## 1. What Metropolaris is
@@ -53,11 +60,11 @@ Procedural cities for Houdini Solaris, shipped as two digital assets that share 
 
 | Asset | Type name | Context | What it does |
 |---|---|---|---|
-| City | `metropolaris::city::1.45` | LOP | Builds a whole city as USD: plan (grid patterns, drawn curves, GeoJSON, Blueprint), terrain, roads, blocks, lots, buildings, street dressing, lookdev, atmosphere, camera culling / LOD, publish. |
-| Building | `metropolaris::building::1.45` | SOP | One detailed building from native SOP nodes and one VEX layout wrangle; exports one USD per building for the city's Asset Library. |
-| Atmosphere layer | `metropolaris::atmolayer::1.45` | SOP | Internal to the city (one instance per atmosphere layer and LOD tier), stored in the city's HDA file. A copy of the NIMBUS volume chain, built by `tools/build_atmosphere.py`. |
+| City | `metropolaris::city::1.46` | LOP | Builds a whole city as USD: plan (grid patterns, drawn curves, GeoJSON, Blueprint), terrain, roads, blocks, lots, buildings, street dressing, lookdev, atmosphere, camera culling / LOD, publish. |
+| Building | `metropolaris::building::1.46` | SOP | One detailed building from native SOP nodes and one VEX layout wrangle; exports one USD per building for the city's Asset Library. |
+| Atmosphere layer | `metropolaris::atmolayer::1.46` | SOP | Internal to the city (one instance per atmosphere layer and LOD tier), stored in the city's HDA file. A copy of the NIMBUS volume chain, built by `tools/build_atmosphere.py`. |
 
-Files: `otls/metropolaris_city_1.45.hda`, `otls/metropolaris_building_1.45.hda` (Houdini 22.0.368) and the same names
+Files: `otls/metropolaris_city_1.46.hda`, `otls/metropolaris_building_1.46.hda` (Houdini 22.0.368) and the same names
 in `h20.5/otls/` (built with Houdini 20.5.445). Older public builds stay in `otls/` for the older scenes; never
 rebuild them. Houdini 21.0 is untested.
 
@@ -66,6 +73,9 @@ rebuild them. Houdini 21.0 is untested.
 The Traffic LOP sits after atmosphere and before overrides. `src/traffic.py` is appended to the city PythonModule. The generator publishes the final road geometry and lane profiles in `metropolaris:trafficRoads`; it skips all `traffic_*` controls. `road_lanes` supplies offsets to the vehicle scatter, street paint and directed graph. Traffic authors stronger shot samples on the existing Vehicles instancers and phase-colored lamps under `Traffic/Lamps`. `traffic_pick_positions` keeps viewport hit tests at the displayed frame and edits at the source placements. A content-keyed shot layer stays in memory or in `traffic_cache`. See sections 110 to 113 and `tools/build_traffic_demo.py`.
 
 ### Where the project stands
+
+- **1.46** includes the integrated planner and the Edit Mode shortcuts in all four new H22 demos. Run the validation commands below against the matching build.
+- **1.44** introduced viewport-local Edit Mode. The detailed notes below refer to that release.
 
 - **1.43** shipped Manhattan Live and a shared style across all six viewport HUDs. See `tools/build_midtown.py` and `tests/validate_midtown.py`. The public demo has its own cached paving layout. The full local editable HIP still needs GUI startup profiling.
 - **1.42** shipped Crowds (C). `src/crowds.py` handles sidewalk routes, signal and vehicle checks, demand zones and shot caches. See `docs/CROWDS.md` and `tests/validate_crowds.py`.
@@ -82,6 +92,7 @@ Houdini 20.5.445 has separate HDAs. Open the Manhattan Live scene in H22.
 
 ```powershell
 hython tests/validate_paving.py
+hython tests/validate_shortcuts.py
 hython tests/validate_crowds.py
 hython tests/validate_midtown.py
 # From a clean Git checkout
@@ -91,6 +102,54 @@ python tests/validate_release.py
 
 The full City and Building suites and historical demos referenced below belong to the development
 workspace. Run both full suites there before commits when available. Record any unavailable checks.
+
+### 1.46 validation · 13 December 2026
+
+- **HYTHON** The installed Houdini 22.0.368 and 20.5.445 builds passed the shortcut, paving and crowd tests. The full H22 City suite passed with the existing busy-machine timing multiplier set to 3. The Building suite passed asset generation, package installation, update and checksum rejection.
+- **HYTHON** Manhattan Live v004 loaded from the extracted Windows package in Houdini 22. The first cook took about 181 seconds during concurrent testing. The stage held 19,165 buildings, 2,026 vehicles including 718 drivers, and 920 pedestrians. Six timeline jumps kept both the generator and sidewalk cook counts at one. These checks measure stage evaluation, not viewport frame rate.
+- **GUI** A separate Houdini 22 instance loaded the packaged Crowds demo. The Edit Mode button and simulated E, R, T, S, J, C and Esc events worked on the actual Solaris drawable. The hidden window required a simulated pointer target. Physical keyboard navigation and a 20.5 GUI session remain untested. Karma CPU rendered the rounded curb with tactile paving, covers and worn road paint.
+- **Package** Use the release ZIP for installation. It contains a top-level HANDOFF.md and the source copy in payload/docs. The procedural paving needs no local Quixel folder. Keep the matching Windows wheels and licenses under vendor when rebuilding.
+
+### Public baseline at `91af209` · 13 December 2026
+
+- **HYTHON, 22.0.368 and 20.5.445.** Crowds passed using each build's own 1.43 HDA.
+- **HYTHON, 22.0.368.** Manhattan Live v002 passed. The first stage cook took 106.3 s after loading
+  the HIP. The stage contained 19,165 buildings, 2,026 vehicles including 718 drivers, and 920
+  pedestrians. Vehicles and pedestrians each had 81 position samples. Six frame changes kept
+  both the city generator and Midtown paving at one cook each. The two largest reported cook
+  phases were setup (35.5 s) and camera plus LOD (32.1 s).
+- **STATIC.** The 1.43 ZIP built from a clean temporary checkout and passed package validation
+  for 250 tracked files and 296 archive entries, including the legacy `demos/` aliases.
+- **GUI pending.** Measure first viewport draw, peak memory and playback FPS on the public HIP.
+  Compare its editable network with a USD Sublayer from the render branch at frame 97. The
+  first-draw stall in the private v008 scene remains unresolved. See the Manhattan Live handoff.
+
+### 1.44 Interactive shortcuts · 13 December 2026
+
+- The owner confirmed the v005 sequences worked but found them cumbersome. Option E replaces those sequences.
+  Enter the City viewer state. Press F6 or click Edit Mode once for [single-key tools](REFERENCE.md#interactive-shortcuts-in-144).
+  Esc cancels a draft, stroke or picker before leaving Edit Mode. F6 toggles directly. Shift+F9 toggles the HUD.
+  Editing starts off, pauses on viewer interruption and resets on state exit. The existing Qt filter handles plain
+  edit keys on this viewer's drawable. No persistent assignments or preference changes.
+- Ship City and Building 1.44 for both Houdini versions. Preserve 1.43 and the Manhattan Live HIP.
+  The benchmark uses 1.43 by default. Tests switch the City to 1.44 in memory.
+- **GUI** The owner reported E, R, T and S failing in the local v006 preview. These correspond to Scale, Rotate,
+  Move and temporary selection. The approved v007 change handles window events over the active drawable
+  and resolves those viewer commands when the device reports an empty key string in Edit Mode.
+  The owner approved publication. Independent physical keyboard and navigation testing is still outstanding.
+  The preview HIPs stay local. In the public build, create a 1.44 City and press Enter over the viewport.
+- **HYTHON** H22 reopened and cooked the embedded v007 demo. The H22 build logged ExtraFileOptions load
+  warnings. The release candidate passed validate_shortcuts.py and validate_crowds.py on 22.0.368 and
+  20.5.445 with the matching METROPOLARIS_OTLS_DIR. Tests cover the four command symbols, offscreen
+  window events with simulated cursor targets, viewport isolation, modified keys, Esc and a Building cook.
+  No separate full City or Building suite is present in the public repository.
+- **HYTHON** validate_midtown.py passed on H22 with the final 1.44 build. First stage cook took 72.0 s.
+  Counts matched 1.43 with 19,165 buildings, 2,026 vehicles and 920 pedestrians. No generator or paving
+  recooks over six scrubs.
+- **STATIC** Reviewed the 17 changed paths against public main and checked whitespace. The clean checkout passed
+  tests/validate_release.py with 255 tracked files and 301 ZIP entries. The extracted installer set up
+  both builds in isolated folders. H22 passed validate_midtown.py on the installed scene with the same
+  counts and zero additional cooks. First stage cook took 99.4 s in that run.
 
 ## 3. How the city HDA works
 
@@ -182,7 +241,7 @@ version. `installer/install.ps1` installs to `%LOCALAPPDATA%\Metropolaris\versio
 These come from `AGENTS.md` and the owner; the reason is given where it is not obvious.
 
 1. **Edit `src/` or `tools/build_*.py`, then rebuild. Never hand-edit an HDA.** The build scripts are the source.
-2. **A released version is frozen.** 1.43 is released (section 6). Never
+2. **A released version is frozen.** Version 1.46 is frozen. Never
    rebuild a released `.hda`; never overwrite a `*_v###.hip`, save the next version.
 3. **New features are off in `DEFAULTS`.** Tests compare HDA output with direct `build()` calls; the HDA turns the
    feature on through its parameter default.

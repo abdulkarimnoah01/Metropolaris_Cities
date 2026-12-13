@@ -137,9 +137,12 @@ def paving(stage, path, module, plan, lop, key):
     idx = np.asarray(indices,np.int32)
     sizes = np.asarray(counts,np.int32)
     shade = np.asarray(shades,np.float32)
-    if quads:
-        rings,top,base,bevel,brightness = zip(*quads)
-        q = np.asarray(rings)
+    rects = plan['rectangles']
+    if quads or len(rects):
+        rings,top,base,bevel,brightness = zip(*quads) if quads else ((),)*5
+        q = np.concatenate((np.asarray(rings).reshape(-1,4,2),rects))
+        top,base,bevel,brightness = [np.concatenate((values,np.full(len(rects),value)))
+                                    for values,value in ((top,.2),(base,.18),(bevel,.006),(brightness,1.35))]
         offset = np.sin(q[:,0,0]*123.4+q[:,0,1]*531.7)*4712.7 % 1
         brightness = np.asarray(brightness)*(.906+.19*offset)
         n = q-np.roll(q,1,axis=1)
@@ -242,7 +245,10 @@ def layout(city, request):
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if process.returncode:
             raise RuntimeError(process.stderr.decode(errors="replace")[-900:])
-        return json.loads(process.stdout)
+        header, data = process.stdout.split(b'\n', 1)
+        result = json.loads(header)
+        result['rectangles'] = np.frombuffer(data, '<f8').reshape(-1,4,2)
+        return result
 
 
 def cook(lop):
@@ -324,7 +330,7 @@ def cook(lop):
         except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired, zipfile.BadZipFile) as exc:
             raise hou.NodeWarning("Using basic sidewalks. Paving planner failed: " + str(exc))
         lop.setCachedUserData('sidewalk_plan',(key,plan))
-    if not plan['flags'] or not plan['proxy'] or not plan['surface']:
+    if (not plan['flags'] and not len(plan['rectangles'])) or not plan['proxy'] or not plan['surface']:
         return
     path = root+'/SidewalkKit'
 

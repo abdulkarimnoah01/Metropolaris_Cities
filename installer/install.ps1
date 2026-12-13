@@ -171,5 +171,5 @@ Say ''
 Say ("Metropolaris {0} is installed for Houdini {1}." -f $info.version, (($prefsList | ForEach-Object { $_.Label }) -join ', '))
 if (Get-Process houdini, houdinifx, houdinicore -ErrorAction SilentlyContinue) { Say 'Houdini is running: restart it to load this version.' }
 Say 'In a Solaris (LOPs) network press Tab and type Metropolaris. Updates: the Metropolaris menu, or the Update tab of the node.'
-Say ("Demo scenes: {0}\h22 (Houdini 22: start with metropolaris_manhattan_live_v003.hip)." -f $destination)
+Say ("Demo scenes: {0}\h22 (Houdini 22: start with metropolaris_manhattan_live_v004.hip)." -f $destination)
 Finish 0

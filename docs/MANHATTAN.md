@@ -1,6 +1,6 @@
 # Manhattan Live
 
-1. Install the release, then open [the Houdini 22 scene](../h22/metropolaris_manhattan_live_v003.hip). Keep the surrounding folders together. Allow the first cook to build the model levels and shot caches.
+1. Install the release, then open [the Houdini 22 scene](../h22/metropolaris_manhattan_live_v004.hip). Keep the surrounding folders together. Allow the first cook to build the model levels and shot caches.
 2. In Solaris, select **/World/Cameras/Fifth_34th** or **/World/Cameras/Crosswalk** and play frames 1–240 at 24 fps. Frame 97 is a useful still. The Karma render settings use Fifth_34th. Restore the hidden cam_frame expression to $FF for animated camera LOD.
 3. Use default and proxy purposes in the viewport. Use default and render in Karma for worn markings, wet asphalt, beveled concrete, curb blocks, tactile plates and grates. The portable scene uses the included generated buildings and animated pedestrian proxies. You can assign a local [Electra library](CROWDS.md).
 

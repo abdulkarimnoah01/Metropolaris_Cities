@@ -36,12 +36,18 @@ if QtCore is not None:
                 if self.switch_buttons:
                     hud_divider(row, True)
                 b = self._button(self.switch, SECTION_LABELS[s], "nav")
-                b.setToolTip(SECTION_LABELS[s])
+                b.setToolTip("%s  /  %s in Edit Mode (F6)  /  Shift+F9 hides the HUD" % (SECTION_LABELS[s], KEYS[SECTION_MODE[s]]))
                 b.setAccessibleName(SECTION_LABELS[s])
                 b.setIconSize(QtCore.QSize(20,20))
                 b.clicked.connect(lambda checked=False, s=s: self.on_action("section", section=s))
                 row.addWidget(b)
                 self.switch_buttons[s] = b
+            hud_divider(row, True)
+            self.edit_button = self._button(self.switch, "EDIT MODE  F6", "nav")
+            self.edit_button.setToolTip("Toggle single-key tools in this viewport (F6). Esc cancels a draft before exiting.")
+            self.edit_button.clicked.connect(lambda checked=False: self.on_action("toggle_edit"))
+            self.edit_button.setFixedWidth(136)
+            row.addWidget(self.edit_button)
             self.bar = self._frame(True)
             QW.QHBoxLayout(self.bar).setContentsMargins(6, 5, 6, 5)
             self.bar_buttons = {}
@@ -64,9 +70,17 @@ if QtCore is not None:
             self.pieces.append(self.brand)
             self.show(True)
 
+        def set_edit_mode(self, active):
+            b = self.edit_button
+            b.setText("EDIT ON  Esc" if active else "EDIT MODE  F6")
+            b.setProperty("active", active)
+            b.style().unpolish(b)
+            b.style().polish(b)
+            self.layout()
+
         # ----- building blocks
         def _frame(self, mouse):
-            frame = QtWidgets.QFrame(self.parent)
+            frame = HudFrame(self.parent)
             frame.setObjectName("hud")
             if not mouse:
                 frame.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
@@ -139,7 +153,7 @@ if QtCore is not None:
             for s, b in self.switch_buttons.items():
                 if b.property("active") == (s == section) and not b.icon().isNull():
                     continue
-                b.setIcon(QtGui.QIcon(hud_icon(s, "#092322" if s == section else "#ebf4f5")))
+                b.setIcon(QtGui.QIcon(hud_icon(s, "#211104" if s == section else "#ffda95")))
                 b.setProperty("active", s == section)
                 b.style().unpolish(b)
                 b.style().polish(b)
@@ -536,9 +550,9 @@ if QtCore is not None:
             """The switch top centre, the tool bar under it on the left, the inspector (or the picker) on the right, the status line bottom centre."""
             W, H = self.parent.width(), self.parent.height()
             # Keep all six section targets accessible in narrow viewers.
-            compact = W < 900
+            compact = W < 1100
             for key, button in self.switch_buttons.items():
-                caption = "" if compact else " " + SECTION_LABELS[key]
+                caption = "" if compact else " " + SECTION_LABELS[key].upper()
                 if button.text() != caption:
                     font = QtGui.QFont(button.font())
                     font.setBold(True)
@@ -553,7 +567,7 @@ if QtCore is not None:
                 w.layout().invalidate()
                 w.layout().activate()
                 w.resize(w.sizeHint())
-            self.switch.move(max(10, (W - self.switch.width()) // 2), 62 if self.section=="plan" else 50)
+            self.switch.move(max(10, (W - self.switch.width()) // 2), 64 if self.section=="plan" else 58)
             top = self.switch.geometry().bottom() + 14
             self.bar.move(14, top)
             self.status.move(14, max(top + self.bar.height()+6, H - 32 - self.status.height()))

@@ -1,27 +1,7 @@
 # Metropolaris Interactive Mode (1.14): the Python Viewer State of metropolaris::city, embedded as the ViewerStateModule
 # section (the pattern of Arraytron Stamp, without depending on it). Select the city node, then press Enter in the viewport.
-# 1.35: the keys run along the keyboard in the order of the HUD's rail: Q W E R T Y U I O P A S D (RAIL, KEYS below).
-#   Q Inspect    hover a building: its ID, zone, family, height and tile in the HUD; click selects it
-#   W Zone Paint LMB drag paints the zone (1-7 chooses it); Ctrl drag erases back to the procedural zone
-#   Y Height     LMB drag raises, Ctrl drag lowers, Shift drag resets the height factor of the cells under the brush
-#   A Demolish   LMB click or drag over buildings demolishes them; on a demolished footprint it restores them
-#   P Lock       LMB click or drag locks buildings (zone, height and family stay as they are); on a locked one it unlocks
-#   T Road Draw  LMB adds points (snapping to street points and streets, Shift: 15 degree angles), Enter builds the road,
-#                Backspace removes the last point, Ctrl click deletes a street (1.15). Crossings become junctions.
-#   R Density    LMB drag raises, Ctrl drag lowers, Shift drag resets the share of lots built under the brush (1.16)
-#   E District Paint  LMB click or drag picks buildings (Pick: each building, or its whole street block); the zone cells under
-#                them take the Paint Zone (Districts tab, 1-7); Ctrl clears them again (1.31, was District Draw)
-#   S Regenerate LMB click or drag gives the cells under the brush a new variation: their buildings are drawn again;
-#                Ctrl drag goes back to the original ones (1.16)
-#   O Stamp      a ghost of the building follows the mouse (turned to face the nearest street when Align To Street is
-#                on; red where it would collide); LMB places it, Ctrl LMB deletes a stamped building, Ctrl / Shift
-#                mousewheel rotates / scales (1.17)
-#   - Style      (retired in 1.26, no key) LMB drag paints the architectural style (1-5 chooses it); Ctrl drag erases it (1.17)
-#   I Override   LMB click or drag gives buildings the Override height, type and style; Ctrl click or drag clears their
-#                overrides; Shift click copies a building's values into the Override parameters (1.18)
-#   - Sculpt     (retired in 1.26, no key) LMB drag raises, lowers, flattens, smooths or terraces the ground (1.19)
-#   U Edit Building (1.26), D Emitter (1.28): see HINTS below.
-# Shift / Ctrl + mousewheel (or [ ] and - =): brush radius / strength. Esc cancels a stroke. Each stroke or click writes the
+# See KEYS for tool selection and HINTS for operations within each tool.
+# Shift / Ctrl + mousewheel adjusts brush radius / strength. Esc cancels a stroke. Each stroke or click writes the
 # Authored City Data parameter once, as one undo step (Ctrl+Z). The brushes paint on the ground plane y = 0.
 # Deploy Asset (1.32): drag an asset from the Asset Library panel onto a building in the viewport (any tool). The building
 # under the mouse gets a green box while you drag; the drop replaces it with the asset (Ctrl+Z undoes it).
@@ -52,14 +32,22 @@ LABELS = {"inspect": "Inspect", "zone": "Zone Paint", "height": "Height Paint", 
           "road": "Road Draw", "density": "Density Paint", "district": "District Paint", "regen": "Regional Regenerate",
           "stamp": "Building Stamp", "style": "Architecture Paint", "override": "Override", "sculpt": "Terrain Sculpt",
           "edit": "Edit Building", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic", "crowds": "Crowds"}
-# 1.35: the tools in the order of the HUD's rail, and the keys that follow it along the keyboard: Q W E R T Y U I O P A S D
 RAIL = ("inspect", "zone", "district", "density", "road", "height", "edit", "override", "stamp", "lock", "demolish", "regen", "emitter", "rail",
         "veg", "kz", "traffic", "crowds")
 RAIL_LABELS = {"inspect": "Inspect", "zone": "Zoning", "district": "Districts", "density": "Density", "road": "Road", "height": "Height",
                 "edit": "Building", "override": "Override", "stamp": "Stamp", "lock": "Lock", "demolish": "Demolish",
                 "regen": "Regenerate", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic", "crowds": "Crowds"}
-KEYS = dict(zip(RAIL, "qwertyuiopasdfgkjc"))  # retired tools (style, sculpt) have no key
-# 1.39: Emitter (Atmosphere), Vegetation and Key Zone belong to their own section HUD (its switch on top); the Plan HUD lists the rest. They keep their keys.
+KEYS = dict(zip(RAIL, "QWERTYUIOPASDFGKJC"))
+OPTION_KEYS = {f"option_{number}": str(number) for number in range(1, 10)}
+BRUSH_KEYS = {"radius_down": "[", "radius_up": "]", "strength_down": "-", "strength_up": "="}
+EDIT_ACTIONS = {key.lower(): action for action, key in
+                {**KEYS, **OPTION_KEYS, **BRUSH_KEYS, "delete_emitter": "X"}.items()}
+# These viewport state commands can arrive as symbols with an empty keyString.
+VIEW_COMMAND_KEYS = {"h.pane.gview.state." + command: key for command, key in
+                     (("new_scale", "e"), ("new_rotate", "r"), ("new_move", "t"), ("volatile_select", "s"))}
+COMMAND_LABELS = {"toggle_edit": "Toggle Edit Mode", "toggle_hud": "Toggle HUD"}
+HOTKEYS = {"toggle_edit": "F6", "toggle_hud": "Shift+F9"}
+# These tools are displayed by their own HUD sections.
 SECTION_MODES = ("emitter", "veg", "kz", "traffic", "crowds")
 PLAN_RAIL = tuple(md for md in RAIL if md not in SECTION_MODES)
 EDIT_KEYS = ("zones", "districts", "density", "height", "styles", "reseed", "ground", "stamps", "overrides", "demolished", "locked",
@@ -73,7 +61,7 @@ STYLE_COLORS = {"generic": (.75, .75, .78), "manhattan": (.75, .35, .2), "tokyo"
                 "gulf": (1.0, .7, .1)}
 POINTS = ("road", "rail")  # the modes that place points (snapping, Enter, Backspace, Esc)
 HINTS = {"crowds": [("Direct pedestrians from the Crowds panel", "click")], "traffic": [("Choose the traffic simulation in the HUD", "click")], "inspect": [("Building details in the HUD", "hover"), ("Select the building", "LMB")],
-         "zone": [("Paint the zone", "LMB drag"), ("Erase back to the procedural zone", "Ctrl LMB drag"), ("Choose the zone", "1 - 7")],
+         "zone": [("Paint the zone", "LMB drag"), ("Erase back to the procedural zone", "Ctrl LMB drag"), ("Choose the zone", "1-7")],
          "height": [("Raise", "LMB drag"), ("Lower", "Ctrl LMB drag"), ("Reset to the generated height", "Shift LMB drag")],
          "demolish": [("Demolish a building, light, tree, car, person or furniture (again: restore)", "LMB click or drag")],
          "lock": [("Lock (on a locked building: unlock)", "LMB click or drag")],
@@ -82,38 +70,39 @@ HINTS = {"crowds": [("Direct pedestrians from the Crowds panel", "click")], "tra
                   ("Snap the angle to 15 degrees", "Shift"), ("Delete the street under the mouse", "Ctrl LMB")],
          "density": [("Build more lots", "LMB drag"), ("Build fewer lots", "Ctrl LMB drag"), ("Reset to the zone's share", "Shift LMB drag")],
          "district": [("Paint the building or its block", "LMB click or drag"), ("Clear it again", "Ctrl LMB click or drag"),
-                      ("Choose the zone", "1 - 7"), ("Building / Block", "Districts tab")],
+                      ("Choose the zone", "1-7"), ("Building / Block", "Districts tab")],
          "regen": [("Regenerate the buildings under the brush", "LMB click or drag"),
                    ("Back to the original buildings", "Ctrl LMB drag")],
          "stamp": [("Place the building", "LMB"), ("Delete a stamped building", "Ctrl LMB"),
                    ("Rotate 15 degrees", "Ctrl mousewheel"), ("Scale", "Shift mousewheel")],
          "style": [("Paint the architectural style", "LMB drag"), ("Erase back to the Region", "Ctrl LMB drag"),
-                   ("Choose the style", "1 - 5")],
+                   ("Choose the style", "1-5")],
          "override": [("Give the Override values", "LMB click or drag"), ("Clear the overrides", "Ctrl LMB click or drag"),
                       ("Copy a building's values", "Shift LMB")],
          "sculpt": [("Sculpt the ground", "LMB drag"), ("Raise <-> Lower", "Ctrl LMB drag"),
-                    ("Reset to the generated terrain", "Shift LMB drag"), ("Choose the operation", "1 - 5")],
+                    ("Reset to the generated terrain", "Shift LMB drag"), ("Choose the operation", "1-5")],
          "edit": [("Select the building", "LMB"), ("Move, turn, scale it", "handle drag"),
                   ("Model, Reset, Delete", "Interactive tab")],
          "emitter": [("Add an emitter on a roof or the ground", "LMB"), ("Select an emitter", "LMB on it"),
-                     ("Move it", "LMB drag"), ("Remove the selected emitter", "Delete")],
+                     ("Move it", "LMB drag"), ("Remove the selected emitter", "X")],
          "rail": [("Add a point; Freehand: drag a stroke; Bezier: drag to pull a handle", "LMB"),
                   ("Finish the line (Points, Bezier)", "Enter"), ("Remove the last point", "Backspace"),
                   ("Snap the angle to 15 degrees", "Shift"), ("Delete the railway under the mouse", "Ctrl LMB"),
                   ("Bed width, line mode, Grid Snap", "Interactive tab")],
          "veg": [("Pick green areas (drag: every area touched; Shift adds, Ctrl takes off, empty ground clears)", "LMB"),
                  ("Draw a new green area (Draw Area tool)", "LMB drag"), ("Scatter the picked areas: Scatter Selected on the tool bar", "HUD"),
-                 ("Without the HUD: give an area the Planting (Ctrl takes it off), draw on empty ground, choose the Planting", "LMB / 1 - 9")],
+                 ("Without the HUD: give an area the Planting (Ctrl takes it off), draw on empty ground, choose the Planting", "LMB / " + "1-9")],
          "kz": [("Select Zone: click inside it. Polygon / Exclusion: click corners (Ctrl takes the last back), Enter closes; or drag a freehand ring", "LMB"),
                 ("Freehand: drag around the area (Shift adds a second ring to the zone)", "LMB drag"),
                 ("Paint Mask: brush the layer (Ctrl erases)", "LMB drag"), ("Stamp Item / Erase Item on the layer", "LMB click"),
-                ("Choose the tool", "1 - 7"), ("Brush radius", "[ ]"), ("Close the ring / take the last point back / cancel", "Enter / Backspace / Esc")]}
+                ("Choose the tool", "1-7"), ("Brush radius", "[ / ]"),
+                ("Close the ring / take the last point back / cancel", "Enter / Backspace / Esc")]}
 EMITTER_PICK = 8.0  # 1.28 Emitter: a click this close (m) to an emitter selects it
 EMITTER_COLORS = {"smoke": (.55, .5, .45, 1.0), "steam": (.9, .95, 1.0, 1.0), "fog": (.4, .8, 1.0, 1.0)}
 RING = 48
 MAX_BOXES = 4000  # overlay boxes drawn at most (locked, demolished, stroke)
 BLUE, RED, YELLOW, GREY = (.25, .6, 1.0, 1.0), (1.0, .25, .2, 1.0), (1.0, .85, .1, 1.0), (.8, .8, .8, 1.0)
-ORANGE = (1.0, .55, .1, 1.0)  # overridden buildings (I)
+ORANGE = (1.0, .55, .1, 1.0)  # overridden buildings
 GREEN = (.3, 1.0, .4, 1.0)  # the building a dragged Library asset would replace
 ASSET_MIME = "application/x-metropolaris-asset"  # the Library panel's drag: the asset files, one per line
 VIEW_WIDGETS = ("RE_Window", "RE_WindowDrawable")  # Houdini's viewport widgets (the window around its GL one too)
@@ -137,16 +126,21 @@ def guarded(func):
     return run
 
 
-def key_is(kwargs, key, mode):
-    """True when a key event is the hotkey of `mode` as bound in the Hotkey Editor, or its default key."""
-    try:
-        import viewerstate.utils as su
-        sym = su.hotkeySymbolOrKeyString(kwargs)
-        if sym and hou.hotkeys.isKeyMatch(sym, su.hotkeyContextForState(STATE_NAME, hou.lopNodeTypeCategory()) + "." + mode):
-            return True
-    except Exception:
-        pass
-    return (key or "").lower() == KEYS[mode]
+def shortcut_action(kwargs, key):
+    """Resolve a shortcut in this viewer state's Hotkey Manager context."""
+    from viewerstate.utils import hotkeyContextForState
+
+    prefix = hotkeyContextForState(STATE_NAME, hou.lopNodeTypeCategory()) + "."
+    event_key = kwargs.get("hotkey") or key
+    if event_key.startswith("h."):
+        action = event_key[len(prefix):] if event_key.startswith(prefix) else None
+        return action if action in HOTKEYS else None
+    if not event_key:
+        return None
+    if hasattr(hou, "hotkeys"):
+        return next((action for action in HOTKEYS if hou.hotkeys.isKeyMatch(event_key, prefix + action)), None)
+    # Hython has no Hotkey Manager. Tests supply a resolved symbol or a key.
+    return next((action for action, binding in HOTKEYS.items() if binding.casefold() == event_key.casefold()), None)
 
 
 def pick_lot(ix, origin, direction, with_t=False):
@@ -288,7 +282,7 @@ def seg_nearest(p, a, b):
 
 
 def hud_template(mode, icon="MISC_paint"):
-    rows = [{"id": "mode", "label": "Mode", "key": " ".join(KEYS[m].upper() for m in RAIL)},
+    rows = [{"id": "mode", "label": "Mode", "key": KEYS.get(mode, "")},
             {"id": "mode_g", "type": "choicegraph", "count": len(RAIL)},
             {"type": "divider", "label": LABELS[mode]}]
     rows += [{"label": a, "key": b} for a, b in HINTS[mode]]
@@ -328,7 +322,7 @@ def hud_model(mode, vals, node_name="", version="", edits=0):
               if r.get("id", "").startswith("v_") and r["id"] not in ("v_hover", "v_data")]
     if mode in HOVER_MODES:
         values.append(("Building", vals.get("v_hover", "-")))
-    rail = [{"mode": md, "label": RAIL_LABELS[md], "key": KEYS[md].upper(), "active": md == mode} for md in PLAN_RAIL]
+    rail = [{"mode": md, "label": RAIL_LABELS[md], "key": KEYS[md], "active": md == mode} for md in PLAN_RAIL]
     return {"header": {"title": "METROPOLARIS", "node": node_name, "version": version, "tool": LABELS[mode]},
             "rail": rail, "bar": [(r["key"], r["label"]) for r in rail],
             "card": {"title": LABELS[mode], "hints": list(HINTS[mode]), "values": values,
@@ -343,9 +337,58 @@ if QtCore is not None:
             QtCore.QObject.__init__(self)
             self.state = state
 
+        def _owns_key(self, obj, key):
+            hud = self.state.hud
+            if hud is None or not hud.alive():
+                return False
+            view = hud.parent
+            if obj == view or (obj == view.parentWidget() and obj.objectName() in VIEW_WIDGETS):
+                return True
+            # Houdini can handle transform/selection keys at the top-level window,
+            # before the drawable receives a KeyPress. Scope that path to this viewport.
+            if key not in VIEW_COMMAND_KEYS.values():
+                return False
+            app = QtWidgets.QApplication
+            if app.activePopupWidget() or app.activeModalWidget():
+                return False
+            window = view.window()
+            if obj != window.windowHandle() and obj != window and obj != app.focusWidget():
+                return False
+            focus = app.focusWidget()
+            if isinstance(focus, (QtWidgets.QLineEdit, QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit,
+                                  QtWidgets.QAbstractSpinBox, QtWidgets.QComboBox)):
+                return False
+            target = app.widgetAt(QtGui.QCursor.pos())
+            return target == view or (target is not None and view.isAncestorOf(target))
+
+        def _edit_key(self, obj, event, override):
+            if event.modifiers() != QtCore.Qt.NoModifier:
+                return False
+            code = event.key()
+            key = "Esc" if code == QtCore.Qt.Key_Escape else chr(code).lower() if 32 <= code < 127 else ""
+            if (key != "Esc" and key not in EDIT_ACTIONS) or not self._owns_key(obj, key):
+                return False
+            if override:
+                event.accept()
+                return True
+            return self.state._dispatch_key(key, EDIT_ACTIONS.get(key), event.isAutoRepeat())
+
         def eventFilter(self, obj, event):
             T = QtCore.QEvent.Type
             t = event.type()
+            if t == T.Resize and self.state.hud is not None and obj is self.state.hud.parent:
+                for overlay in (self.state.hud, self.state.shud):
+                    if overlay is not None and overlay.shown and overlay.alive():
+                        overlay.layout()
+            # Native transform keys and Esc may be consumed before onKeyEvent.
+            if t in (T.ShortcutOverride, T.KeyPress) and self.state.edit_mode and not self.state.interrupted:
+                try:
+                    return self._edit_key(obj, event, t == T.ShortcutOverride)
+                except Exception:
+                    if STRICT:
+                        raise
+                    traceback.print_exc()
+                    return False
             if t == T.DragLeave:
                 self.state.drag_end()
                 if obj.objectName() in VIEW_WIDGETS:  # redraw so the box goes (an item view's update() needs an index)
@@ -372,6 +415,8 @@ class CityState(object):
         self.hud_mode = None
         self.hud_vals = None
         self.hud = None  # 1.35: the Qt HUD overlay (None: the native HUD)
+        self.hud_hidden = False
+        self.edit_mode = self.interrupted = False
         self.shud, self.shud_on, self.shud_msg, self.picker = None, None, "", None  # 1.39 the section HUD, whether a section (not Plan) uses it, its last message, the asset picker
         self.plan_mode, self.veg_tool, self.park_counts = "inspect", "pick", None  # the last Plan tool, the Vegetation tool (pick / draw), cached Park asset counts
         self.drawn_key = None
@@ -454,6 +499,7 @@ class CityState(object):
     @guarded
     def onEnter(self, kwargs):
         self.node = kwargs["node"]
+        self.edit_mode = self.interrupted = False
         self.hud_mode = None
         self._hud_open()
         self._hud()
@@ -463,6 +509,7 @@ class CityState(object):
 
     @guarded
     def onExit(self, kwargs):
+        self.edit_mode = False
         self.stroke = None
         self._drop_filter(False)
         self._hud_close()
@@ -471,6 +518,7 @@ class CityState(object):
 
     @guarded
     def onInterrupt(self, kwargs):
+        self.interrupted = True
         self.ring.show(False)
         self.hbox.show(False)
         self.phover.show(False)
@@ -482,10 +530,11 @@ class CityState(object):
 
     @guarded
     def onResume(self, kwargs):
+        self.interrupted = False
         self.hud_mode = None
         self.shud_on = None
         if self.hud is not None:
-            self.hud.show(True)
+            self.hud.show(not self.hud_hidden and section_of(self._mode()) == "plan")
         self._hud()
 
     # ----- 1.35 HUD overlay
@@ -649,7 +698,9 @@ class CityState(object):
         if full != bool(self.shud_on):
             self.shud_on = full
             if self.hud is not None:
-                self.hud.show(not full)
+                self.hud.show(not full and not self.hud_hidden)
+        if self.hud_hidden:
+            return
         if not self.shud.shown:
             self.shud.show(True)
         self.shud.update(sec, self._shud_model(sec))
@@ -657,6 +708,9 @@ class CityState(object):
     def _section_action(self, act, **kw):
         """A click on the section HUD. A refused value (ValueError) shows its text in the status line; anything else is a bug and is raised in tests."""
         try:
+            if act == "toggle_edit":
+                self._toggle_edit()
+                return
             self.shud_msg = self._section_do(act, **kw) or ""
         except ValueError as exc:
             self.shud_msg = str(exc)
@@ -1064,7 +1118,7 @@ class CityState(object):
             if self.hud is None:
                 try:
                     self.scene_viewer.hudInfo(template=hud_template(mode, self._icon()))
-                    self.scene_viewer.hudInfo(show=True)
+                    self.scene_viewer.hudInfo(show=not self.hud_hidden)
                 except Exception:
                     if STRICT:
                         raise
@@ -1141,7 +1195,8 @@ class CityState(object):
         warn = ""
         if mode in ("zone", "density", "district") and self.node.parm("zone_mode").evalAsString() == "off":
             warn = " Zoning is Off (Districts tab): this shows once it is Automatic or Painted."
-        self.scene_viewer.setPromptMessage("Metropolaris %s: %s.%s" % (LABELS[mode], "; ".join("%s %s" % (b, a_) for a_, b in HINTS[mode]), warn))
+        hint = "EDIT ON  Esc to exit" if self.edit_mode else "F6 Edit Mode"
+        self.scene_viewer.setPromptMessage(hint + "  |  Metropolaris %s: %s.%s" % (LABELS[mode], "; ".join("%s %s" % (b, a_) for a_, b in HINTS[mode]), warn))
 
     # ----- 1.32 Deploy Asset: an asset dragged from the Library panel onto a building
     def _drop_filter(self, on):
@@ -2258,12 +2313,48 @@ class CityState(object):
     @guarded
     def onKeyEvent(self, kwargs):
         dev = kwargs["ui_event"].device()
-        key = dev.keyString()
-        if key == "F1" and dev.isShiftKey() and self.hud is not None:  # Shift+F1 hides the HUD, as the native one
-            self.hud.toggle()
+        key = dev.keyString() or ""
+        if self.interrupted:
+            return False
+        if self.edit_mode and not key:
+            key = VIEW_COMMAND_KEYS.get(kwargs.get("hotkey"), "")
+        action = EDIT_ACTIONS.get(key.lower()) if self.edit_mode else None
+        return self._dispatch_key(key, action or shortcut_action(kwargs, key), dev.isAutoRepeat())
+
+    def _toggle_edit(self):
+        self.edit_mode = not self.edit_mode
+        if self.shud is not None:
+            self.shud.set_edit_mode(self.edit_mode)
+        self._hud()
+
+    def _dispatch_key(self, key, action, repeat):
+        if action == "toggle_edit":
+            if not repeat:
+                self._toggle_edit()
+            return True
+        if repeat and (action in KEYS or key in ("Esc", "Escape")):
+            return action in KEYS or self.edit_mode
+        if action in KEYS:
+            self._switch(action)
+            return True
+        if action == "toggle_hud":
+            if not repeat:
+                self.hud_hidden = not self.hud_hidden
+                if self.hud is None:
+                    self.scene_viewer.hudInfo(show=not self.hud_hidden)
+                else:
+                    self.hud.show(not self.hud_hidden and section_of(self._mode()) == "plan")
+                    if self.shud is not None:
+                        self.shud.show(not self.hud_hidden)
+                if not self.hud_hidden:
+                    self._hud()
+            return True
+        if action == "delete_emitter" and self._mode() == "emitter":
+            if not repeat and not self._emitter_delete():
+                self.scene_viewer.setPromptMessage("Metropolaris: select an emitter (click it) to delete it.")
             return True
         if self._mode() in POINTS:
-            if key in ("Enter", "Return"):
+            if key in ("Enter", "Return") and (self.road_pts or self.road_anchors):
                 self._road_finish()
                 self._hud()
                 return True
@@ -2293,10 +2384,6 @@ class CityState(object):
                 self.scene_viewer.setPromptMessage(self.msg)
                 self.msg = None
             return True
-        if self._mode() == "emitter" and key in ("Delete", "Del", "Backspace", "BackSpace"):
-            if not self._emitter_delete():  # used up either way: passed on, Houdini would delete the selected node
-                self.scene_viewer.setPromptMessage("Metropolaris: select an emitter (click it) to delete it.")
-            return True
         if key in ("Esc", "Escape") and self.stroke is not None:
             self.stroke = None
             self.marks.show(False)
@@ -2304,10 +2391,12 @@ class CityState(object):
             self._overlays()
             self.scene_viewer.setPromptMessage("Metropolaris: stroke cancelled.")
             return True
-        for mode in LIVE:
-            if key_is(kwargs, key, mode):
-                self._switch(mode)
-                return True
+        if self.edit_mode and key in ("Esc", "Escape"):
+            self._toggle_edit()
+            return True
+        key = OPTION_KEYS.get(action, BRUSH_KEYS.get(action, ""))
+        if not key:
+            return False
         mode, n = self._mode(), self.node
         if mode in ("zone", "district") and len(key) == 1 and key.isdigit() and 1 <= int(key) <= len(self._m().ZONES):
             n.parm("ia_zone" if mode == "zone" else "dp_zone").set(int(key) - 1)
@@ -2323,8 +2412,8 @@ class CityState(object):
             self._set("ia_kz_radius", n.evalParm("ia_kz_radius") * (1.1 if key == "]" else 1 / 1.1), .5, 100.0)
         elif mode in BRUSH and key in ("[", "]"):
             self._set("ia_radius", n.evalParm("ia_radius") * (1.1 if key == "]" else 1 / 1.1), 1.0, 2000.0)
-        elif mode in ("height", "density") and key in ("-", "_", "=", "+"):
-            self._set("ia_strength", n.evalParm("ia_strength") + (.05 if key in ("=", "+") else -.05), .05, 1.0)
+        elif mode in ("height", "density") and key in ("-", "="):
+            self._set("ia_strength", n.evalParm("ia_strength") + (.05 if key == "=" else -.05), .05, 1.0)
         else:
             return False
         self._hud()
@@ -2333,19 +2422,23 @@ class CityState(object):
 
 def createViewerStateTemplate():
     """Mandatory entry point: the state template of the city node (Solaris)."""
+    from viewerstate.utils import hotkeyContextForState
+
     global STATE_NAME
     STATE_NAME = kwargs["type"].definition().sections()["DefaultState"].contents().strip()
-    template = hou.ViewerStateTemplate(STATE_NAME, "Metropolaris Interactive", hou.lopNodeTypeCategory())
+    category = hou.lopNodeTypeCategory()
+    template = hou.ViewerStateTemplate(STATE_NAME, "Metropolaris Interactive", category)
     template.bindFactory(CityState)
     template.bindIcon("MISC_paint")
     template.bindHandle("xform", HANDLE)  # 1.26 Edit Building: shown by CityState._handle
-    try:
-        import viewerstate.utils as su
-        defs = hou.PluginHotkeyDefinitions()
-        for mode in LIVE:
-            su.defineHotkey(defs, STATE_NAME, mode, KEYS[mode], LABELS[mode], "Metropolaris Interactive Mode: " + LABELS[mode],
-                            hou.lopNodeTypeCategory())
-        template.bindHotkeyDefinitions(defs)
-    except Exception:
-        pass
+    context = hotkeyContextForState(STATE_NAME, category)
+    defs = hou.PluginHotkeyDefinitions()
+    defs.addContext(context, "Metropolaris Interactive", "Keys for the active Metropolaris viewer state")
+    defs.addCommandCategory(context, "Metropolaris Interactive", "Metropolaris viewport commands")
+    for action, binding in HOTKEYS.items():
+        label = COMMAND_LABELS[action]
+        symbol = context + "." + action
+        defs.addCommand(symbol, label, "Metropolaris Interactive Mode: " + label)
+        defs.addDefaultBinding(context, symbol, [binding], False)
+    template.bindHotkeyDefinitions(defs)
     return template

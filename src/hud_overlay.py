@@ -7,46 +7,73 @@
 # through to the viewport. CityState owns one while the state runs (and falls back to the native HUD without Qt or a drawable).
 ICONS = {key: key for key in PLAN_RAIL}
 ICONS.update(emitter="atmosphere", veg="vegetation", kz="keyzones", traffic="traffic", crowds="crowds")
-ACCENT = "#60efd3"
+ACCENT = "#ffb543"
 HUD_CSS = """
 QFrame#hud {
-    background-color: rgba(19, 26, 33, 232);
-    border: 1px solid rgba(183, 212, 222, 108); border-radius: 11px;
+    background: qlineargradient(x1:0,y1:0,x2:0.7,y2:1,stop:0 rgba(36,23,13,241),stop:0.52 rgba(14,11,8,235),stop:1 rgba(26,18,10,230));
+    border: 1px solid #c68a42; border-radius: 10px;
 }
 QLabel, QPushButton, QLineEdit, QComboBox {
-    color: #f0f5f7; font-family: "Segoe UI"; font-size: 13px;
+    color: #fff0d4; font-family: "Segoe UI"; font-size: 13px;
 }
 QLabel { background: transparent; border: none; }
-QLabel#dim { color: #aec1ca; font-size: 12px; }
-QLabel#chip { color: #d2e0e6; background: rgba(195,221,234,22); border-radius: 4px; padding: 1px 5px; font-size: 11px; }
-QLabel#badge { color: %(a)s; background: rgba(96,239,211,22); border-radius: 6px; padding: 4px 9px; font-weight: bold; }
-QLabel#sectionTitle { color: #f5f9fb; font-size: 16px; font-weight: 600; }
-QFrame#divider { background-color: rgba(201,223,235,56); border: none; }
-QPushButton { background-color: rgba(193,215,225,15); border: 1px solid rgba(202,221,232,70);
-    border-radius: 6px; padding: 4px 9px; }
-QPushButton#tool { text-align: left; border: 1px solid transparent; background: transparent; padding: 0px; }
+QLabel#dim { color: #e1c69d; font-size: 12px; }
+QLabel#chip { color: #ffe3ac; background: rgba(255,164,49,22); border: 1px solid rgba(255,170,56,74);
+    border-radius: 4px; padding: 1px 6px; font-size: 12px; }
+QLabel#badge { color: #ffe2a7; background: rgba(255,154,30,32); border: 1px solid #c88428;
+    border-radius: 5px; padding: 4px 10px; font-weight: 600; text-transform: uppercase; }
+QLabel#sectionTitle { color: #ffe2a7; font-size: 16px; font-weight: 600; }
+QFrame#divider { background-color: rgba(255,182,75,103); border: none; }
+QPushButton { background-color: rgba(255,190,104,14); border: 1px solid rgba(245,180,93,87);
+    border-radius: 5px; padding: 4px 9px; }
+QPushButton#tool { text-align: left; border: 1px solid transparent; border-bottom-color: rgba(252,193,107,31); background: transparent; padding: 0px; }
 QPushButton#seg { padding: 5px 10px; }
-QPushButton#nav { border: 1px solid transparent; background: transparent; padding: 6px 12px; font-size: 14px; }
+QPushButton#nav { border: 1px solid transparent; background: transparent; padding: 7px 10px; font-size: 14px; }
 QPushButton#mini { font-size: 12px; padding: 2px 5px; border-radius: 5px; }
-QPushButton#small { border-radius: 9px; padding: 0px; font-size: 11px; }
+QPushButton#small { color: #ffca70; border: 1px solid #d99b45; background: #251907; border-radius: 9px; padding: 0px; font-size: 11px; }
 QPushButton#cell { padding: 2px; font-size: 12px; }
-QPushButton:hover, QPushButton#tool:hover, QPushButton#nav:hover { background: rgba(119,219,211,38); border-color: rgba(129,236,214,120); }
+QPushButton:hover, QPushButton#tool:hover, QPushButton#nav:hover { background: rgba(255,171,51,38); border-color: #c58635; }
 QPushButton[active="true"], QPushButton#nav[active="true"], QPushButton#seg[active="true"], QPushButton#mini[active="true"] {
-    color: #092322; background: %(a)s; border-color: %(a)s; font-weight: 600;
+    color: #211104; border-color: #ffd686; font-weight: 600;
+    background: qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffda8a,stop:0.48 #ffb442,stop:1 #e59935);
 }
 QPushButton#tool[active="true"], QPushButton#cell[ticked="true"], QPushButton#network[active="true"] {
-    color: %(a)s; background: rgba(69,211,189,38); border: 1px solid %(a)s;
+    color: %(a)s; background: rgba(255,156,28,35); border: 1px solid %(a)s;
 }
 QPushButton#tool[active="true"] QLabel { color: %(a)s; }
-QPushButton:disabled, QPushButton#cell:disabled, QPushButton#seg:disabled { color: #7e909b; }
-QFrame#row { background: rgba(179,206,216,12); border: 1px solid rgba(179,206,216,42); border-radius: 7px; }
-QFrame#row[open="true"] { border-color: rgba(96,239,211,148); }
-QLineEdit, QComboBox { background: #151e25; border: 1px solid #495961; border-radius: 5px; padding: 3px; }
+QPushButton:disabled, QPushButton#cell:disabled, QPushButton#seg:disabled { color: #b3a184; }
+QFrame#row { background: rgba(240,187,106,13); border: 1px solid rgba(255,182,75,51); border-radius: 6px; }
+QFrame#row[open="true"] { border-color: #b2782d; }
+QLineEdit, QComboBox { background: #21190f; border: 1px solid #75552c; border-radius: 4px; padding: 3px; }
 QLineEdit:focus, QComboBox:focus { border-color: %(a)s; }
 """ % {"a": ACCENT}
 
 
-def hud_icon(name, color="#eff5f6"):
+if QtCore is not None:
+    class HudFrame(QtWidgets.QFrame):
+        """Paint the drafting grid on the HUD itself, without extra viewport widgets."""
+        def paintEvent(self, event):
+            super().paintEvent(event)
+            w, h = self.width(), self.height()
+            if h < 80:
+                return
+            p = QtGui.QPainter(self)
+            try:
+                p.setPen(QtGui.QColor(255, 183, 73, 11))
+                for x in range(w-12, 8, -20):
+                    p.drawLine(x, 8, x, h-8)
+                for y in range(11, h-8, 20):
+                    p.drawLine(8, y, w-8, y)
+                p.setPen(QtGui.QColor(255, 181, 67, 182))
+                for x in (7, w-8):
+                    for y in (7, h-8):
+                        p.drawLine(x-3, y, x+3, y)
+                        p.drawLine(x, y-3, x, y+3)
+            finally:
+                p.end()
+
+
+def hud_icon(name, color="#ffd585"):
     """Small line drawings in a 24-unit square. No glyph font or external images."""
     pix = QtGui.QPixmap(48, 48)
     pix.fill(QtCore.Qt.transparent)
@@ -183,16 +210,17 @@ def hud_divider(layout, vertical=False):
 
 
 def hud_brand(parent):
-    brand = QtWidgets.QFrame(parent)
+    brand = HudFrame(parent)
+    brand.setObjectName("hud")
     brand.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
     brand.setStyleSheet(HUD_CSS)
     row = QtWidgets.QHBoxLayout(brand)
-    row.setContentsMargins(0,0,0,0)
+    row.setContentsMargins(10,5,12,5)
     mark = QtWidgets.QLabel()
-    mark.setPixmap(hud_icon("skyline"))
+    mark.setPixmap(hud_icon("skyline", ACCENT))
     row.addWidget(mark)
-    title = QtWidgets.QLabel("Metropolaris Interactive")
-    title.setStyleSheet("font-size: 18px; font-weight: 600;")
+    title = QtWidgets.QLabel("METROPOLARIS")
+    title.setStyleSheet("font-size: 15px; font-weight: 600; letter-spacing: 2px;")
     row.addWidget(title)
     brand.adjustSize()
     return brand
@@ -229,10 +257,10 @@ if QtCore is not None:
             QW = QtWidgets
             self.head = self._frame()
             self.logo, self.title, self.sub, self.badge = QW.QLabel("M"), QW.QLabel("METROPOLARIS"), QW.QLabel(""), QW.QLabel("")
-            self.logo.setPixmap(hud_icon("skyline"))
+            self.logo.setPixmap(hud_icon("skyline", ACCENT))
             self.sub.setObjectName("dim")
             self.badge.setObjectName("badge")
-            self.title.setStyleSheet("font-weight: bold; letter-spacing: 1px;")
+            self.title.setStyleSheet("font-weight: bold; font-size: 15px; letter-spacing: 2px;")
             col = QW.QVBoxLayout()
             col.setSpacing(0)
             col.addWidget(self.title)
@@ -245,7 +273,7 @@ if QtCore is not None:
             row.addWidget(self.badge)
             self.rail = self._frame(mouse=True)
             lay = QW.QVBoxLayout(self.rail)
-            lay.setContentsMargins(5, 5, 5, 5)
+            lay.setContentsMargins(8, 10, 8, 10)
             lay.setSpacing(1)
             self.buttons, self.glyphs = {}, {}
             for mode in PLAN_RAIL:
@@ -254,18 +282,21 @@ if QtCore is not None:
                 button.setFocusPolicy(QtCore.Qt.NoFocus)  # keys stay with the viewport
                 button.setCursor(QtCore.Qt.PointingHandCursor)
                 inner = QW.QHBoxLayout(button)
-                inner.setContentsMargins(4, 0, 4, 0)
-                glyph, name, key = QW.QLabel(), QW.QLabel(RAIL_LABELS[mode]), QW.QLabel(KEYS[mode].upper())
+                inner.setContentsMargins(9, 0, 7, 0)
+                inner.setSpacing(10)
+                glyph, name, key = QW.QLabel(), QW.QLabel(RAIL_LABELS[mode].upper()), QW.QLabel(KEYS[mode])
                 glyph.setFixedSize(18,18)
                 glyph.setScaledContents(True)
                 self.glyphs[mode] = glyph
                 key.setObjectName("chip")
+                key.setAlignment(QtCore.Qt.AlignCenter)
+                key.setFixedSize(29, 21)
                 for w in (glyph, name, key):
                     w.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)  # the click goes to the button under them
                 inner.addWidget(glyph)
                 inner.addWidget(name, 1)
-                inner.addWidget(key)
-                button.setFixedSize(174, 29)
+                inner.addWidget(key, 0, QtCore.Qt.AlignVCenter)
+                button.setFixedSize(216, 29)
                 button.setAccessibleName(RAIL_LABELS[mode])
                 button.clicked.connect(lambda checked=False, md=mode: self.pick(md))
                 lay.addWidget(button)
@@ -276,23 +307,28 @@ if QtCore is not None:
             self.card_foot.setObjectName("dim")
             for w in (self.card_hints, self.card_values):
                 w.setTextFormat(QtCore.Qt.RichText)
+                w.setWordWrap(True)
             cl = QW.QVBoxLayout(self.card)
-            cl.setContentsMargins(10, 8, 30, 8)
+            cl.setContentsMargins(16, 10, 32, 12)
             cl.setSpacing(4)
             for w in (self.card_title, self.card_hints, self.card_values, self.card_foot):
                 cl.addWidget(w)
+                if w is self.card_title:
+                    hud_divider(cl)
             self.info = self._small("i", "Show or hide the key hints of the tool")
             self.info.clicked.connect(self.toggle_compact)
             self.legend = self._frame()
             self.legend_body = QW.QLabel()
             self.legend_body.setTextFormat(QtCore.Qt.RichText)
             ll = QW.QVBoxLayout(self.legend)
-            ll.setContentsMargins(8, 22, 8, 6)
+            ll.setContentsMargins(12, 27, 12, 10)
             ll.addWidget(self.legend_body)
             self.legend_head = QW.QLabel("DISTRICTS", self.legend)
             self.legend_head.setObjectName("dim")
             self.legend_head.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
-            self.legend_head.move(10, 5)
+            self.legend_head.move(16, 6)
+            self.legend_head.setStyleSheet("font-weight: bold; letter-spacing: 1px; color: #ffda94;")
+            self.legend_head.adjustSize()
             self.legend_btn = self._small("-", "Fold the Districts legend")
             self.legend_btn.clicked.connect(self.toggle_legend)
             self.bar = self._frame()
@@ -301,7 +337,7 @@ if QtCore is not None:
             bl.setSpacing(10)
             self.chips = {}
             for mode in PLAN_RAIL:
-                chip = QW.QLabel("<b>%s</b> %s" % (KEYS[mode].upper(), RAIL_LABELS[mode]))
+                chip = QW.QLabel("<b>%s</b> %s" % (KEYS[mode], RAIL_LABELS[mode].upper()))
                 chip.setTextFormat(QtCore.Qt.RichText)
                 bl.addWidget(chip)
                 self.chips[mode] = chip
@@ -311,7 +347,7 @@ if QtCore is not None:
             self.show(True)
 
         def _frame(self, mouse=False):
-            frame = QtWidgets.QFrame(self.parent)
+            frame = HudFrame(self.parent)
             frame.setObjectName("hud")
             if not mouse:
                 frame.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents)
@@ -341,9 +377,6 @@ if QtCore is not None:
             if self.shown:
                 self.layout()
 
-        def toggle(self):
-            self.show(not self.shown)
-
         def toggle_compact(self):
             self.compact = not self.compact
             self.update(self.model, self.legend_html, force=True)
@@ -363,17 +396,18 @@ if QtCore is not None:
             for r in model["rail"]:
                 button = self.buttons[r["mode"]]
                 if button.property("active") != r["active"]:
-                    self.glyphs[r["mode"]].setPixmap(hud_icon(ICONS[r["mode"]], ACCENT if r["active"] else "#e7eff1"))
+                    self.glyphs[r["mode"]].setPixmap(hud_icon(ICONS[r["mode"]], ACCENT if r["active"] else "#ffd585"))
                     button.setProperty("active", r["active"])
                     button.style().unpolish(button)
                     button.style().polish(button)
-                self.chips[r["mode"]].setStyleSheet("color: %s;" % (ACCENT if r["active"] else "#cfd3da"))
-            self.card_title.setText(card["title"])
-            hints = "".join("<tr><td>%s&nbsp;&nbsp;</td><td align='right'><span style='color:%s'>%s</span></td></tr>" % (a, ACCENT, b)
+                self.chips[r["mode"]].setStyleSheet("font-size: 11px; color: %s;" % (ACCENT if r["active"] else "#ffedcc"))
+            self.card_title.setText(card["title"].upper())
+            from html import escape
+            hints = "".join("<tr><td>%s&nbsp;&nbsp;</td><td align='right'><span style='color:%s'>%s</span></td></tr>" % (escape(str(a)), ACCENT, escape(str(b)))
                             for a, b in card["hints"])
             self.card_hints.setText("<table cellspacing='1'>%s</table>" % hints)
             self.card_hints.setVisible(not self.compact)
-            values = "".join("<tr><td style='color:#aec1ca'>%s&nbsp;&nbsp;</td><td>%s</td></tr>" % (a, b) for a, b in card["values"])
+            values = "".join("<tr><td style='color:#e1c69d'>%s&nbsp;&nbsp;</td><td>%s</td></tr>" % (escape(str(a)), escape(str(b))) for a, b in card["values"])
             self.card_values.setText("<table cellspacing='1'>%s</table>" % values if values else "")
             self.card_values.setVisible(bool(values))
             self.card_foot.setText(card["footer"])
@@ -386,7 +420,9 @@ if QtCore is not None:
             """Place the pieces: header top left, the rail under it, the card beside the rail, the legend bottom left above the key
             bar, the key bar bottom centre (dropped when the viewport is too narrow for it)."""
             W, H = self.parent.width(), self.parent.height()
-            row_h = min(29, max(20, (H-164)//len(self.buttons)-1))
+            row_h = min(35, max(19, (H-185)//len(self.buttons)-1))
+            for label in (self.card_values, self.card_hints):
+                label.setMaximumWidth(min(490, max(160, W-333)))
             for button in self.buttons.values():
                 if button.height() != row_h:
                     button.setFixedHeight(row_h)
@@ -394,14 +430,18 @@ if QtCore is not None:
                 w.layout().activate()
                 w.adjustSize()
             self.head.move(14, 10)
-            self.rail.move(14, max(118, self.head.y() + self.head.height() + 8))
+            self.rail.move(14, max(122, self.head.y() + self.head.height() + 8))
             self.card.move(max(self.rail.geometry().right()+10, W-self.card.width()-14), self.rail.y())
             self.info.move(self.card.x() + self.card.width() - 24, self.card.y() + 6)
             low = H - 30  # the viewer's own help line sits at the bottom
             self.bar.move(max(12, (W - self.bar.width()) // 2), low - self.bar.height())
             self.bar.setVisible(self.shown and self.bar.width() <= W - 24)
             legend_y = low - (self.bar.height() + 8 if self.bar.isVisible() else 0) - self.legend.height()
-            self.legend.move(14 if legend_y > self.rail.geometry().bottom()+6 else self.rail.geometry().right()+10, legend_y)
+            self.legend.move(self.rail.geometry().right()+12 if W > self.rail.width()+self.legend.width()+46 else 14, legend_y)
+            room = not self.legend.geometry().intersects(self.rail.geometry()) and not self.legend.geometry().intersects(self.card.geometry())
+            for w in self.legend, self.legend_btn:
+                w.setVisible(self.shown and bool(self.legend_html) and room)
+            self.legend_head.adjustSize()
             self.legend_btn.move(self.legend.x() + self.legend.width() - 24, self.legend.y() + 4)
 
         def close(self):

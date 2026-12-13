@@ -357,7 +357,7 @@ def atmo_hud_state(emitters, sel, tool="emitter"):
     """The Atmosphere HUD (so far the Emitter tool; areas for clouds and fog come with the Atmosphere Areas plan). `emitters` =
     atmo_emitters(node), `sel` = the picked emitter id ('' none)."""
     e = next((x for x in emitters if x["id"] == sel), None)
-    status = ("%s %s, strength %.2g: drag moves it, Delete removes it" % (e["id"], e["kind"], e["strength"])) if e else \
+    status = ("%s %s, strength %.2g: drag moves it, X in Edit Mode removes it" % (e["id"], e["kind"], e["strength"])) if e else \
         "Click a roof or the ground to add an emitter (its kind and strength: Interactive tab); click one to pick it"
     return {"state": "B" if e else "A", "status": status, "zone": None, "veg": None, "picker": None,
             "bar": [{"tool": "emitter", "label": "Emitter", "active": tool == "emitter"}]}

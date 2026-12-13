@@ -1,6 +1,10 @@
 # Version history
 
-What each release added. The current version is 1.43. Releases are tagged `v<version>`.
+What each release added. The current version is 1.46. Releases are tagged `v<version>`.
+
+**Version 1.46** brings the amber HUD to all six sections, including the Edit Mode button, compact navigation and district legend. City includes the offline sidewalk planner and materials for Houdini 22 and 20.5. [Manhattan Live v004](MANHATTAN.md) and the Streets, Crowds and Traffic v003 demos use 1.46 directly. Version 1.45 was an integration build.
+
+**Version 1.44** adds Edit Mode (F6 or the HUD button) for single-key tools and brush controls. See [shortcuts](REFERENCE.md#interactive-shortcuts-in-144). Shift+F9 toggles the HUD. Both toggles are free in the default Houdini 22 and 20.5 maps.
 
 **Version 1.43** adds [Manhattan Live](MANHATTAN.md) for Houdini 22 and unifies all six HUDs. Signal detection now counts physical approaches at four-way junctions with one-way traffic. Zero-demand masks can skip distant pedestrian routes. Midtown uses detailed paving around the shot and keeps lightweight sidewalks outside it. City and Building ship for Houdini 22 and 20.5.
 

@@ -712,9 +712,9 @@ def legend_html(node):
             hexc = "#%02x%02x%02x" % tuple(int(round(min(max(c, 0.0), 1.0) * 255)) for c in r["color"])
             rows.append('<tr><td bgcolor="%s">&nbsp;&nbsp;&nbsp;&nbsp;</td><td>%s</td><td><i>%s</i></td>'
                         '<td align="right">%d</td><td align="right"><font color="%s">%d</font></td></tr>'
-                        % (hexc, r["zone"].title(), r["zone"], r["buildings"], "#5fd35f" if r["assets"] else "#e0a030",
+                        % (hexc, r["zone"].title(), r["zone"], r["buildings"], "#ffbc4e" if r["assets"] else "#c0a889",
                            r["assets"]))
-        html = ('<table cellspacing="2" cellpadding="1" style="color:#f0f5f7">'
+        html = ('<table cellspacing="4" cellpadding="1" style="color:#fff0d4">'
                 '<tr><th></th><th align="left">District</th><th align="left">Tag</th><th align="right">Buildings</th>'
                 '<th align="right">Assets</th></tr>%s</table>' % "".join(rows)) if rows else ""
         _LEGEND_HTML[node.path()] = (key, html)
@@ -11818,7 +11818,7 @@ def _atmo_range_cb(event, frame):
     import hou
     if event != hou.playbarEvent.GlobalFrameRangeChanged:
         return
-    t = hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.45")
+    t = hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.46")
     for n in t.instances() if t else ():
         if n.evalParm("atmo_on") and not n.evalParm("atmo_shot_range"):
             atmo_sync_shot(n)
