@@ -2,10 +2,11 @@
 
 Houdini 22 scenes, each with the city node at `/stage/Metropolaris` (or `/stage/city`). They find the HDAs through the
 package described in the [README](../README.md#install), and the buildings, fixtures and assets one folder up (`$HIP/../`).
-Scenes write their caches to `demos/cache/`, which git ignores.
+Scenes write their caches to `h22/cache/`, which git ignores.
 
 | Scene | What it shows |
 |---|---|
+| [Manhattan Live v002](metropolaris_manhattan_live_v002.hip) | Midtown benchmark with traffic, crowds and paving. [Start at frame 97](../docs/handoff/Manhattan_Live_143.md). |
 | [metropolaris_crowds.hip](metropolaris_crowds.hip) | 320 animated pedestrians, painted demand, detailed paving and Standard traffic over 12 seconds. Press C in Interactive mode. [Crowds guide](../docs/CROWDS.md) |
 | `metropolaris_streets.hip` | Wet asphalt, worn crossings, parking bays and Standard traffic. Display Metropolaris_Sidewalks and use Karma for paving detail. |
 | `metropolaris_traffic.hip` | Standard traffic, a 12-second shot with 199 moving cars, parking, signals and queues. Press J to change modes. |

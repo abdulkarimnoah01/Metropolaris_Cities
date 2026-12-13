@@ -1,6 +1,6 @@
 # Manhattan Live
 
-1. Install the release, then open [the Houdini 22 scene](../demos/metropolaris_manhattan_live_v002.hip). Keep the surrounding folders together. Allow the first cook to build the model levels and shot caches.
+1. Install the release, then open [the Houdini 22 scene](../h22/metropolaris_manhattan_live_v002.hip). Keep the surrounding folders together. Allow the first cook to build the model levels and shot caches.
 2. In Solaris, select **/World/Cameras/Fifth_34th** or **/World/Cameras/Crosswalk** and play frames 1–240 at 24 fps. Frame 97 is a useful still. The Karma render settings use Fifth_34th. Restore the hidden cam_frame expression to $FF for animated camera LOD.
 3. Use default and proxy purposes in the viewport. Use default and render in Karma for worn markings, wet asphalt, beveled concrete, curb blocks, tactile plates and grates. The portable scene uses the included generated buildings and animated pedestrian proxies. You can assign a local [Electra library](CROWDS.md).
 
@@ -10,7 +10,7 @@ The full plan has 19,165 buildings. Traffic and pedestrians concentrate around F
 
 The detail camera controls street scatter. The camera on the Performance tab controls building levels. Moving the shot to another district also requires shifting the crowd demand circles and the paving bounds. The Midtown_Paving node embeds a layout for a 360 × 340 m rectangle. Outside it, City draws the original ribbons. Editing roads in the patch invalidates its cached layout. Set the node's interpreter to Python with Shapely 2.1 and NumPy to replan, or bypass the node for the basic sidewalks.
 
-To rebuild in a checkout, run `hython tools/build_midtown.py path/to/python --out=demos/my_midtown.hip` with the same Python dependencies. The shipped layout needs no external interpreter.
+To rebuild in a checkout, run `hython tools/build_midtown.py path/to/python --out=h22/my_midtown.hip` with the same Python dependencies. The shipped layout needs no external interpreter.
 
 ## Earlier aerial benchmark · 21,263 buildings
 
@@ -18,7 +18,7 @@ Two scenes make the same city, from the same plan, with the Metropolaris city HD
 
 | Scene | Buildings | Needs |
 |---|---|---|
-| [`demos/metropolaris_manhattan.hip`](../demos/metropolaris_manhattan.hip) | 21,263 lots drawn from the 36 pre-war Manhattan buildings of [`buildings/manhattan`](../buildings/manhattan), made with the Metropolaris Building HDA | nothing: it is in this repository |
+| [`h22/metropolaris_manhattan.hip`](../h22/metropolaris_manhattan.hip) | 21,263 lots drawn from the 36 pre-war Manhattan buildings of [`buildings/manhattan`](../buildings/manhattan), made with the Metropolaris Building HDA | nothing: it is in this repository |
 | the kit scene, built by you (below) | the same lots drawn from the 96 assemblies of the KitBash3D Manhattan kit, the 36 buildings for the lots the kit does not fit, the Empire State Building and six more landmarks at their real sites | your own copy of the kit |
 
 The picture at the top of the [README](../README.md) is the kit scene. The KitBash3D kit is a paid asset and is not part of
@@ -118,10 +118,10 @@ Metropolaris Building node in `/obj`, set Width, Depth, Floors, Style, Wall Colo
 ## 4. The scene
 
 ```
-hython tools/build_manhattan.py --out=demos/metropolaris_manhattan_kit.hip
+hython tools/build_manhattan.py --out=h22/metropolaris_manhattan_kit.hip
 ```
 
-(`--out` is required and the file must not exist). Keep the HIP in `demos/`: its paths read `$HIP/../fixtures` and
+(`--out` is required and the file must not exist). Keep the HIP in `h22/`: its paths read `$HIP/../fixtures` and
 `$HIP/../buildings`, and Houdini finds the HDAs through the package (see the README, *Install*). Add `--nokit` to build
 the scene of this repository from the generated buildings only (no Asset Library rows needed). For Houdini 20.5 run it
 with 20.5's `hython` and `METROPOLARIS_OTLS_DIR=<this folder>/h20.5/otls`. It cooks the city once (the first time it also

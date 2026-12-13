@@ -1,0 +1,240 @@
+# Metropolaris 1.43 · public development handoff
+
+Updated 13 December 2026. Start with [Manhattan Live](handoff/Manhattan_Live_143.md).
+Open `h22/metropolaris_manhattan_live_v002.hip` at frame 97 in Houdini 22.0.368.
+The next task is to profile GUI startup and playback. Preserve the released HDAs and start HDA changes at 1.44.
+
+## Moving between PCs
+
+For development, clone the public repository into a separate folder on each PC.
+
+```powershell
+git clone https://github.com/abdulkarimnoah01/metropolaris-city.git
+cd metropolaris-city
+git remote -v
+git status --short
+git pull --ff-only origin main
+```
+
+Before switching PCs, update this handoff, run the checks below, review the diff and stage only intended
+public files. Commit and push to public main when authorized. On the other PC pull from a clean checkout
+and compare `git rev-parse HEAD`. Resolve divergent work before continuing. Never force a sync.
+The release ZIP is a snapshot. Its project root is `payload/`. Installed copies have no Git history.
+Tag v1.43 (b790ae7) preserves the original release. Use public main or the refreshed ZIP for these notes.
+Read AGENTS.md, README.md and docs/DECISIONS.md in the project root before editing.
+
+## 1. What Metropolaris is
+
+Procedural cities for Houdini Solaris, shipped as two digital assets that share one version number:
+
+| Asset | Type name | Context | What it does |
+|---|---|---|---|
+| City | `metropolaris::city::1.43` | LOP | Builds a whole city as USD: plan (grid patterns, drawn curves, GeoJSON, Blueprint), terrain, roads, blocks, lots, buildings, street dressing, lookdev, atmosphere, camera culling / LOD, publish. |
+| Building | `metropolaris::building::1.43` | SOP | One detailed building from native SOP nodes and one VEX layout wrangle; exports one USD per building for the city's Asset Library. |
+| Atmosphere layer | `metropolaris::atmolayer::1.43` | SOP | Internal to the city (one instance per atmosphere layer and LOD tier), stored in the city's HDA file. A copy of the NIMBUS volume chain, built by `tools/build_atmosphere.py`. |
+
+Files: `otls/metropolaris_city_1.43.hda`, `otls/metropolaris_building_1.43.hda` (Houdini 22.0.368) and the same names
+in `h20.5/otls/` (built with Houdini 20.5.445). Older public builds stay in `otls/` for the older scenes; never
+rebuild them. Houdini 21.0 is untested.
+
+### Traffic 1.40
+
+The Traffic LOP sits after atmosphere and before overrides. `src/traffic.py` is appended to the city PythonModule. The generator publishes the final road geometry and lane profiles in `metropolaris:trafficRoads`; it skips all `traffic_*` controls. `road_lanes` supplies offsets to the vehicle scatter, street paint and directed graph. Traffic authors stronger shot samples on the existing Vehicles instancers and phase-colored lamps under `Traffic/Lamps`. `traffic_pick_positions` keeps viewport hit tests at the displayed frame and edits at the source placements. A content-keyed shot layer stays in memory or in `traffic_cache`. See sections 110 to 113 and `tools/build_traffic_demo.py`.
+
+### Where the project stands
+
+- **1.43** shipped Manhattan Live and a shared style across all six viewport HUDs. See `tools/build_midtown.py` and `tests/validate_midtown.py`. The public demo has its own cached paving layout. The full local editable HIP still needs GUI startup profiling.
+- **1.42** shipped Crowds (C). `src/crowds.py` handles sidewalk routes, signal and vehicle checks, demand zones and shot caches. See `docs/CROWDS.md` and `tests/validate_crowds.py`.
+- **1.41** shipped road wear, wetness, tracks, parking paint and optional detailed sidewalks. Detailed paving uses a downstream LOP.
+- **1.40** shipped Traffic (J) with Off, Lite and Standard. Advanced and Hero remain deferred.
+
+
+## 2. Setup and validation
+
+Use the H22 installer or point HOUDINI_PATH at this checkout for the current process. Use one copy at a time.
+Public scenes use sibling folders through `$HIP/../`. For additional scenes using `$HIP/<folder>`,
+run `powershell -File tools/link_h22.ps1` once in the checkout. Keep generated caches local.
+Houdini 20.5.445 has separate HDAs. Open the Manhattan Live scene in H22.
+
+```powershell
+hython tests/validate_crowds.py
+hython tests/validate_midtown.py
+# From a clean Git checkout
+python tools/make_release.py
+python tests/validate_release.py
+```
+
+The full City and Building suites and historical demos referenced below belong to the development
+workspace. Run both full suites there before commits when available. Record any unavailable checks.
+
+## 3. How the city HDA works
+
+### The network inside the HDA
+
+```
+generate (Python LOP: cook)  ->  optimize (Python LOP: cook_optimize)  ->  atmo_merge  ->  atmosphere (Python LOP: cook_atmosphere)  ->  traffic  ->  crowds  ->  overrides  ->  output0
+                                                                          ^         ^
+                                         atmo_import (SOP Import, no input)         atmo_looks (Material Library: Pyro shaders)
+                                                 ^
+                                         atmo_net (SOP network): IMPORT (lopimport of generate, static) -> UNPACK, FIELD, POOL,
+                                         per layer and tier SRC_<l>[_mid|_far] -> L_<l> (atmolayer asset) -> PATH_ -> ON_ -> MERGE -> OUT
+```
+
+Each node reads only its own class of parameters, so an edit re-cooks the least it can:
+
+- `generate` calls `cook(lop)`: reads every parameter except `OPTIMIZE_ONLY`, `UI_ONLY`, `atmo_only()`, `traffic_*` and `crowd_*` names into a
+  dict `P`, loads libraries / Deploy snapshot / plan features, then `build(stage, feats, P)`.
+- `optimize` calls `cook_optimize(lop)`: only `OPTIMIZE_ONLY` (camera culling, LOD, proxy Display, viewport proxy,
+  instancer merge). The frame is read only while the camera matters.
+- `atmosphere` calls `cook_atmosphere(lop)`: only the Atmosphere tab (`atmo_only()`); binds looks, loads caches,
+  Global Atmosphere, Display modes, LPE tags and AOVs.
+
+### The module
+
+`src/metropolaris.py` (about 9,000 lines, 326 functions) is embedded as the HDA's PythonModule. Everything except the
+`cook*` functions, publish helpers and UI callbacks is pure `pxr` + numpy, so tests call `build()` directly and compare
+with the HDA's output. Main entry points (line numbers drift, grep for `^def name`):
+
+| Function | Role |
+|---|---|
+| `DEFAULTS` | The pure-API defaults. New features are off here; the HDA's parameter defaults turn them on. |
+| `build(stage, feats, P)` | The generator: plan -> blocks -> lots -> buildings -> tiles under `/World/City/Tiles/T_xxx_zzz/`, tile and street caches. |
+| `cook`, `cook_optimize`, `cook_atmosphere` | The three Python LOPs (above). |
+| `optimize`, `view_proxies`, `merge_instancers` | Camera culling, LOD (`LOD_DIST`, `LOD_VERSION`), proxy displays. |
+| `authored_*` | Pure edits of the `authored` JSON parameter (everything the artist draws: cells, districts, roads, stamps, overrides, edits, site, dress, palettes, lookdev). `authored_load` / `authored_dump` read and write it canonically. |
+| `blueprint_commit`, `blueprint_*` | Blueprint panel actions: every edit goes through `blueprint_commit()` (Live Edits, or proposals in the `blueprint` parm). |
+| `lot_index`, `explain_lot`, `accepted_index`, `locate` | The record of what was built (kept with the tile cache), for picking, explaining and change impact. |
+| `publish_stage`, `publish_version`, `blueprint_publish` | Classic publish and the versioned Blueprint publish (`<dir>/<name>/v###/` + manifest.json, checked by `publish_verify`). |
+| `deploy_press`, `deploy_models` | 1.27 Deploy: a snapshot of the Asset Library in the node. |
+| `atmo_*` | 1.28 atmosphere: recipes, sources, field, shot LOD tiers, caches, presets, emitters, publish. |
+| `install_parm_panel`, `install_legend`, `install_blueprint_panel` | UI installers called from OnCreated / OnLoaded (no-ops without UI). |
+
+Other source files and the HDA section each becomes:
+
+| File | Section | Role |
+|---|---|---|
+| `src/city_state.py` | `ViewerStateModule` | Interactive Mode viewer state (one state name per version). Modes in `MODES`, retired ones in `RETIRED`. |
+| `src/library_panel.py` + `src/metropolaris_library.py` | `LibraryPanel.py` | Asset Library Python panel above the parameters, plus `LegendLabel`. `metropolaris_library` holds `CATEGORIES`, `TYPES`, `asset_placement`; the city runs it through `library_module()`. |
+| `src/blueprint_panel.py` | `BlueprintPanel.py` | The floating Blueprint window (steps Boundary ... Publish). |
+| `src/legend_overlay.py` | `LegendOverlay.py` | The colour legend drawn in the Scene Viewer. |
+| `src/hda_update.py` | `update.py` (both HDAs) | The Update button and the Metropolaris menu. |
+| `src/building_layout.vex` | inside the building SOP | The building's layout wrangle. |
+| `tools/build_metropolaris.py` | everything else | Builds the HDA: parameter interface (helpers `flt`, `menu`, `folder`, `group`, `layer`, `hide_unless`...), the internal network, callbacks, sections, the demo plan. |
+
+### Parameter classes (the most important rule set)
+
+| Class | Where | Read by | Use it for |
+|---|---|---|---|
+| (default) | `DEFAULTS` + `build_metropolaris.py` | `generate` | Anything that changes the city. |
+| `OPTIMIZE_ONLY` | set in `metropolaris.py` | `optimize` | Applied after the tile caches: camera, LOD, display. Changing the LOD generator bumps `LOD_VERSION`. |
+| `atmo_only(name)` | predicate (`atmo_*` names, fog names) | `atmosphere` | Atmosphere tab. Never read by `generate`. |
+| `UI_ONLY` | set in `metropolaris.py` | no node | Brush sizes, tool fields, panel state: changing them never cooks. |
+| `RULE_PARMS` | tuple | rule presets | Parameters saved / loaded by the Rules tab. |
+
+Interactive Mode groups tools into Plan / Layout, Key Zones, Vegetation, Atmosphere, Traffic and Crowds.
+See `src/section_huds.py` and `src/section_hud_overlay.py` for the section controls.
+Keep `traffic_*` and `crowd_*` edits downstream in `cook_traffic` and `cook_crowds`.
+The public Midtown scene embeds the paving layout. Rebuilding it requires a separate Python interpreter
+with Shapely. Playback uses the saved layout.
+
+### Stage layout and conventions
+
+- Y-up, metres, east = +X, north = -Z. Library models: base centred on the origin, street front faces +Z.
+- `/World/City/Tiles/T_xxx_zzz/{Terrain,Water,Transport,Blocks,Structures,Dressing}`; unit-cube PointInstancers per
+  material; materials in `/World/City/Looks`, bound on tile scopes; proxy guides in `/World/City/View`.
+- `/World/Atmosphere/{Sources,Field,<Layer>[Mid|Far],Looks,Fog,FogVolume,View}`; `/World/Cameras/Shot_<name>`.
+- Building SOP output: primitive `name` = material (`wall trim glass frame metal shop door sign awning roof wood`).
+
+### Update and releases
+
+`src/hda_update.py`: an installed copy (VERSION.json) updates from
+`https://github.com/abdulkarimnoah01/metropolaris-city/releases/latest/download/` (`version.json` + zip, checksum checked);
+a git checkout pulls fast-forward only, reloads and installs new HDA files. Then it moves scene nodes to the newest
+version. `installer/install.ps1` installs to `%LOCALAPPDATA%\Metropolaris\versions\<ver>` and writes
+`packages/metropolaris.json` for each Houdini 22 / 20.5 prefs folder.
+
+## 4. Rules every agent follows
+
+These come from `AGENTS.md` and the owner; the reason is given where it is not obvious.
+
+1. **Edit `src/` or `tools/build_*.py`, then rebuild. Never hand-edit an HDA.** The build scripts are the source.
+2. **A released version is frozen.** 1.43 is released (section 6). Never
+   rebuild a released `.hda`; never overwrite a `*_v###.hip`, save the next version.
+3. **New features are off in `DEFAULTS`.** Tests compare HDA output with direct `build()` calls; the HDA turns the
+   feature on through its parameter default.
+4. **Put each parameter in the right class** (table above). A brush setting that is not in `UI_ONLY` makes every
+   stroke re-cook the city.
+5. **Every new layer gets** its own random stream `random.Random("%s:<tag>:%s" % (seed, id))` (so it never shifts
+   another layer's choices), an entry in `LOD_DIST`, a key in the street cache `skey` if it is street-level, and
+   `STATIC_DRESSING` if it lives under `Dressing/` and does not depend on massing.
+6. **One way per task.** Grep for an existing helper before writing one; fold overlapping features instead of adding
+   a second path (the owner removed duplicates in 1.26 / 1.27).
+7. **Never invent `hou`, `pxr`, VEX or Qt APIs.** Check with a short hython snippet. Many node methods are on
+   `hou.OpNode`, not `hou.Node`.
+8. **Report validation at its real level:** STATIC (parsed / compiled), HYTHON (headless run), GUI (seen in the
+   interactive app). Say "not run" when nothing ran.
+9. **Run both suites before every commit**, docs-only included, and for a version also the 20.5 build and suites.
+   The suites have wall-clock asserts (`cold < 6` ...): rerun on an idle machine, or set `METROPOLARIS_TEST_SLOW=2`,
+   before calling a timing failure a regression.
+10. **Commit locally. Push, tag, merge to `main` or release only when the owner asks.** Commit messages are plain
+    prose, one subject line, without automated co-author trailers.
+11. **Never commit** generated output (`usd/`, `renders/`, `cache/`, `geo/`, `publish/`, `release/`), reference images
+    (`images/`), backups, or the owner's untracked scenes and folders.
+12. **Record each non-obvious finding as one line in `docs/DECISIONS.md`** (dated, with the version).
+13. **Ask before** installing packages, changing Houdini prefs or global settings.
+14. **Back up a HIP or HDA once before modifying it** (not a numbered series).
+15. Parameters, menus and tokens are saved in scenes: never rename or renumber them. Add instead; hide retired ones
+    (1.27 kept `library_csv`, `bank`, `tags_*` hidden and read only while Deploy is off).
+
+## 5. Adding a feature: the recipe
+
+1. Agree on the design with the owner for changes larger than a fix.
+2. Start the next version if the current one is released (section 6).
+3. Write a focused test under `tests/` and reproduce the issue. Prefer pure calls when possible.
+4. **Implement in `src/metropolaris.py`.** Pure code with a `DEFAULTS` entry (off); an `authored_*` function if the
+   artist draws it; the class (`UI_ONLY`, `OPTIMIZE_ONLY`, `atmo_only`) for every new parameter; the rule-5 items for a
+   new layer.
+5. **Add the interface in `tools/build_metropolaris.py`**: the parameter with label, default (the "on" value), range
+   and help, in the right tab and folder; callbacks call `hou.phm()` / `node.hdaModule()` functions and fail safely
+   (raise `hou.NodeWarning` / `hou.NodeError` from cook code, never let a callback traceback reach the artist).
+   Viewer-state tools go in `src/city_state.py`, Blueprint steps in `src/blueprint_panel.py`.
+6. **Rebuild and run both suites** on H22, then the 20.5 build and suites. Fix the root cause of any failure.
+7. **Check what only the GUI can show** (layouts, viewer states, panels, the viewport) if the owner wants it, in a
+   scene that is not a versioned demo, and say what was and was not seen. The viewport renderer may be Karma XPU,
+   which never draws guide prims: switch to Houdini GL / VK to see guides.
+8. **Demo**: a new `tools/build_<name>_demo.py` writing `metropolaris_<name>_v001.hip` (refuses if it exists).
+9. **Docs**: `README.md` (user-facing section and status), `AGENTS.md` (the feature's function and parameter names,
+   the test section, the demo command), `docs/DECISIONS.md` (findings), and this file's "where the project stands".
+10. **Commit locally**, one commit per reviewable step. Release only when the owner asks (section 6).
+
+
+## 6. Starting a version and releasing it
+
+Bump both HDA names and types in tools/build_metropolaris.py and tools/build_building.py together.
+Review version references in tools, tests and docs. Build into new filenames for both Houdini versions.
+Use METROPOLARIS_OTLS_DIR for the 20.5 build. Validate both builds before release.
+Package from clean public main and test the extracted installer in a sandbox. Publish the ZIP and version.json
+together after approval. Verify the public download against the manifest and open the packaged scene.
+
+## 7. Gotchas that cost time before
+
+The full list is `docs/DECISIONS.md`; these bite most often:
+
+- A `Usd.Stage` made in a temporary expression dies at once and can crash hython: keep it in a variable.
+- Publish with `UsdUtils.FlattenLayerStack`, not `stage.Flatten()` (inflates references into meshes).
+- Houdini ignores per-instance displayColor under a bound material: colour variation is per prototype or material.
+- Karma: `DistantLight` needs `inputs:normalize = 1`; `KarmaSkyDomeLight` needs `renderlightgeo = 1`.
+- HDA icons: the section must be `Icon.png`, referenced as `opdef:/<type>?Icon.png`.
+- Changing a menu parameter's default flips every open node still at the default; saved HIPs keep their value.
+- `metropolaris:camera` is nested customData (a `:` nests): write it after the city's `metropolaris` dict.
+- A playbar range change dirties no node; the atmosphere sources record their frame range and are re-cooked on Save /
+  Regenerate All (and by a playbar callback in the GUI).
+- `hou.playbar.addEventCallback`, Qt panels, viewer states and the legend overlay exist only with a UI: guard them
+  (`hou.isUIAvailable()`, `METROPOLARIS_NO_PARM_PANEL`) so hython tests run.
+- The legend overlay and the panels are installed once per session; a session that loaded an older version first
+  keeps the older code unless the installer replaces it (`install_legend` does since 1.28).
+- The Houdini GL / VK viewport draws volumes at raw VDB density and ignores the Pyro material; judge the atmosphere
+  in Karma.
+- Git Bash rewrites `/World/...` arguments: set `MSYS_NO_PATHCONV=1` for husk, and give husk Windows-style paths.
+- A modal dialog in a live Houdini session (the Update button's confirmation, for example) blocks any remote bridge
+  until someone answers it.

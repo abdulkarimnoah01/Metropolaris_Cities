@@ -43,7 +43,7 @@ the procedural city. A **colour legend** (district, buildings, Library assets re
 the viewport with any tool, and under the parameters. Retired, still read in older scenes while Deploy is off: Model
 Library CSV, Custom Models, Building Bank, Place Tagged Assets, Add to Bank, and the Blueprint steps 6 Buildings,
 8 Assets, 9 Palettes and 10 Populate (the steps are now 1 Boundary to 9 Publish). Demo:
-`demos/metropolaris_deploy.hip`.
+`h22/metropolaris_deploy.hip`.
 **Version 1.26** (released, git tag `v1.26`): `otls/metropolaris_city_1.26.hda` and
 `otls/metropolaris_building_1.26.hda` (Houdini 20.5: `h20.5/otls/`). It cleans up the city node's interface. The tabs
 are Blueprint, Plan, Assets, Terrain, Roads / Streets, Districts, Architecture, **Lookdev** (*Light*, *Window
@@ -56,21 +56,21 @@ the tool list (painted styles and sculpted ground already in a scene keep buildi
 (step *13 Publish*): versioned publishes of the city, a district or a shot with a manifest checked in a clean stage,
 the change impact of pending proposals (hatched on the map, listed per district), pinned buildings a road runs over
 resolved by *Move*, *Shrink* or *Release*, and districts an accepted change touches marked for review; *4 Roads* sets
-a road's width (Shift-click, *Apply Width*). Demo: `demos/metropolaris_waterfront.hip`, the master plan's waterfront
+a road's width (Shift-click, *Apply Width*). Demo: `h22/metropolaris_waterfront.hip`, the master plan's waterfront
 block with a pinned shop at dusk, ready to publish v001, widen the avenue and publish v002. **Version
 1.24** (untagged) added the Lookdev & Finish stage of the Blueprint: a *Light* menu with a new *Dusk* look, window occupancy and wear per district or building, and *Locate*,
 which finds a viewport or Karma render pick on the Blueprint map (step *12 Lookdev*). **Version 1.23** (untagged)
 added the Build stage of the Blueprint (assets, palettes, populate with explanations, art direction with pins,
-dressing with the promenade). Demo: `demos/metropolaris_build.hip`. **Version 1.22** (untagged) added four Blueprint steps. *Roads*:
+dressing with the promenade). Demo: `h22/metropolaris_build.hip`. **Version 1.22** (untagged) added four Blueprint steps. *Roads*:
 Highways and Roads drawn on the map cut the buildings and re-lay the blocks they close into rows facing their streets.
 *Lakes & Parks*: lakes with a smooth shore and a green band, walled parks with lawn and trees that two rows of
 buildings face, bridges where roads cross water. *Buildings*: per-building height, type and style, demolish and lock on
-the map. *Cameras*: shot cameras dragged on the map. Demo: `demos/metropolaris_blueprint.hip`. **Version 1.21** (tag `v1.21`, released) added the [Blueprint](REFERENCE.md#blueprint), a guided
+the map. *Cameras*: shot cameras dragged on the map. Demo: `h22/metropolaris_blueprint.hip`. **Version 1.21** (tag `v1.21`, released) added the [Blueprint](REFERENCE.md#blueprint), a guided
 way to plan a city on a paper map, buildings first: a new first tab, Plan = *Blueprint*, and a Blueprint window with
 three steps. *Boundary*: draw the city outline from cells or drawn areas; *Fill*: it fills at once with plain
 buildings (sizes, gap, density, seed, custom footprints); *Districts*: colour buildings by district, with the full
 zone rules. Live Edits or proposals that wait for Accept, and a selection shared with the viewport. Roads, lakes and
-parks, overrides and cameras come in later pieces. Demo: `demos/metropolaris_blueprint.hip`
+parks, overrides and cameras come in later pieces. Demo: `h22/metropolaris_blueprint.hip`
 .
 **Version 1.20** (tag `v1.20`): `otls/metropolaris_city_1.20.hda` and
 `otls/metropolaris_building_1.20.hda`. It reorganises the city node's parameters: the
@@ -84,34 +84,34 @@ Parameter names are unchanged, so scenes and scripts keep working.
 `otls/metropolaris_building_1.19.hda`. It adds *T Terrain Sculpt* to the
 [Interactive Mode](REFERENCE.md#interactive-mode): raise, lower, flatten, smooth and terrace the ground with a brush. The sculpted
 ground is added to the generated relief; roads, sidewalks and buildings follow it, the brushes land on it, and lots
-under the water level stay empty. Demo: `demos/metropolaris_terrain.hip`: a hill, a
+under the water level stay empty. Demo: `h22/metropolaris_terrain.hip`: a hill, a
 terraced slope and a flooded lake basin on a flat grid. The release package now carries `rules/`.
 **Version 1.18** (tag `v1.18`): `otls/metropolaris_city_1.18.hda` and
 `otls/metropolaris_building_1.18.hda`. It adds *O Override* to the
 [Interactive Mode](REFERENCE.md#interactive-mode): click buildings to give each its own height, type and style. And
 [rule presets](REFERENCE.md#rule-presets): the zoning, lot and height rules of a city as a named preset (four built in) or a
 versioned JSON file, plus *Zone Rules*, a table that changes the heights, types and density of an area type without
-code. Demo: `demos/metropolaris_overrides.hip`: the Downtown preset with taller
+code. Demo: `h22/metropolaris_overrides.hip`: the Downtown preset with taller
 commercial rules (saved as `rules/downtown_tall.json`), a 300 m Gulf tower and a row of Paris blocks set by hand.
 **Version 1.17** (tag `v1.17`): `otls/metropolaris_city_1.17.hda` and
 `otls/metropolaris_building_1.17.hda`. It adds *B Building Stamp* to the
 [Interactive Mode](REFERENCE.md#interactive-mode): a ghost of a procedural building or a USD model follows the mouse, turned to
 face the nearest street, and a click places it; the lots under it stay empty and the rest of the city does not move.
-Demo: `demos/metropolaris_stamps.hip`: a 240 m landmark tower, two setback towers, a
+Demo: `h22/metropolaris_stamps.hip`: a 240 m landmark tower, two setback towers, a
 factory and six Building HDA models stamped on a 1.2 km grid. And *A Architecture Paint*: brush a *Region* preset
 (Paris, Tokyo, Gulf, ...) onto neighbourhoods; each building takes its painted style. Demo:
-`demos/metropolaris_styles.hip`: a Manhattan grid with a Paris quarter, a Tokyo strip and
+`h22/metropolaris_styles.hip`: a Manhattan grid with a Paris quarter, a Tokyo strip and
 a Gulf corner.
 **Version 1.16** (tag `v1.16`): `otls/metropolaris_city_1.16.hda` and
 `otls/metropolaris_building_1.16.hda`. It adds *N District Draw* (click the corners of
 an area, Enter gives it a zone), *D Density Paint* (more or fewer buildings under the brush) and *G Regional Regenerate*
 (new buildings under the brush, the rest of the city unchanged) to the
-[Interactive Mode](REFERENCE.md#interactive-mode). Demo: `demos/metropolaris_districts.hip`: a
+[Interactive Mode](REFERENCE.md#interactive-mode). Demo: `h22/metropolaris_districts.hip`: a
 central park, a north-west industrial quarter and an east commercial strip drawn on a 1.2 km grid, density painted down
 in the south-west suburbs and up in the northern farmland.
 **Version 1.15** (tag `v1.15`): *R Road Draw* in the
 [Interactive Mode](REFERENCE.md#interactive-mode): click points in the viewport to lay a new road that joins the street network,
-Ctrl + click a street to delete it. Road Draw demo: `demos/metropolaris_roads.hip`: a 1.2 km
+Ctrl + click a street to delete it. Road Draw demo: `h22/metropolaris_roads.hip`: a 1.2 km
 grid with a diagonal primary avenue, a bent secondary bypass and a service lane drawn on it, and one street deleted.
 **Version 1.14** (tag `v1.14`): the [Interactive Mode](REFERENCE.md#interactive-mode):
 select the city node and press Enter in the viewport to inspect buildings, paint zones and heights, demolish and lock
@@ -120,7 +120,7 @@ buildings; what you paint is saved in the scene as *Edits > Authored City Data*.
 850 PointInstancers of the Manhattan demo (one per tile and kind) into 11, one per kind, with identical models sharing a
 prototype: Karma's load time follows the number of instancers and prototype slots, not the number of instances, so
 the scene loads in 15 s instead of 4:38, renders in 4:18 instead of 8:16 and peaks at 19.9 GB instead of 27.1 GB
-(husk, 1600 x 900, from Midtown_Aerial). Demo: `demos/metropolaris_manhattan.hip`, same buildings and
+(husk, 1600 x 900, from Midtown_Aerial). Demo: `h22/metropolaris_manhattan.hip`, same buildings and
 levels as v020. The tabs now follow the workflow: Asset Library & Bank, Plan, Terrain, Roads / Streets, Districts,
 Architecture, Dressing, Edits, Performance, Publish, Update (*Sources* is *Plan*; the old Plan parameters City Root, Tile Size and
 Layout Seed moved to Performance; parameter names are unchanged).
@@ -129,7 +129,7 @@ Layout Seed moved to Performance; parameter names are unchanged).
 are reduced from each other (a chain, about half the generation time for the heavy kit models), LOD levels are split
 like the models (the viewport draws the model's proxy, renders the level), and buildings behind the camera get the
 cheapest level instead of the full model; the far boxes carry the building's average facade colour (a solid
-massing instead of grey clay). The Manhattan demo (`demos/metropolaris_manhattan.hip`, and
+massing instead of grey clay). The Manhattan demo (`h22/metropolaris_manhattan.hip`, and
 `h20.5/metropolaris_manhattan_v020.hip` for Houdini 20.5) shows all 21,263 buildings and renders 865 M triangles with the
 kit's textures instead of 9,649 M from its camera (0.6 M for the buildings in the viewport).
 1.11 (tag `v1.11`, GitHub release *Metropolaris 1.11*) added *Build On Every Parcel* now also builds on
@@ -141,7 +141,7 @@ Reduced Copy of every library building in the viewport, full models in renders, 
 ways to fill a city: *Footprint Cover* (library buildings widen to their lot, heights kept), *Plinth Margin* (the
 ground a kit models around its Bank buildings no longer counts in the fit), *Build On Every Parcel* (block interiors
 without frontage get a lot) and *Park Trees* (trees per 1,000 m2 over whole park parcels, lakes kept clear).
-Manhattan demo: `demos/metropolaris_manhattan.hip`, step-by-step guide in [MANHATTAN.md](MANHATTAN.md), case study with the method and the numbers in [docs/MANHATTAN_CASE_STUDY.md](MANHATTAN_CASE_STUDY.md) (`tools/manhattan_plan.py` from OpenStreetMap, the KitBash3D
+Manhattan demo: `h22/metropolaris_manhattan.hip`, step-by-step guide in [MANHATTAN.md](MANHATTAN.md), case study with the method and the numbers in [docs/MANHATTAN_CASE_STUDY.md](MANHATTAN_CASE_STUDY.md) (`tools/manhattan_plan.py` from OpenStreetMap, the KitBash3D
 Manhattan kit through `tools/manhattan_library.py` as the Building Bank, Manhattan buildings made with the Building
 HDA by `tools/manhattan_buildings.py` as the Model Library, `tools/build_manhattan.py`; native LOPs and the city HDA
 only).
@@ -151,8 +151,8 @@ and it only picks buildings of the node's own city.
 1.8 (tag `v1.8`) added [tagged assets](REFERENCE.md#tagged-assets): an asset's tags (skyscraper, office,
 house, factory, tree, car, person, bench, props, ...) place it automatically, buildings in their district and the rest
 instead of the placeholder street items; the Asset Library suggests tags on import. Tags demo:
-`demos/metropolaris_tags.hip`. Tile size demo:
-`demos/metropolaris_tiles.hip`.
+`h22/metropolaris_tags.hip`. Tile size demo:
+`h22/metropolaris_tiles.hip`.
 1.7 (tag `v1.7`): every city prim carries a `displayColor` taken from its material's base colour
 (per face on zoned ground), so a viewport that draws no materials (Display Options > Materials off, or no MaterialX)
 shows the city in colour instead of gray.

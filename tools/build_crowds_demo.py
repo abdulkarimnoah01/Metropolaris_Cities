@@ -7,7 +7,7 @@ import zlib
 import hou
 
 root = Path(__file__).resolve().parents[1]
-scene = root / "demos" / "metropolaris_crowds.hip"
+scene = root / "h22" / "metropolaris_crowds.hip"
 if scene.exists():
     raise SystemExit("Scene already exists. Choose the next version.")
 hou.hipFile.clear(suppress_save_prompt=True)

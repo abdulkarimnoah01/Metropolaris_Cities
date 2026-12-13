@@ -249,3 +249,5 @@
 
 - Manhattan Live 1.43 uses a street camera because the aerial eye at 620 m exceeds the 300 m road detail radius. Physical junction arms determine four-way signal control even when only two exits allow traffic.
 - The fixed Manhattan shot evaluates cam_frame at 1. A live $FF made the downstream paving cook on every scrub. Check animated positions on the final output because downstream layer composition can mask the traffic samples.
+
+- 2026-12-13 (1.43) Public HIPs resolve siblings through `$HIP/../`, so h22/ replaces demos/ without editing scenes. Generate the legacy ZIP alias from tracked h22/ files only.

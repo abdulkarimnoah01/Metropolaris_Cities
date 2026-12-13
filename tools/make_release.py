@@ -3,8 +3,8 @@
 Writes release/Metropolaris-<ver>.zip and release/version.json (the manifest the Update button reads: version, zip
 name, SHA-256, size, supported Houdini, notes = commit subjects since the previous tag). The zip holds
 Install Metropolaris.cmd, Uninstall Metropolaris.cmd, install.ps1, README.md and payload/ (the HDAs in otls/ and h20.5/otls/,
-demos/, buildings/, fixtures/, docs/, src/, rules/, the Metropolaris menu, VERSION.json and update_source.txt). Only files
-git tracks (or would track) go in, and they must match the last commit (--allow-dirty skips that).
+h22/, buildings/, fixtures/, docs/, src/, rules/, the Metropolaris menu, VERSION.json and update_source.txt). Only files
+git tracks go in, and they must match the last commit (--allow-dirty skips that).
 
 Publish (after the release commit is tagged and pushed):
     gh release create v<ver> release/Metropolaris-<ver>.zip release/version.json --title "Metropolaris <ver>"
@@ -26,9 +26,9 @@ UPDATE_SOURCE = "https://github.com/abdulkarimnoah01/metropolaris-city/releases/
 # builds: Houdini version (major.minor, or major) -> payload folder whose otls/ holds that build ("" = the top level).
 # 22.x uses otls/ (built and tested with 22.0.368); 20.5 has its own build in h20.5/otls (20.5.445); 21.0 is untested.
 HOUDINI = {"min": "20.5", "max_exclusive": "23.0", "builds": {"20.5": "h20.5", "22": ""}}
-PAYLOAD_DIRS = ("otls", "h20.5", "demos", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures")  # rules: the demos' rules files; textures: the baked street textures (1.35)
-PAYLOAD_TOOLS = ("tools/build_midtown.py", "tools/build_electra.py", "tools/manhattan_plan.py", "tools/manhattan_library.py", "tools/manhattan_buildings.py",
-                 "tools/build_manhattan.py", "tools/pack_textures.py")  # docs/MANHATTAN.md rebuilds the Manhattan demo with them
+PAYLOAD_DIRS = ("otls", "h20.5", "h22", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures",
+                "tools", "tests", "installer")
+PAYLOAD_ROOT = {"README.md", "AGENTS.md", "LICENSE", ".gitignore", ".gitattributes"}
 
 
 def version():
@@ -41,9 +41,9 @@ def git(*args):
 
 
 def payload_files():
-    """Tracked files that go into payload/: the folders above, README.md and the tools of the Manhattan guide."""
-    tracked = git("ls-files", "--cached", "--others", "--exclude-standard").splitlines()
-    return [f for f in tracked if f.split("/")[0] in PAYLOAD_DIRS or f == "README.md" or f in PAYLOAD_TOOLS]
+    """Tracked files that go into payload/: the folders above, plus project metadata."""
+    tracked = git("ls-files", "--cached").splitlines()
+    return [f for f in tracked if f.split("/")[0] in PAYLOAD_DIRS or f in PAYLOAD_ROOT]
 
 
 def notes():
@@ -58,7 +58,7 @@ def build(out, allow_dirty=False, ver=None):
     """Write the zip and version.json into `out`; returns (zip path, manifest)."""
     ver = ver or version()
     files = payload_files()
-    dirty = git("status", "--porcelain", "--", *files, "installer").strip()
+    dirty = git("status", "--porcelain", "--untracked-files=no").strip()
     if dirty and not allow_dirty:
         raise SystemExit("These files differ from the last commit (commit them, or pass --allow-dirty):\n" + dirty)
     stage = Path(tempfile.mkdtemp(prefix="metropolaris_release_"))
@@ -68,6 +68,10 @@ def build(out, allow_dirty=False, ver=None):
         for f in files:
             (payload / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / f, payload / f)
+        # Installed projects keep the old demo paths without tracking duplicate HIPs.
+        shutil.copytree(payload / "h22", payload / "demos")
+        handoff = (payload / "docs/HANDOFF.md").read_text(encoding="utf-8")
+        (top / "HANDOFF.md").write_text(handoff.replace("](handoff/", "](payload/docs/handoff/"), encoding="utf-8")
         shutil.copy2(ROOT / "installer" / "MainMenuCommon.xml", payload)
         for sub in filter(None, HOUDINI["builds"].values()):  # each build folder is its own Houdini path entry
             (payload / sub).mkdir(parents=True, exist_ok=True)
@@ -77,7 +81,10 @@ def build(out, allow_dirty=False, ver=None):
         (payload / "update_source.txt").write_text(UPDATE_SOURCE + "\n", encoding="utf-8")
         for f in ("install.ps1", "Install Metropolaris.cmd", "Uninstall Metropolaris.cmd"):
             shutil.copy2(ROOT / "installer" / f, top / f)
-        shutil.copy2(ROOT / "README.md", top)
+        readme = (payload / "README.md").read_text(encoding="utf-8")
+        readme = re.sub(r'(?<=\]\()(?=[a-zA-Z0-9_.-]+(?:/|\)))|(?<=src=")(?=docs/)|(?<=srcset=")(?=docs/)',
+                        "payload/", readme)
+        (top / "README.md").write_text(readme, encoding="utf-8")
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
         archive = out / ("Metropolaris-%s.zip" % ver)

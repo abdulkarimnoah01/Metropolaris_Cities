@@ -1,6 +1,6 @@
 # Crowds in 1.42
 
-Open [the Houdini 22 demo](../demos/metropolaris_crowds.hip). Select Metropolaris, enter Interactive mode and press **C**. Keep the downstream sidewalk node displayed for rounded corners. The included street layout is cached. See [Streets](REFERENCE.md#streets-in-141) for changing the layout.
+Open [the Houdini 22 demo](../h22/metropolaris_crowds.hip). Select Metropolaris, enter Interactive mode and press **C**. Keep the downstream sidewalk node displayed for rounded corners. The included street layout is cached. See [Streets](REFERENCE.md#streets-in-141) for changing the layout.
 
 The demo opens with animated proxies and needs no clip downloads. Full Electra geometry is optional. The release excludes third-party scans, FBX files and baked character geometry.
 

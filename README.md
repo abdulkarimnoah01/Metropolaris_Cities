@@ -5,6 +5,8 @@
 
 # Metropolaris
 
+[Development handoff and two-PC setup](docs/HANDOFF.md) · [Manhattan Live status](docs/handoff/Manhattan_Live_143.md)
+
 Procedural cities for Houdini Solaris. Two digital assets, one USD city: streets, districts, parcels, buildings, street
 life, lighting and atmosphere, planned on a map or drawn in the viewport, from a street grid or from real OpenStreetMap data.
 
@@ -15,7 +17,7 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 
 ## Manhattan Live · Houdini 22
 
-[Open the new Midtown scene](demos/metropolaris_manhattan_live_v002.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
+[Open the new Midtown scene](h22/metropolaris_manhattan_live_v002.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
 
 The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. The six viewport sections share a common HUD. Press **J** for Traffic and **C** for Crowds in Interactive mode.
 
@@ -32,7 +34,7 @@ The Battery to 120th Street, from OpenStreetMap, built with the city HDA and nat
 | Viewport | 2.5 M triangles for the buildings (the full kit would be 24.7 M) |
 | Cook | about 30 s once the level-of-detail files exist; 9 to 14 s for a massing or street edit |
 
-- **Run it without the kit:** [`demos/metropolaris_manhattan.hip`](demos/metropolaris_manhattan.hip) is the same plan and the same
+- **Run it without the kit:** [`h22/metropolaris_manhattan.hip`](h22/metropolaris_manhattan.hip) is the same plan and the same
   districts with the 36 generated pre-war buildings in [`buildings/manhattan`](buildings/manhattan): 21,263 buildings,
   1.4 M viewport triangles.
 - **The method and the measurements:** [docs/MANHATTAN_CASE_STUDY.md](docs/MANHATTAN_CASE_STUDY.md).
@@ -49,14 +51,14 @@ The Battery to 120th Street, from OpenStreetMap, built with the city HDA and nat
 Highlights of version 1.43
 
 - **Crowds** adds a pedestrian section and a dedicated viewport HUD. Press **C** in Interactive mode to change the population, paint local demand and inspect walking routes. Intelligent mode checks signals and vehicle paths at crossings.
-- Open the [Houdini 22 crowd demo](demos/metropolaris_crowds.hip) for 320 pedestrians and Standard traffic. The scene uses animated proxies. The [Crowds guide](docs/CROWDS.md) explains how to build a local Electra library and retarget your own FBX clips.
+- Open the [Houdini 22 crowd demo](h22/metropolaris_crowds.hip) for 320 pedestrians and Standard traffic. The scene uses animated proxies. The [Crowds guide](docs/CROWDS.md) explains how to build a local Electra library and retarget your own FBX clips.
 
 - **Street surfaces** add lane-aware tyre tracks, cracked paint, oil stains and reflective puddles. Use Dressing to adjust the finish or supply a scanned asphalt folder. Parallel parking marks follow the 6.5 m vehicle spacing.
-- **Detailed sidewalks** in the [Houdini 22 streets demo](demos/metropolaris_streets.hip) add beveled slabs, segmented curbs, tactile panels, covers and grates. The scene includes its pavement layout and procedural materials. [Street controls and layout changes](docs/REFERENCE.md#streets-in-141)
+- **Detailed sidewalks** in the [Houdini 22 streets demo](h22/metropolaris_streets.hip) add beveled slabs, segmented curbs, tactile panels, covers and grates. The scene includes its pavement layout and procedural materials. [Street controls and layout changes](docs/REFERENCE.md#streets-in-141)
 
 - **Traffic** adds native Off, Lite and Standard modes. Open Traffic in the parameter pane or press J in the interactive viewport. Lite follows connected lanes. Standard adds following distances, queues at red lights, acceleration, braking and merge reservations. Existing vehicle placements supply the IDs and Library prototypes. Parked cars stay at the curb.
 - **Street dimensions** follow the travel and parking lanes. A default residential street is 11 m wide, with two 3.25 m moving lanes and a 2.25 m parking strip on either side. A primary street is 13 m wide with four moving lanes. Explicit widths take precedence. Wider streets affect setbacks when an old plan is regenerated with 1.40.
-- **Shot playback** uses shared USD PointInstancers and sampled transforms. Set the shot frames, cruise speed, route seed and signal phase in Traffic. A Shot Cache Folder enables disk reuse. Standard starts from the existing scatter and holds its endpoint poses outside the shot range. Open the 12-second example in [the traffic demo](demos/metropolaris_traffic.hip).
+- **Shot playback** uses shared USD PointInstancers and sampled transforms. Set the shot frames, cruise speed, route seed and signal phase in Traffic. A Shot Cache Folder enables disk reuse. Standard starts from the existing scatter and holds its endpoint poses outside the shot range. Open the 12-second example in [the traffic demo](h22/metropolaris_traffic.hip).
 - **Key Zones**: a place you dress at high detail. Pick the area (polygon, freehand, exclusion holes, paint masks), give it layers of Library assets
   or flat decals (paint, stains, cracks) on a target surface (sidewalk, road, curb, facade, rooftop, entrance, terrain, intersection, railway) in a
   mode (scatter, surface, brush, mask, line); zones overlap by Add, Replace or Exclude and a higher Priority wins. Save Zone, templates and camera rules.
@@ -121,23 +123,25 @@ Restart Houdini, open a Solaris network, press Tab and type *Metropolaris*.
 
 ## Try it
 
-Open any scene in [`demos/`](demos) (Houdini 22). Select `/stage/Metropolaris` and open its tabs. Start with:
+Open any scene in [`h22/`](h22) (Houdini 22). Select `/stage/Metropolaris` and open its tabs. Start with:
 
 | Scene | What it shows |
 |---|---|
-| [`metropolaris_manhattan_live_v002.hip`](demos/metropolaris_manhattan_live_v002.hip) | Midtown street benchmark with moving traffic, crowds and paving |
-| [`metropolaris_manhattan.hip`](demos/metropolaris_manhattan.hip) | lower and mid Manhattan, 21,263 buildings |
-| [`metropolaris_variation.hip`](demos/metropolaris_variation.hip) | Density above 1, random skyscraper heights, turned blocks, varied trees, ads at 0.6, dusk |
-| [`metropolaris_blueprint.hip`](demos/metropolaris_blueprint.hip) | a master plan drawn on the Blueprint map |
-| [`metropolaris_atmosphere.hip`](demos/metropolaris_atmosphere.hip) | industrial smog at dusk, an animated shot |
+| [`metropolaris_manhattan_live_v002.hip`](h22/metropolaris_manhattan_live_v002.hip) | Midtown street benchmark with moving traffic, crowds and paving |
+| [`metropolaris_manhattan.hip`](h22/metropolaris_manhattan.hip) | lower and mid Manhattan, 21,263 buildings |
+| [`metropolaris_variation.hip`](h22/metropolaris_variation.hip) | Density above 1, random skyscraper heights, turned blocks, varied trees, ads at 0.6, dusk |
+| [`metropolaris_blueprint.hip`](h22/metropolaris_blueprint.hip) | a master plan drawn on the Blueprint map |
+| [`metropolaris_atmosphere.hip`](h22/metropolaris_atmosphere.hip) | industrial smog at dusk, an animated shot |
 
-The scenes are listed in [demos/README.md](demos/README.md).
+The scenes are listed in [h22/README.md](h22/README.md).
 
 ## Repository layout
 
 ```
 otls/            the two HDAs of the current version (Houdini 22); h20.5/otls/ for Houdini 20.5
-demos/           the demo scenes
+h22/             Houdini 22 scenes (the installer also includes demos/ for older paths)
+tests/           crowd, Midtown and release checks
+textures/        street and grass textures
 src/             the generator (metropolaris.py), the Library and Map panels, the viewport state, the updater
 tools/           build scripts for the HDAs and the release, the Manhattan tools
 buildings/       generated USD buildings used by the demos (manhattan, houses, industry)

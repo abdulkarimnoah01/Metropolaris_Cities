@@ -3,7 +3,7 @@ from pathlib import Path
 import hou
 
 root = Path(__file__).resolve().parents[1]
-scene = root / "demos" / "metropolaris_traffic.hip"
+scene = root / "h22" / "metropolaris_traffic.hip"
 if scene.exists():
     raise SystemExit("Scene already exists. Choose the next version.")
 hou.hipFile.clear(suppress_save_prompt=True)

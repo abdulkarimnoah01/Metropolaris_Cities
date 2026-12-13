@@ -6,7 +6,7 @@ from pxr import UsdGeom
 import numpy as np
 root=Path(__file__).resolve().parents[1]
 args=dict(a[2:].split('=',1) for a in sys.argv[2:])
-out=Path(args.get('out',root/'demos/metropolaris_manhattan_live_v002.hip')).resolve()
+out=Path(args.get('out',root/'h22/metropolaris_manhattan_live_v002.hip')).resolve()
 if out.exists():
     raise SystemExit('Choose an unused output name')
 hou.setUpdateMode(hou.updateMode.Manual)
