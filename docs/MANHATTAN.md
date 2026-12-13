@@ -1,6 +1,6 @@
 # Manhattan Live
 
-1. Install the release, then open [the Houdini 22 scene](../h22/metropolaris_manhattan_live_v002.hip). Keep the surrounding folders together. Allow the first cook to build the model levels and shot caches.
+1. Install the release, then open [the Houdini 22 scene](../h22/metropolaris_manhattan_live_v003.hip). Keep the surrounding folders together. Allow the first cook to build the model levels and shot caches.
 2. In Solaris, select **/World/Cameras/Fifth_34th** or **/World/Cameras/Crosswalk** and play frames 1–240 at 24 fps. Frame 97 is a useful still. The Karma render settings use Fifth_34th. Restore the hidden cam_frame expression to $FF for animated camera LOD.
 3. Use default and proxy purposes in the viewport. Use default and render in Karma for worn markings, wet asphalt, beveled concrete, curb blocks, tactile plates and grates. The portable scene uses the included generated buildings and animated pedestrian proxies. You can assign a local [Electra library](CROWDS.md).
 
@@ -8,9 +8,9 @@
 
 The full plan has 19,165 buildings. Traffic and pedestrians concentrate around Fifth Avenue and 34th Street. Standard traffic animates 718 drivers among 2,026 vehicles. Intelligent Crowds places 920 people in a 335 m radius with higher demand near the crossing. Positions sample every three frames, with USD interpolation between samples. Disk caches live in `$HIP/cache/midtown`. Allow write access to the cache folder or clear both shot cache parameters for in-memory playback.
 
-The detail camera controls street scatter. The camera on the Performance tab controls building levels. Moving the shot to another district also requires shifting the crowd demand circles and the paving bounds. The Midtown_Paving node embeds a layout for a 360 × 340 m rectangle. Outside it, City draws the original ribbons. Editing roads in the patch invalidates its cached layout. Set the node's interpreter to Python with Shapely 2.1 and NumPy to replan, or bypass the node for the basic sidewalks.
+The detail camera controls street scatter. The camera on the Performance tab controls building levels. Moving the shot to another district also requires shifting the crowd demand circles and the paving bounds. City uses Focus Area centered at X 95 and Z 0 with width 360 and depth 340 metres. Move the center under Roads / Streets to follow the shot. The City rebuilds the paving when the local roads change.
 
-To rebuild in a checkout, run `hython tools/build_midtown.py path/to/python --out=h22/my_midtown.hip` with the same Python dependencies. The shipped layout needs no external interpreter.
+To rebuild in a checkout, run `hython tools/build_midtown.py --out=h22/my_midtown.hip`.
 
 ## Earlier aerial benchmark · 21,263 buildings
 

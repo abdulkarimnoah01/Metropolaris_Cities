@@ -3,14 +3,14 @@ from pathlib import Path
 import hou
 
 root = Path(__file__).resolve().parents[1]
-scene = root / "h22" / "metropolaris_traffic.hip"
+scene = root / "h22" / "metropolaris_traffic_v002.hip"
 if scene.exists():
     raise SystemExit("Scene already exists. Choose the next version.")
 hou.hipFile.clear(suppress_save_prompt=True)
 hou.hipFile.setName(str(scene))
-if hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.40") is None:
-    hou.hda.installFile("$HIP/../otls/metropolaris_city_1.40.hda", change_oplibraries_file=False)
-node = hou.node("/stage").createNode("metropolaris::city::1.40", "Metropolaris")
+if hou.nodeType(hou.lopNodeTypeCategory(), "metropolaris::city::1.45") is None:
+    hou.hda.installFile("$HIP/../otls/metropolaris_city_1.45.hda", change_oplibraries_file=False)
+node = hou.node("/stage").createNode("metropolaris::city::1.45", "Metropolaris")
 node.setParms({"plan_source":"grid", "street_pattern":"grid", "grid_sizex":420, "grid_sizey":420,
                "grid_blockx":100, "grid_blocky":100, "lay_vehicles":1, "lay_utilities":1,
                "dens_vehicles":1.2, "traffic_mode":"standard", "traffic_speed":32, "traffic_phase":6,

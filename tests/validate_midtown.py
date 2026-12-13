@@ -5,12 +5,12 @@ import numpy as np
 import hou
 from pxr import Usd,UsdGeom,UsdRender,UsdLux,UsdUtils,Gf,Sdf,Vt
 root=Path(__file__).resolve().parents[1]
-scene=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root/'h22/metropolaris_manhattan_live_v002.hip'
-hou.hda.installFile(str(root/'otls/metropolaris_city_1.43.hda'),change_oplibraries_file=False,force_use_assets=True)
+scene=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root/'h22/metropolaris_manhattan_live_v003.hip'
+hou.hda.installFile(str(root/'otls/metropolaris_city_1.45.hda'),change_oplibraries_file=False,force_use_assets=True)
 hou.hipFile.load(scene.as_posix(),suppress_save_prompt=True)
 n=hou.node('/stage/Metropolaris')
-walk=hou.node('/stage/Midtown_Paving')
-assert n.type().name()=='metropolaris::city::1.43' and not walk.evalParm('interpreter')
+walk=n.node('sidewalks')
+assert n.type().name()=='metropolaris::city::1.45' and walk and not hou.node('/stage/Midtown_Paving')
 out=hou.node('/stage/karmarendersettings') or hou.node('/stage/harbor_water')
 start=time.monotonic()
 s=out.stage()

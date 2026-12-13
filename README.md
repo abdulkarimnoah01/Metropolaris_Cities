@@ -17,7 +17,7 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 
 ## Manhattan Live · Houdini 22
 
-[Open the new Midtown scene](h22/metropolaris_manhattan_live_v002.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
+[Open the new Midtown scene](h22/metropolaris_manhattan_live_v003.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
 
 The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. The six viewport sections share a common HUD. Press **J** for Traffic and **C** for Crowds in Interactive mode.
 
@@ -42,23 +42,23 @@ The Battery to 120th Street, from OpenStreetMap, built with the city HDA and nat
 
 ## What is inside
 
-- **Metropolaris City** (`metropolaris::city::1.43`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
+- **Metropolaris City** (`metropolaris::city::1.45`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
   GeoJSON file or a Blueprint. Terrain, zoning, parcels, buildings, street dressing, utilities, lookdev, atmosphere, camera
   culling and level of detail, versioned publishes.
-- **Metropolaris Building** (`metropolaris::building::1.43`, SOP): a detailed building from native SOP nodes and one VEX
+- **Metropolaris Building** (`metropolaris::building::1.45`, SOP): a detailed building from native SOP nodes and one VEX
   wrangle, exported as a USD model for the city's Asset Library.
 
-Highlights of version 1.43
+Highlights of the 1.45 integration preview
 
 - **Crowds** adds a pedestrian section and a dedicated viewport HUD. Press **C** in Interactive mode to change the population, paint local demand and inspect walking routes. Intelligent mode checks signals and vehicle paths at crossings.
-- Open the [Houdini 22 crowd demo](h22/metropolaris_crowds.hip) for 320 pedestrians and Standard traffic. The scene uses animated proxies. The [Crowds guide](docs/CROWDS.md) explains how to build a local Electra library and retarget your own FBX clips.
+- Open the [Houdini 22 crowd demo](h22/metropolaris_crowds_v002.hip) for 320 pedestrians and Standard traffic. The scene uses animated proxies. The [Crowds guide](docs/CROWDS.md) explains how to build a local Electra library and retarget your own FBX clips.
 
 - **Street surfaces** add lane-aware tyre tracks, cracked paint, oil stains and reflective puddles. Use Dressing to adjust the finish or supply a scanned asphalt folder. Parallel parking marks follow the 6.5 m vehicle spacing.
-- **Detailed sidewalks** in the [Houdini 22 streets demo](h22/metropolaris_streets.hip) add beveled slabs, segmented curbs, tactile panels, covers and grates. The scene includes its pavement layout and procedural materials. [Street controls and layout changes](docs/REFERENCE.md#streets-in-141)
+- **Detailed sidewalks** in the [Houdini 22 streets demo](h22/metropolaris_streets_v002.hip) add beveled slabs, segmented curbs, tactile panels, covers and grates. Every new City includes the planner and procedural materials. Choose Sidewalk Detail under Plan & Layout → Roads / Streets. [Street controls and layout changes](docs/REFERENCE.md#streets-in-141)
 
 - **Traffic** adds native Off, Lite and Standard modes. Open Traffic in the parameter pane or press J in the interactive viewport. Lite follows connected lanes. Standard adds following distances, queues at red lights, acceleration, braking and merge reservations. Existing vehicle placements supply the IDs and Library prototypes. Parked cars stay at the curb.
 - **Street dimensions** follow the travel and parking lanes. A default residential street is 11 m wide, with two 3.25 m moving lanes and a 2.25 m parking strip on either side. A primary street is 13 m wide with four moving lanes. Explicit widths take precedence. Wider streets affect setbacks when an old plan is regenerated with 1.40.
-- **Shot playback** uses shared USD PointInstancers and sampled transforms. Set the shot frames, cruise speed, route seed and signal phase in Traffic. A Shot Cache Folder enables disk reuse. Standard starts from the existing scatter and holds its endpoint poses outside the shot range. Open the 12-second example in [the traffic demo](h22/metropolaris_traffic.hip).
+- **Shot playback** uses shared USD PointInstancers and sampled transforms. Set the shot frames, cruise speed, route seed and signal phase in Traffic. A Shot Cache Folder enables disk reuse. Standard starts from the existing scatter and holds its endpoint poses outside the shot range. Open the 12-second example in [the traffic demo](h22/metropolaris_traffic_v002.hip).
 - **Key Zones**: a place you dress at high detail. Pick the area (polygon, freehand, exclusion holes, paint masks), give it layers of Library assets
   or flat decals (paint, stains, cracks) on a target surface (sidewalk, road, curb, facade, rooftop, entrance, terrain, intersection, railway) in a
   mode (scatter, surface, brush, mask, line); zones overlap by Add, Replace or Exclude and a higher Priority wins. Save Zone, templates and camera rules.
@@ -127,7 +127,7 @@ Open any scene in [`h22/`](h22) (Houdini 22). Select `/stage/Metropolaris` and o
 
 | Scene | What it shows |
 |---|---|
-| [`metropolaris_manhattan_live_v002.hip`](h22/metropolaris_manhattan_live_v002.hip) | Midtown street benchmark with moving traffic, crowds and paving |
+| [`metropolaris_manhattan_live_v003.hip`](h22/metropolaris_manhattan_live_v003.hip) | Midtown street benchmark with moving traffic, crowds and paving |
 | [`metropolaris_manhattan.hip`](h22/metropolaris_manhattan.hip) | lower and mid Manhattan, 21,263 buildings |
 | [`metropolaris_variation.hip`](h22/metropolaris_variation.hip) | Density above 1, random skyscraper heights, turned blocks, varied trees, ads at 0.6, dusk |
 | [`metropolaris_blueprint.hip`](h22/metropolaris_blueprint.hip) | a master plan drawn on the Blueprint map |

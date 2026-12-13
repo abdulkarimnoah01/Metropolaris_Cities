@@ -251,3 +251,5 @@
 - The fixed Manhattan shot evaluates cam_frame at 1. A live $FF made the downstream paving cook on every scrub. Check animated positions on the final output because downstream layer composition can mask the traffic samples.
 
 - 2026-12-13 (1.43) Public HIPs resolve siblings through `$HIP/../`, so h22/ replaces demos/ without editing scenes. Generate the legacy ZIP alias from tracked h22/ files only.
+
+- 1.45 Place static paving before optimize to isolate it from camera and shot edits. Index bevel vertices in batches and use GEOS only for cut slabs. Extract the matching wheel into an isolated worker so Houdini never loads its DLLs.

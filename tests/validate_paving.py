@@ -1,0 +1,51 @@
+"""Cook standalone 1.45 City nodes without external planners or helper nodes."""
+from pathlib import Path
+import os, hou, time
+from pxr import UsdGeom
+root = Path(__file__).resolve().parents[1]
+otls = Path(os.getenv("METROPOLARIS_OTLS_DIR", root/"otls"))
+hou.hda.installFile(str(otls/"metropolaris_city_1.45.hda"), change_oplibraries_file=False, force_use_assets=True)
+city = hou.node("/stage").createNode("metropolaris::city::1.45")
+city.setParms(dict(plan_source="grid", street_pattern="grid", grid_sizex=230, grid_sizey=230,
+                   grid_blockx=70, grid_blocky=70, lay_roaddetail=1, merge_on=1))
+walk = city.node("sidewalks")
+gen = city.node("generate")
+def stage():
+    s = city.stage()
+    assert s and not city.errors() and not walk.errors() and not walk.warnings(), (city.errors(), walk.errors(), walk.warnings())
+    return s
+start=time.monotonic()
+s=stage()
+base="/World/City/SidewalkKit/"
+for name,purpose in [("Stonework","render"),("Proxy","proxy"),("Modules","render")]:
+    p=s.GetPrimAtPath(base+name)
+    assert p and UsdGeom.Imageable(p).ComputePurpose()==purpose,(name,city.warnings(),walk.warnings())
+pi=UsdGeom.PointInstancer.Get(s,base+"Modules")
+protos=[p.name for p in pi.GetPrototypesRel().GetTargets()]
+print("Paving",hou.applicationVersionString(),time.monotonic()-start, protos)
+assert {"Tactile_0","Grate_0","Cover_0"} <= set(protos)
+before=gen.cookCount(),walk.cookCount()
+city.parm("traffic_mode").set("lite")
+hou.setFrame(7)
+s=stage()
+assert (gen.cookCount(),walk.cookCount())==before
+stone=walk.cachedUserData("stonework")[2]
+city.parm("lay_roaddetail").set(0)
+s=stage()
+assert walk.cachedUserData("stonework")[2] is stone
+assert s.GetPrimAtPath(base+"Stonework").GetAttribute("points").Get()
+before=gen.cookCount(),walk.cookCount()
+city.parm("paving_mode").set("basic")
+s=stage()
+assert not s.GetPrimAtPath(base+"Stonework") and gen.cookCount()==before[0]
+city.setParms({"paving_mode":"focus","paving_width":105,"paving_depth":105})
+s=stage()
+assert s.GetPrimAtPath(base+"Stonework") and gen.cookCount()==before[0]
+key=walk.cachedUserData("sidewalk_plan")[0]
+city.parm("sidewalk").set(2.4)
+s=stage()
+assert walk.cachedUserData("sidewalk_plan")[0]!=key
+city.parm("lay_roads").set(0)
+s=stage()
+assert not s.GetPrimAtPath(base+"Stonework")
+print("OK integrated paving, focus, basic, edit, traffic isolation and disable")

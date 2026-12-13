@@ -1,8 +1,11 @@
-"""Build otls/metropolaris_city_1.43.hda from src/, plus the demo HIP and published USD. Run with hython.
+"""Build otls/metropolaris_city_1.45.hda from src/, plus the demo HIP and published USD. Run with hython.
 
     hython tools/build_metropolaris.py
 """
 import os
+import hashlib
+import base64
+from pathlib import Path
 import re
 import sys
 
@@ -17,8 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\",
 # otls/ beside the HIP: Houdini scans $HIP/otls on load, so the project folder can move
 # METROPOLARIS_OTLS_DIR builds into another folder (e.g. otls/h20.5 with an older Houdini) and skips the demo files
 OTLS = os.environ.get("METROPOLARIS_OTLS_DIR", "").replace("\\", "/") or ROOT + "/otls"
-HDA = OTLS + "/metropolaris_city_1.43.hda"
-ATMO_LAYER = "metropolaris::atmolayer::1.43"  # stored in HDA beside the city
+HDA = OTLS + "/metropolaris_city_1.45.hda"
+ATMO_LAYER = "metropolaris::atmolayer::1.45"  # stored in HDA beside the city
 HIP = ROOT + "/metropolaris_demo_v003.hip"
 PY = hou.scriptLanguage.Python
 
@@ -846,6 +849,13 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
     folder("Roads / Streets",
            flt("road_width", "Default Road Width", 11, 2, 40, "Metres. Used when a road has no width or class."),
            flt("sidewalk", "Sidewalk", 3, 0, 10, "Metres between road edge and lots."),
+           menu("paving_mode", "Sidewalk Detail", ("auto", "full", "focus", "basic"),
+                ("Automatic", "Full City", "Focus Area", "Basic"),
+                "Rounded curbs, slabs and hardware on level roads. Automatic covers plans up to 1050 m, then centers a 600 m square on the city. Basic keeps the original ribbons."),
+           flt("paving_x", "Paving Center X", 0, -5000, 5000, "East coordinate of the detailed area in metres."),
+           flt("paving_z", "Paving Center Z", 0, -5000, 5000, "South coordinate of the detailed area in metres."),
+           flt("paving_width", "Paving Width", 600, 20, 2000, "Focus area width in metres."),
+           flt("paving_depth", "Paving Depth", 600, 20, 2000, "Focus area depth in metres."),
            flt("level_height", "Level Height", 8, 3, 40, "Metres per level for features with a level but no elevation."),
            flt("deck_thickness", "Deck Thickness", 1, .1, 5, "Metres. Slab thickness of elevated roads and walkways."),
            flt("support_spacing", "Support Spacing", 30, 5, 100, "Metres between pillars under elevated features.")),
@@ -1267,7 +1277,11 @@ gen = sub.createNode("pythonscript", "generate")
 gen.setInput(0, sub.indirectInputs()[0])
 gen.parm("python").set("hou.pwd().parent().hdaModule().cook(hou.pwd())")
 opt = sub.createNode("pythonscript", "optimize")  # 1.12: camera, LOD, display and viewport proxy; reads only its own parms
-opt.setInput(0, gen)
+# Static street detail stays upstream of camera, traffic and pedestrian animation.
+walk = sub.createNode("pythonscript", "sidewalks")
+walk.setInput(0, gen)
+walk.parm("python").set(Path(ROOT, "src", "city_paving.py").read_text(encoding="utf8"))
+opt.setInput(0, walk)
 opt.parm("python").set("hou.pwd().parent().hdaModule().cook_optimize(hou.pwd())")
 # 1.28 the volume layers: atmo_net reads the city's Sources and Field from generate (never optimize, which is time
 # dependent with a camera), cooks one copied NIMBUS layer asset per layer and names each its Volume prim
@@ -1367,7 +1381,7 @@ out = sub.node("output0") or sub.createNode("output", "output0")
 out.setInput(0, over)
 sub.layoutChildren()
 
-node = sub.createDigitalAsset(name="metropolaris::city::1.43", hda_file_name=HDA, description="Metropolaris",
+node = sub.createDigitalAsset(name="metropolaris::city::1.45", hda_file_name=HDA, description="Metropolaris",
                               min_num_inputs=0, max_num_inputs=1, ignore_external_references=True, create_backup=False)
 d = node.type().definition()
 d.setParmTemplateGroup(ptg)
@@ -1377,6 +1391,14 @@ with open(ROOT + "/src/metropolaris.py", encoding="utf-8") as fh, open(ROOT + "/
         with open(ROOT + "/src/traffic.py", encoding="utf-8") as ft, open(ROOT + "/src/crowds.py", encoding="utf-8") as fc:
             d.addSection("PythonModule", "_LIBRARY_SRC = %r\n_OSM_SRC = %r\n" % (fa.read(), fo.read()) + fh.read() + "\n" + ft.read() + "\n" + fc.read())
 d.setExtraFileOption("PythonModule/IsPython", True)
+abi = "cp%d%d" % sys.version_info[:2]
+wheel = Path(ROOT, "vendor", "shapely-2.1.2-%s-%s-win_amd64.whl" % (abi, abi)).read_bytes()
+expected = {"cp310": "1d0bfb4b8f661b3b4ec3565fa36c340bfb1cda82087199711f86a88647d26b2f",
+            "cp313": "ca2591bff6645c216695bdf1614fca9c82ea1144d4a7591a466fef64f28f0715"}
+if hashlib.sha256(wheel).hexdigest() != expected[abi]:
+    raise RuntimeError("Unexpected paving runtime checksum")
+d.addSection("PavingRuntime", base64.b64encode(wheel).decode("ascii"))
+d.addSection("PavingPlanner.py", Path(ROOT, "src", "city_paving_plan.py").read_text(encoding="utf8"))
 with open(ROOT + "/fixtures/plan_drawn.geojson", encoding="utf-8") as fh:
     d.addSection("demo_plan.geojson", fh.read())
 with open(ROOT + "/docs/images/metropolaris_icon.png", "rb") as fh:  # project logo, embedded so the HDA stays one file

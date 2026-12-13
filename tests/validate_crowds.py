@@ -3,8 +3,8 @@ import os, tempfile, hou, json
 from pathlib import Path
 from pxr import Usd, UsdGeom
 root = Path(__file__).resolve().parents[1]
-hou.hda.installFile(str(Path(os.getenv("METROPOLARIS_OTLS_DIR",root/"otls"))/"metropolaris_city_1.43.hda"))
-n=hou.node("/stage").createNode("metropolaris::city::1.43")
+hou.hda.installFile(str(Path(os.getenv("METROPOLARIS_OTLS_DIR",root/"otls"))/"metropolaris_city_1.45.hda"))
+n=hou.node("/stage").createNode("metropolaris::city::1.45")
 n.setParms(dict(plan_source="grid",street_pattern="grid",grid_sizex=300,grid_sizey=300,
                 grid_blockx=75,grid_blocky=75,traffic_end=145,traffic_mode="standard",crowd_count=250))
 base="/World/City/Crowds"

@@ -21,9 +21,9 @@ On the City node, open **Dressing** and enable **Sidewalks & Markings**. Use Kar
 
 Parallel parking limits sit halfway between the 6.5 m vehicle positions. Paint uses the street lane profile. Asphalt and water use world coordinates so adjacent ribbons share the same pattern.
 
-Open `h22/metropolaris_streets.hip` in Houdini 22. The separate **Metropolaris_Sidewalks** Python LOP reads the ground streets from its City input. The included layout opens with the supplied materials. Use Proxy purpose for the viewport and Render purpose for beveled paving, rounded corners and tactile studs. The detailed layout supports level streets.
+Open `h22/metropolaris_streets_v002.hip` in Houdini 22 or create a new City. Under **Plan & Layout → Roads / Streets → Sidewalk Detail**, Automatic generates rounded paving for a level plan up to 1050 m across. Larger plans use a centered 600 m patch with basic ribbons outside it. Choose Full City for unrestricted detail, Focus Area for an art-directed rectangle, or Basic for original ribbons. Sloped layouts and terrain relief use basic walks.
 
-After changing the layout, the node falls back to City sidewalks. To regenerate detailed paving, set **Python with Shapely 2.1** to a Python executable with Shapely 2.1 and NumPy available in isolated mode. Keep **Sidewalk Planner** pointed to the supplied `src/paving_plan.py`. The planner runs when the street geometry or sidewalk width changes. Bypass the node for the standard City result.
+Use proxy purpose in the viewport and render purpose in Karma. Road Details adds tactile studs, covers and grates. After a street edit the embedded planner updates the geometry. On migration bypass legacy external sidewalk nodes to prevent duplicate geometry.
 
 ## Traffic
 

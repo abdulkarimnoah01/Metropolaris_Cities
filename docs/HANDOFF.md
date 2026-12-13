@@ -1,8 +1,32 @@
-# Metropolaris 1.43 · public development handoff
+# Metropolaris 1.45 · public development handoff
+
+## 1.45 integration preview
+
+The owner is developing 1.44 shortcuts separately. This build starts from public 91af209.
+Merge the 1.44 source and rebuild both 1.45 HDAs before public release. Preserve the 1.44 shortcuts
+and test them in the GUI. Never replace either version's source with an older binary.
+
+City now contains the internal chain `generate → sidewalks → optimize`. The internal Python LOP uses
+`src/city_paving.py` and the embedded `src/city_paving_plan.py` planner. It calls Houdini's own
+Windows Python in isolation with the matching Shapely 2.1.2 wheel from the HDA. No downloads or user Python
+setup are required. Keep the wheel licenses and textures in the package. The generated concrete and
+hardware use portable procedural materials. Licensed scans and external character libraries stay local.
+
+Use **Plan & Layout → Roads / Streets → Sidewalk Detail**. Automatic covers level plans up to 1050 m,
+then centers a 600 m square on larger plans. Full City removes the limit. Focus Area sets a rectangle in
+world X/Z. Basic preserves legacy ribbons. Terrain relief and sloping road layouts retain basic sidewalks.
+Proxy purpose shows the rounded silhouette. Render purpose adds stonework and hardware. Road Details
+controls tactile panels, grates and covers. Disable Sidewalks & Markings to remove the walks.
+When upgrading older scenes with a separate paving node, bypass that old pass to avoid double paving.
+Use Basic if retaining a custom external paving pass.
+
+Open `h22/metropolaris_manhattan_live_v003.hip` in the public checkout or installed package.
+Use Fifth_34th at frame 97. Test the City in isolation with `hython tests/validate_paving.py`.
+The default grid should keep 501 buildings and the scene should retain 718 drivers and 920 pedestrians.
 
 Updated 13 December 2026. Start with [Manhattan Live](handoff/Manhattan_Live_143.md).
-Open `h22/metropolaris_manhattan_live_v002.hip` at frame 97 in Houdini 22.0.368.
-The next task is to profile GUI startup and playback. Preserve the released HDAs and start HDA changes at 1.44.
+For the previous release open `h22/metropolaris_manhattan_live_v002.hip` at frame 97 in Houdini 22.0.368.
+The earlier development benchmark still needs GUI profiling.
 
 ## Moving between PCs
 
@@ -29,11 +53,11 @@ Procedural cities for Houdini Solaris, shipped as two digital assets that share 
 
 | Asset | Type name | Context | What it does |
 |---|---|---|---|
-| City | `metropolaris::city::1.43` | LOP | Builds a whole city as USD: plan (grid patterns, drawn curves, GeoJSON, Blueprint), terrain, roads, blocks, lots, buildings, street dressing, lookdev, atmosphere, camera culling / LOD, publish. |
-| Building | `metropolaris::building::1.43` | SOP | One detailed building from native SOP nodes and one VEX layout wrangle; exports one USD per building for the city's Asset Library. |
-| Atmosphere layer | `metropolaris::atmolayer::1.43` | SOP | Internal to the city (one instance per atmosphere layer and LOD tier), stored in the city's HDA file. A copy of the NIMBUS volume chain, built by `tools/build_atmosphere.py`. |
+| City | `metropolaris::city::1.45` | LOP | Builds a whole city as USD: plan (grid patterns, drawn curves, GeoJSON, Blueprint), terrain, roads, blocks, lots, buildings, street dressing, lookdev, atmosphere, camera culling / LOD, publish. |
+| Building | `metropolaris::building::1.45` | SOP | One detailed building from native SOP nodes and one VEX layout wrangle; exports one USD per building for the city's Asset Library. |
+| Atmosphere layer | `metropolaris::atmolayer::1.45` | SOP | Internal to the city (one instance per atmosphere layer and LOD tier), stored in the city's HDA file. A copy of the NIMBUS volume chain, built by `tools/build_atmosphere.py`. |
 
-Files: `otls/metropolaris_city_1.43.hda`, `otls/metropolaris_building_1.43.hda` (Houdini 22.0.368) and the same names
+Files: `otls/metropolaris_city_1.45.hda`, `otls/metropolaris_building_1.45.hda` (Houdini 22.0.368) and the same names
 in `h20.5/otls/` (built with Houdini 20.5.445). Older public builds stay in `otls/` for the older scenes; never
 rebuild them. Houdini 21.0 is untested.
 
@@ -57,6 +81,7 @@ run `powershell -File tools/link_h22.ps1` once in the checkout. Keep generated c
 Houdini 20.5.445 has separate HDAs. Open the Manhattan Live scene in H22.
 
 ```powershell
+hython tests/validate_paving.py
 hython tests/validate_crowds.py
 hython tests/validate_midtown.py
 # From a clean Git checkout
@@ -72,7 +97,7 @@ workspace. Run both full suites there before commits when available. Record any 
 ### The network inside the HDA
 
 ```
-generate (Python LOP: cook)  ->  optimize (Python LOP: cook_optimize)  ->  atmo_merge  ->  atmosphere (Python LOP: cook_atmosphere)  ->  traffic  ->  crowds  ->  overrides  ->  output0
+generate (Python LOP: cook)  ->  sidewalks  ->  optimize (Python LOP: cook_optimize)  ->  atmo_merge  ->  atmosphere (Python LOP: cook_atmosphere)  ->  traffic  ->  crowds  ->  overrides  ->  output0
                                                                           ^         ^
                                          atmo_import (SOP Import, no input)         atmo_looks (Material Library: Pyro shaders)
                                                  ^
@@ -134,8 +159,7 @@ Other source files and the HDA section each becomes:
 Interactive Mode groups tools into Plan / Layout, Key Zones, Vegetation, Atmosphere, Traffic and Crowds.
 See `src/section_huds.py` and `src/section_hud_overlay.py` for the section controls.
 Keep `traffic_*` and `crowd_*` edits downstream in `cook_traffic` and `cook_crowds`.
-The public Midtown scene embeds the paving layout. Rebuilding it requires a separate Python interpreter
-with Shapely. Playback uses the saved layout.
+The sidewalks LOP caches the layout and render mesh by road geometry, focus area and width.
 
 ### Stage layout and conventions
 

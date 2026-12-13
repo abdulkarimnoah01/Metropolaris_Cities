@@ -27,7 +27,7 @@ UPDATE_SOURCE = "https://github.com/abdulkarimnoah01/metropolaris-city/releases/
 # 22.x uses otls/ (built and tested with 22.0.368); 20.5 has its own build in h20.5/otls (20.5.445); 21.0 is untested.
 HOUDINI = {"min": "20.5", "max_exclusive": "23.0", "builds": {"20.5": "h20.5", "22": ""}}
 PAYLOAD_DIRS = ("otls", "h20.5", "h22", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures",
-                "tools", "tests", "installer")
+                "tools", "tests", "installer", "vendor")
 PAYLOAD_ROOT = {"README.md", "AGENTS.md", "LICENSE", ".gitignore", ".gitattributes"}
 
 
@@ -58,6 +58,18 @@ def build(out, allow_dirty=False, ver=None):
     """Write the zip and version.json into `out`; returns (zip path, manifest)."""
     ver = ver or version()
     files = payload_files()
+    required = {"src/city_paving.py", "src/city_paving_plan.py", "tests/validate_paving.py",
+                "vendor/LICENSE.txt", "vendor/LICENSE_GEOS", "vendor/LICENSE_win32",
+                "h22/metropolaris_manhattan_live_v003.hip", "docs/HANDOFF.md"}
+    required.update(f"vendor/shapely-2.1.2-{abi}-{abi}-win_amd64.whl" for abi in ("cp310", "cp313"))
+    required.update(f"{folder}otls/metropolaris_{kind}_{version()}.hda"
+                    for folder in ("", "h20.5/") for kind in ("city", "building"))
+    required.update(f"textures/street/{name}.png" for name in
+                    ("arrows", "paint_wear", "asphalt_color", "asphalt_rough", "asphalt_normal", "road_damage", "road_pool"))
+    required.update(f"textures/grass/grass_{name}.png" for name in ("color", "normal", "patches", "rough"))
+    missing = required.difference(files) | {f for f in required if not (ROOT / f).is_file() or not (ROOT / f).stat().st_size}
+    if missing:
+        raise SystemExit("Missing required package files: " + ", ".join(sorted(missing)))
     dirty = git("status", "--porcelain", "--untracked-files=no").strip()
     if dirty and not allow_dirty:
         raise SystemExit("These files differ from the last commit (commit them, or pass --allow-dirty):\n" + dirty)
