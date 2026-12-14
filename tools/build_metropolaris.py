@@ -1,4 +1,4 @@
-"""Build otls/metropolaris_city_1.50.hda from src/, plus the demo HIP and published USD. Run with hython.
+"""Build otls/metropolaris_city_1.51.hda from src/, plus the demo HIP and published USD. Run with hython.
 
     hython tools/build_metropolaris.py
 """
@@ -20,8 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\",
 # otls/ beside the HIP: Houdini scans $HIP/otls on load, so the project folder can move
 # METROPOLARIS_OTLS_DIR builds into another folder (e.g. otls/h20.5 with an older Houdini) and skips the demo files
 OTLS = os.environ.get("METROPOLARIS_OTLS_DIR", "").replace("\\", "/") or ROOT + "/otls"
-HDA = OTLS + "/metropolaris_city_1.50.hda"
-ATMO_LAYER = "metropolaris::atmolayer::1.50"  # stored in HDA beside the city
+HDA = OTLS + "/metropolaris_city_1.51.hda"
+ATMO_LAYER = "metropolaris::atmolayer::1.51"  # stored in HDA beside the city
 HIP = ROOT + "/metropolaris_demo_v003.hip"
 PY = hou.scriptLanguage.Python
 
@@ -1302,7 +1302,15 @@ ptg = hou.ParmTemplateGroup((
     section("Crowds", "s_crowds",
             menu("crowd_mode", "Simulation", ("off", "static", "ambient", "intelligent"),
                  ("Off", "Static", "Ambient", "Intelligent"), "Intelligent checks signal phase and vehicle trajectories before entering a crosswalk."),
-            num("crowd_count", "Population Target", 150, 0, 5000, "Maximum pedestrians. Short sidewalks limit capacity."),
+            menu("crowd_fill", "Population", ("target", "city"), ("Population Target", "Whole City"),
+                 "Whole City fills every sidewalk by density, weighted by district and building height. No brushing needed."),
+            off_unless(flt("crowd_density", "Crowd Density (per 100 m)", 8, .5, 30, "Pedestrians per 100 m of sidewalk at midday. Rush hours add a third, night removes most. Raising it keeps the people already there."),
+                       "{ crowd_fill != city }"),
+            hou.ButtonParmTemplate("crowd_populate", "Populate Whole City", script_callback_language=PY,
+                script_callback="hou.phm().crowd_populate(kwargs['node'])",
+                help="Switch to a Whole City population, and to Ambient when Crowds is off."),
+            off_unless(num("crowd_count", "Population Target", 150, 0, 5000, "Maximum pedestrians. Short sidewalks limit capacity."),
+                       "{ crowd_fill == city }"),
             num("crowd_seed", "Population Seed", 7, 0, 99999, "Stable pedestrian identities and trips."),
             flt("crowd_speed", "Walk Speed (m/s)", 1.38, .5, 2.2, "Average walking speed before individual variation."),
             flt("crowd_hour", "Time of Day", 8.5, 0, 24, "Rush hours increase walking and reduce idle time."),
@@ -1432,7 +1440,7 @@ out = sub.node("output0") or sub.createNode("output", "output0")
 out.setInput(0, over)
 sub.layoutChildren()
 
-node = sub.createDigitalAsset(name="metropolaris::city::1.50", hda_file_name=HDA, description="Metropolaris",
+node = sub.createDigitalAsset(name="metropolaris::city::1.51", hda_file_name=HDA, description="Metropolaris",
                               min_num_inputs=0, max_num_inputs=1, ignore_external_references=True, create_backup=False)
 d = node.type().definition()
 d.setParmTemplateGroup(ptg)

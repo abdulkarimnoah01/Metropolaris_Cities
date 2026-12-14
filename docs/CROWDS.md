@@ -1,8 +1,18 @@
-# Crowds in 1.42
+# Crowds in 1.42 (Whole City population in 1.51)
 
 Open [the Houdini 22 demo](../h22/metropolaris_crowds_v003.hip). Select Metropolaris, press Enter over the viewport, then **F6** and **C**. City generates the rounded corners internally. See [Streets](REFERENCE.md#streets-in-141) for changing the layout.
 
 The demo opens with animated proxies and needs no clip downloads. Full Electra geometry is optional. The release excludes third-party scans, FBX files and baked character geometry.
+
+## Populate the whole city (1.51)
+
+Open **Crowds**, choose **Population → Whole City** (or press **Populate City** in the HUD). Every sidewalk fills by **Crowd Density**, in pedestrians per 100 m of sidewalk, with no brushing. Off becomes Ambient on the first click. The count follows the plan: a street grid of 1.2 km at density 30 holds about 20,000 people and cooks in seconds, and the HUD shows the people it placed.
+
+- **Where.** The generator records a demand field per 40 m cell: each lot adds its district weight (skyscraper 2.2, commercial 1.8, park 1.2, residential 1.0, suburban 0.45, industrial 0.25, farm 0.05) times 0.5 plus its height over 60 m (capped at 200 m). Downtown streets get more people than industrial edges. Painted Population Zones multiply on top, so a zero zone still empties a place and a brush is optional.
+- **When.** Time of Day scales the count: 0.25 at night, 1.3 in the rush hours, 1.0 at midday.
+- **How many.** Raising the density keeps everyone already placed and adds more. The limit is 100,000 pedestrians; a larger request is cut with a node warning.
+- **Cost.** All pedestrians are simulated over the shot. On a 1.5 km grid with 82 km of sidewalk, density 8 placed 6,569 people in 2.9 s and density 30 placed 24,633 in 10.1 s (Ambient, 120 samples; Intelligent 3.5 s and 11.8 s), with USD layers of 16 and 61 MB. Use Sample Every 3 or more for layout, and a Crowd Cache Folder for reuse.
+- **Population Target** stays available for small crowds and keeps its 1.50 behaviour.
 
 ## Direct the shot
 

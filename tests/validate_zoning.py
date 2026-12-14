@@ -5,9 +5,9 @@ os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 import hou
 
 root=Path(__file__).resolve().parents[1]
-lib=Path(os.getenv("METROPOLARIS_OTLS_DIR",root/"otls"))/"metropolaris_city_1.50.hda"
+lib=Path(os.getenv("METROPOLARIS_OTLS_DIR",root/"otls"))/"metropolaris_city_1.51.hda"
 hou.hda.installFile(str(lib),change_oplibraries_file=False,force_use_assets=True)
-n=hou.node("/stage").createNode("metropolaris::city::1.50")
+n=hou.node("/stage").createNode("metropolaris::city::1.51")
 m=n.hdaModule()
 n.setParms(dict(plan_source="grid",grid_sizex=490,grid_sizey=490,grid_blockx=80,grid_blocky=80,zone_mode="auto",
                 paving_mode="basic",tile_size=120,lot_method="parcels",parcel_fill=1))

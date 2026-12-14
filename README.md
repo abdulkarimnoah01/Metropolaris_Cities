@@ -15,7 +15,15 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 *Lower and mid Manhattan, 21,263 buildings, rendered in Karma from one Solaris scene.*
 *Buildings: the KitBash3D Manhattan kit (not included). The streets, parks, districts and the 36 extra buildings are generated.*
 
-## What's new in 1.50
+## What's new in 1.51
+
+**[Whole City crowds](docs/CROWDS.md#populate-the-whole-city-151)** fill every sidewalk without brushing. Select City 1.51, open **Crowds** and choose **Population → Whole City**, or press **Populate City** in the Crowds HUD (**Enter**, **F6**, **C**).
+
+- **Crowd Density** is pedestrians per 100 m of sidewalk. District and building height weight where they walk, so downtown is busier than industrial edges. Time of Day scales the count, and raising the density keeps everyone already placed.
+- Crowd cooks are about three times faster: 24,600 pedestrians over 82 km of sidewalk cook in about 10 s (Ambient). Population Target and painted zones work as before.
+- **Houdini 22 only.** City and Building 1.51 ship for Houdini 22.0.368. The 1.50 and older Houdini 20.5 builds stay in `h20.5/otls` for older scenes, and the installer and updater no longer offer 20.5.
+
+### Also available since 1.50
 
 **[Zoning Mode](docs/REFERENCE.md#zoning-mode-in-150)** lets you paint generated parcels directly in Solaris. Select City 1.50 and press **Enter** in the viewer. Click **Plan / Layout → Zoning** or press **F6**, then **W**.
 

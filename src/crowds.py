@@ -96,16 +96,84 @@ def crowd_can_enter(edge, speed, seconds, phase, index, interval, conflicts, sta
     return True
 
 
-def crowd_motion(walks, edges, count, seed, speed, hour, mode, frames, fps, phase, standard, conflicts, width, zones):
+CROWD_CITY_MAX = 100000  # 1.51: pedestrians a Whole City population may reach
+
+
+def crowd_hour_factor(hour):
+    """1.51: how full the sidewalks are at an hour of the day (Whole City only)."""
+    for end, f in ((5, .25), (7, .6), (10, 1.3), (16, 1.), (19, 1.3), (22, .8)):
+        if hour % 24 < end:
+            return f
+    return .4
+
+
+def crowd_city_count(walks, density, hour):
+    """1.51: the Whole City population: density people per 100 m of sidewalk (one side of a street counts once)."""
+    metres = sum(e.length for e in walks[::2])
+    return int(round(metres/100.*density*crowd_hour_factor(hour)))
+
+
+def crowd_demand(raw, slots):
+    """1.51: relative demand of each slot from the generator's walkDemand field (40 m cells, 3 x 3 smoothed), mean 1."""
+    if not raw or not raw.get("w"):
+        return [1.]*len(slots)
+    size = float(raw["cell"])
+    cells = {(int(ix), int(iz)): float(w) for ix, iz, w in raw["w"]}
+    smooth = {}
+    for (ix, iz), w in cells.items():
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                smooth[ix+dx, iz+dz] = smooth.get((ix+dx, iz+dz), 0.) + w/9.
+    values = []
+    for e, d in slots:
+        (x, _, z), _ = e.pose(d)
+        values.append(smooth.get((math.floor(x/size), math.floor(z/size)), 0.))
+    mean = sum(values)/max(1, len(values))
+    return [max(.08, v/mean) if mean > 0 else 1. for v in values]
+
+
+def crowd_pose_table(edges):
+    """1.51: every edge of the walk graph as flat arrays, so all pedestrians are posed at once."""
+    unique = {id(e): e for group in edges.values() for e in group}.values()
+    pts, glob, first, last, length, crossing, base = [], [], {}, {}, {}, {}, 0.
+    for e in unique:
+        first[e], last[e] = len(pts), len(pts)+len(e.points)-2
+        pts.extend(e.points)
+        glob.extend(base+d for d in e.dist)
+        length[e], crossing[e] = e.length, e.crossing
+        e.table = dict(base=base, first=first[e], last=last[e])
+        base += e.length+1.
+    return dict(pts=np.array(pts, float), glob=np.array(glob, float))
+
+
+def crowd_poses(table, agents):
+    """1.51: positions (n, 3) and yaw (n,) of agents [(edge, distance)], the same as TrafficLane.pose."""
+    base = np.fromiter((a["edge"].table["base"] for a in agents), float, len(agents))
+    first = np.fromiter((a["edge"].table["first"] for a in agents), int, len(agents))
+    last = np.fromiter((a["edge"].table["last"] for a in agents), int, len(agents))
+    s = np.fromiter((a["s"] for a in agents), float, len(agents))
+    glob, pts = table["glob"], table["pts"]
+    i = np.clip(np.searchsorted(glob, base+s, side="right")-1, first, last)
+    # distance within the segment: glob holds base + the edge's own cumulative lengths
+    lo, hi = glob[i], glob[i+1]
+    u = np.clip((base+s-lo)/np.maximum(.0001, hi-lo), 0., 1.)
+    a, b = pts[i], pts[i+1]
+    return a+(b-a)*u[:, None], np.arctan2(a[:, 2]-b[:, 2], b[:, 0]-a[:, 0])
+
+
+def crowd_motion(walks, edges, count, seed, speed, hour, mode, frames, fps, phase, standard, conflicts, width, zones, demand=None):
     # Shuffle slots independently of all building and street random streams.
     slots = [(e, d) for e in walks[::2] for d in range(1, int(e.length), 2)]
     sampler = random.Random("%s:crowd" % seed)
-    if zones:
-        def weight(slot):
+    if zones or demand is not None:
+        field = crowd_demand(demand, slots) if demand is not None else [1.]*len(slots)
+        def weight(slot, k):
+            if not zones:
+                return field[k]
             (x, _, z), _ = slot[0].pose(slot[1])
-            return next((w for cx, cz, r, w in reversed(zones) if (x-cx)**2+(z-cz)**2 <= r*r), 1.)
-        weighted = [(sampler.expovariate(w), i, slot) for i,slot in enumerate(slots) if (w := weight(slot)) > 0]
-        slots = [slot for _,_,slot in sorted(weighted)]
+            return field[k]*next((w for cx, cz, r, w in reversed(zones) if (x-cx)**2+(z-cz)**2 <= r*r), 1.)
+        weighted = [(sampler.expovariate(w), i, slot) for i,slot in enumerate(slots) if (w := weight(slot, i)) > 0]
+        slots = [slot for _,_,slot in sorted(weighted, key=lambda t: t[:2])]
     else:
         sampler.shuffle(slots)
     agents = []
@@ -118,10 +186,10 @@ def crowd_motion(walks, edges, count, seed, speed, hour, mode, frames, fps, phas
                            dwell=rng.uniform(2, 8) if rng.random() < (.05 if rush else .25) else 0.,
                            target=None, phase=rng.randrange(4)))
     interval = (frames[1]-frames[0])/fps if len(frames)>1 else 1.
+    table, previous = crowd_pose_table(edges), None
     for i, frame in enumerate(frames):
         dt = (frame-frames[max(0,i-1)])/fps
         seconds = (frame-frames[0])/fps
-        positions, rotations, poses, states = [], [], [], []
         fronts = {}
         entrances = {}
         occupied = set()
@@ -158,19 +226,28 @@ def crowd_motion(walks, edges, count, seed, speed, hour, mode, frames, fps, phas
             fronts[e] = dest
             a["s"] = dest
             a["moving"] = moving and (not i or abs(d-dest) > .0001)
-        for a in agents:
-            e = a["edge"]
-            (x, y, z), yaw = e.pose(a["s"])
-            offset = min(.35, width*.18)*min(1., a["s"], e.length-a["s"])
-            positions.append((x+math.sin(yaw)*offset, y, z+math.cos(yaw)*offset))
-            if "yaw" in a:
-                delta = math.remainder(yaw-a["yaw"],math.tau)
-                yaw = a["yaw"] + max(-dt*5., min(dt*5.,delta))
-            a["yaw"] = yaw
-            h = (yaw+math.pi/2)*.5
-            rotations.append(Gf.Quath(math.cos(h), Gf.Vec3h(0, math.sin(h), 0)))
-            poses.append(1+a["phase"] if a["moving"] else 0)
-            states.append(2 if a["waiting"] else 3 if e.crossing else int(a["moving"]))
+        xyz, yaw = crowd_poses(table, agents)
+        n = len(agents)
+        s = np.fromiter((a["s"] for a in agents), float, n)
+        span = np.fromiter((a["edge"].length for a in agents), float, n)
+        offset = min(.35, width*.18)*np.minimum(1., np.minimum(s, span-s))
+        xyz[:, 0] += np.sin(yaw)*offset
+        xyz[:, 2] += np.cos(yaw)*offset
+        if previous is not None:
+            delta = yaw-previous
+            delta -= np.round(delta/math.tau)*math.tau
+            yaw = previous+np.clip(delta, -dt*5., dt*5.)
+        previous = yaw
+        h = (yaw+math.pi/2)*.5
+        quats = np.zeros((n, 4), np.float16)
+        quats[:, 1], quats[:, 3] = np.sin(h), np.cos(h)
+        moving = np.fromiter((a["moving"] for a in agents), bool, n)
+        phases = np.fromiter((1+a["phase"] for a in agents), np.int32, n)
+        poses = np.where(moving, phases, 0).astype(np.int32)
+        waiting = np.fromiter((a["waiting"] for a in agents), bool, n)
+        cross = np.fromiter((a["edge"].crossing for a in agents), bool, n)
+        states = np.where(waiting, 2, np.where(cross, 3, moving.astype(int))).astype(np.int32)
+        positions, rotations = xyz.astype(np.float32), quats
         yield frame, positions, rotations, poses, states
 
 
@@ -224,6 +301,8 @@ def cook_crowds(lop):
     start, end, phase, width = (node.evalParm(k) for k in ("traffic_start","traffic_end","traffic_phase","sidewalk"))
     count, seed, speed, hour, stride, library, debug, folder = (node.evalParm("crowd_"+k) for k in
         ("count","seed","speed","hour","stride","library","graph","cache"))
+    city_wide = node.parm("crowd_fill").evalAsString() == "city"  # 1.51: density per 100 m of sidewalk instead of a count
+    density = node.evalParm("crowd_density")
     if not (0 <= end-start <= 2400 and 0 <= count <= 5000 and speed > 0 and 1 <= stride <= 12):
         raise hou.NodeError("Check crowd count, speed, sample spacing and traffic frame range.")
     if width < .7:
@@ -266,6 +345,15 @@ def cook_crowds(lop):
     edges, walks = crowd_network(network, width)
     if not walks:
         return
+    demand = None
+    if city_wide:
+        raw = city.GetAttribute("metropolaris:walkDemand").Get() if city.GetAttribute("metropolaris:walkDemand") else None
+        demand = json.loads(raw) if raw else dict(cell=40., w=[])
+        wanted = crowd_city_count(walks, density, hour)
+        count = min(wanted, CROWD_CITY_MAX)
+        if wanted > count:
+            lop.addWarning("Whole City population limited to %d of %d pedestrians. Lower Crowd Density." % (count, wanted))
+        node.setCachedUserData("crowd_info", dict(count=count, km=sum(e.length for e in walks[::2])/1000.))
     standard = node.parm("traffic_mode").evalAsString()=="standard" and bool(city.GetCustomDataByKey("metropolaris:traffic"))
     parents = [t.GetChild("Dressing") for t in city.GetChild("Tiles").GetChildren()] if city.GetChild("Tiles") else []
     parents.append(city.GetChild("Merged"))
@@ -280,7 +368,7 @@ def cook_crowds(lop):
                         (x, _, z), _ = edge.pose(min(edge.length,k*.45))
                         cells.add((math.floor(x),math.floor(z)))
         conflicts = crowd_conflicts(city, frames, cells)
-    key = hashlib.sha256(repr((6,files,zones,people,root,roads,width,mode,count,seed,speed,hour,stride,library,debug,frames,fps,phase,standard,
+    key = hashlib.sha256(repr((7,files,zones,people,root,roads,demand,width,mode,count,seed,speed,hour,stride,library,debug,frames,fps,phase,standard,
                               os.stat(library).st_mtime_ns if library else 0,conflicts)).encode()).hexdigest()
     filename = os.path.join(folder, "crowds_"+key+".usdc") if folder else None
     cached = node.cachedUserData("crowd_shot")
@@ -299,20 +387,20 @@ def cook_crowds(lop):
     pi = UsdGeom.PointInstancer.Define(shot, base+"/Pedestrians")
     pi.CreatePrototypesRel().SetTargets(crowd_shapes(shot,base+"/Pedestrians",library,frames,fps,files))
     state = pi.GetPrim().CreateAttribute("metropolaris:activity", Sdf.ValueTypeNames.IntArray)
-    for frame, points, turns, poses, states in crowd_motion(walks,edges,count,seed,speed,hour,mode,frames,fps,max(5.,phase),standard,conflicts,width,zones):
+    for frame, points, turns, poses, states in crowd_motion(walks,edges,count,seed,speed,hour,mode,frames,fps,max(5.,phase),standard,conflicts,width,zones,demand):
         if frame==start:
             pi.CreateIdsAttr(list(range(len(points))))
             pi.CreateScalesAttr([(v,v,v) for v in [random.Random("%s:height:%s"%(seed,i)).uniform(.98,1.14) for i in range(len(points))]])
-        pi.CreatePositionsAttr().Set(points,frame)
-        pi.CreateOrientationsAttr().Set(turns,frame)
+        pi.CreatePositionsAttr().Set(Vt.Vec3fArray.FromNumpy(points),frame)
+        pi.CreateOrientationsAttr().Set(Vt.QuathArray.FromNumpy(turns),frame)
         if files:
-            poses = [int(pose) + 5*(index % len(files)) for index,pose in enumerate(poses)]
-        pi.CreateProtoIndicesAttr().Set(poses,frame)
-        state.Set(states,frame)
-        if not points:
+            poses = poses + 5*(np.arange(len(poses)) % len(files)).astype(np.int32)
+        pi.CreateProtoIndicesAttr().Set(Vt.IntArray.FromNumpy(poses),frame)
+        state.Set(Vt.IntArray.FromNumpy(states),frame)
+        if not len(points):
             continue
-        lo, hi = UsdGeom.PointBased.ComputeExtent(Vt.Vec3fArray(points))
-        pi.CreateExtentAttr().Set([lo-Gf.Vec3f(1),hi+Gf.Vec3f(1,2,1)],frame)
+        lo, hi = points.min(0), points.max(0)
+        pi.CreateExtentAttr().Set([Gf.Vec3f(*map(float,lo))-Gf.Vec3f(1),Gf.Vec3f(*map(float,hi))+Gf.Vec3f(1,2,1)],frame)
     if debug:
         if zones:
             rings = UsdGeom.BasisCurves.Define(shot,base+"/Demand")
@@ -335,7 +423,7 @@ def cook_crowds(lop):
             lines.CreateWidthsAttr([.08])
             lines.SetWidthsInterpolation("constant")
             lines.CreateDisplayColorAttr([color])
-    shot.OverridePrim(root).SetCustomDataByKey("metropolaris:crowds",dict(mode=mode, count=len(points), seed=seed, first=start,last=frames[-1]))
+    shot.OverridePrim(root).SetCustomDataByKey("metropolaris:crowds",dict(mode=mode, count=len(points), seed=seed, first=start,last=frames[-1], fill="city" if city_wide else "target", density=density if city_wide else 0.))
     if filename:
         os.makedirs(folder,exist_ok=True)
         with tempfile.TemporaryDirectory(dir=folder) as tmp:

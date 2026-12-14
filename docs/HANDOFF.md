@@ -1,5 +1,22 @@
 # Metropolaris 1.50 · public handoff
 
+## Current target after 1.50
+
+Until further notice, develop, build, validate and release updates for **Houdini 22 only**.
+Preserve all published Houdini 20.5 builds and scenes. Before the next release, update the
+packager, installer and updater manifest to target H22 only. Keep the 1.50 release intact.
+
+## 1.51 development · Whole City crowds
+
+Houdini 22 only. City and Building 1.51 are new files in `otls/`; 1.50 is untouched. See [Crowds](CROWDS.md#populate-the-whole-city-151).
+
+- **Crowds → Population → Whole City** (`crowd_fill`, `crowd_density`; HUD buttons Target / Populate City, `crowd_populate`)
+  fills all sidewalks by density, weighted by the generator's `metropolaris:walkDemand` field (`walk_demand`,
+  `PEDESTRIAN_DEMAND`) and the hour (`crowd_hour_factor`). `crowd_city_count`, `crowd_demand`, `crowd_pose_table` and
+  `crowd_poses` are in `src/crowds.py`; `crowd_motion` yields numpy arrays.
+- **HYTHON** H22 passed validate_crowds (new Whole City checks) with METROPOLARIS_CITY_VERSION=1.51.
+- **GUI** The HUD buttons are checked offscreen only. No 20.5 build of 1.51.
+
 ## Release 1.50 · 14 December 2026
 
 City and Building 1.50 ship in otls and h20.5/otls. Building keeps its 1.49 behavior.

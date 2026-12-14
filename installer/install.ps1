@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Installs (or updates, or removes) Metropolaris for every Houdini 22.x and 20.5 on this PC.
+  Installs (or updates, or removes) Metropolaris for every Houdini 22.x on this PC (1.51 and later are Houdini 22 only).
 
 .DESCRIPTION
   Copies the release (the HDAs, the demo scenes with their buildings and fixtures, the
@@ -11,8 +11,7 @@
   administrator rights are needed.
 
   Double-click "Install Metropolaris.cmd" for the normal case. Options:
-    -Houdini 22.0     only these versions (default: every supported one found; 20.5 gets its own build of the
-                      HDAs, from h20.5/otls)
+    -Houdini 22.0     only these versions (default: every supported one found)
     -CreatePrefs      also prepare versions whose preferences folder does not exist yet
     -Uninstall        remove Metropolaris
     -Quiet            no prompts or pause (used by the Update button and by tests)

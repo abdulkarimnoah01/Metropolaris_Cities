@@ -298,3 +298,14 @@
   available building library. Store artist labels separately on edited massing instancers.
 - Reuse unchanged lot results and tile specs only when the underlying plan and non-planner
   inputs match. Include ground, vegetation and Key Zone dependencies across tile boundaries.
+
+## 1.51 · Whole City crowds
+
+- Whole City population is a density per 100 m of sidewalk, not a brush. The generator publishes a coarse demand field
+  (`metropolaris:walkDemand`, 40 m cells from lot zone and height) beside `walkRoads`; Crowds smooths it 3 x 3 and uses it
+  as the slot weight, so the lot results and the generator stay independent of any `crowd_*` parameter.
+- Population Target keeps the unweighted shuffle of 1.50, so existing shots do not change. Whole City orders slots by
+  weighted exponential keys, so a higher density only adds pedestrians.
+- Poses for all pedestrians come from one searchsorted over a flat table of every walk edge; the per-agent
+  `TrafficLane.pose` calls were half the cook at 20,000 pedestrians. Output is numpy end to end (`Vt.*Array.FromNumpy`;
+  quaternions are stored i, j, k, real).

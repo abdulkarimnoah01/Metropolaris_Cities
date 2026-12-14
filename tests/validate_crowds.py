@@ -3,7 +3,7 @@ import os, tempfile, hou, json
 from pathlib import Path
 from pxr import Usd, UsdGeom
 root = Path(__file__).resolve().parents[1]
-version = os.getenv("METROPOLARIS_CITY_VERSION", "1.50")
+version = os.getenv("METROPOLARIS_CITY_VERSION", "1.51")
 hou.hda.installFile(str(Path(os.getenv("METROPOLARIS_OTLS_DIR", root / "otls")) / f"metropolaris_city_{version}.hda"))
 n=hou.node("/stage").createNode(f"metropolaris::city::{version}")
 n.setParms(dict(plan_source="grid",street_pattern="grid",grid_sizex=300,grid_sizey=300,
@@ -68,3 +68,60 @@ assert stage().GetPrimAtPath(base+"/Demand")
 n.parm("crowd_count").set(0)
 assert len(inst().GetPositionsAttr().Get(1))==0
 print("OK Crowd demand, zero target, red/green, blocked and grade separated crossings")
+
+# 1.51 Whole City population: density per 100 m of sidewalk, weighted by district, no brushing
+import random, time, math
+n.setParms(dict(crowd_zones="[]",crowd_graph=0,crowd_mode="ambient",crowd_hour=12,crowd_fill="city",crowd_density=10))
+gen=n.node("generate").cookCount()
+city=stage().GetPrimAtPath("/World/City")
+roads=json.loads(city.GetAttribute("metropolaris:walkRoads").Get())
+edges,walks=m.crowd_network(roads,n.evalParm("sidewalk"))
+want=m.crowd_city_count(walks,10,12)
+got=len(inst().GetPositionsAttr().Get(1))
+assert want>250 and got==want, (want,got)
+assert gen==n.node("generate").cookCount()
+assert dict(city.GetCustomDataByKey("metropolaris:crowds"))["fill"]=="city"
+demand=json.loads(city.GetAttribute("metropolaris:walkDemand").Get())
+assert demand["w"] and all(v>0 for _,_,v in demand["w"])
+# raising the density keeps the people already there
+first=list(inst().GetPositionsAttr().Get(1))
+n.parm("crowd_density").set(14)
+more=list(inst().GetPositionsAttr().Get(1))
+assert len(more)>len(first) and more[:len(first)]==first
+# an excluded zone still empties its circle, a brush is never required
+n.parm("crowd_zones").set("[[150,-150,65,0]]")
+assert all((x-150)**2+(z+150)**2>64**2 for x,_,z in inst().GetPositionsAttr().Get(1))
+n.parm("crowd_zones").set("[]")
+# the hour changes the crowd, the limit warns instead of failing
+assert m.crowd_hour_factor(3)<m.crowd_hour_factor(12)<m.crowd_hour_factor(8.5)
+n.parm("crowd_hour").set(3)
+assert len(inst().GetPositionsAttr().Get(1))<got
+n.parm("crowd_hour").set(12)
+# demand weighting: busy cells attract more people than quiet ones
+class Edge:
+    def __init__(self,z): self.z=z
+    def pose(self,d): return (d,0.,self.z),0.
+slots=[(Edge(5.),d) for d in range(0,80)]+[(Edge(500.),d) for d in range(0,80)]
+w=m.crowd_demand(dict(cell=40.,w=[[0,0,9.],[1,0,9.],[0,12,1.],[1,12,1.]]),slots)
+assert sum(w[:80])>4*sum(w[80:]) and abs(sum(w)/len(w)-1)<.2
+assert m.crowd_demand(None,slots)==[1.]*160
+# the generator's field ranks districts
+field=m.walk_demand([dict(c=(10,10),zone="skyscraper",h=150.),dict(c=(500,10),zone="industrial",h=12.),dict(c=(900,10),zone="park",h=0.)])
+cells={(ix,iz):v for ix,iz,v in field["w"]}
+assert cells[0,0]>5*cells[12,0] and cells[22,0]>0
+# the batched poses equal TrafficLane.pose
+table=m.crowd_pose_table(edges)
+rng=random.Random(5)
+every=[e for g in edges.values() for e in g]
+agents=[dict(edge=e,s=rng.uniform(-1,e.length+1)) for e in rng.sample(every,min(len(every),300))]
+xyz,yaw=m.crowd_poses(table,agents)
+for a,p,y in zip(agents,xyz,yaw):
+    (x,py,z),turn=a["edge"].pose(a["s"])
+    assert max(abs(x-p[0]),abs(py-p[1]),abs(z-p[2]))<1e-6 and abs(turn-y)<1e-9
+# a large city of pedestrians
+n.setParms(dict(grid_sizex=1200,grid_sizey=1200,crowd_density=30,crowd_mode="ambient"))
+t0=time.time()
+big=len(inst().GetPositionsAttr().Get(1))
+print("Whole City crowd of %d pedestrians cooked in %.1f s"%(big,time.time()-t0))
+assert big>2000
+print("OK Whole City population: density, district weights, stable growth, exclusion, hour, batched poses")

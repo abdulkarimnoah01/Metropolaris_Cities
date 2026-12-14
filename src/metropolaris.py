@@ -56,6 +56,24 @@ ZONES = {
     "park": dict(color=(.15, .65, .25), keep=0.0, fp=1.0, h=(0, 0), rel=False, fam=("block",), lib=False, win=False, trees=(3, 6)),
     "farm": dict(color=(.7, .6, .3), keep=.12, fp=.6, h=(5, 9), rel=False, fam=("barn",), lib=False, win=False, trees=(0, 0)),
 }
+# 1.51 Crowds: how many pedestrians a lot draws to the sidewalks beside it, by district (skyscrapers and shops busy, industry quiet)
+PEDESTRIAN_DEMAND = dict(skyscraper=2.2, commercial=1.8, residential=1.0, suburban=.45, industrial=.25, park=1.2, farm=.05)
+WALK_CELL = 40.0  # metres: the grid of the walkDemand field
+
+
+def walk_demand(lots):
+    """1.51: the demand field Crowds uses to spread a whole-city population. Sparse JSON-ready dict: cell size and
+    [ix, iz, weight] per 40 m cell, the sum over the lots in it of district weight x (0.5 + height / 60 m, capped at 200 m)."""
+    cells = {}
+    for l in lots:
+        if not l.get("c"):
+            continue
+        w = PEDESTRIAN_DEMAND.get(l.get("zone") or "", 1.0) * (.5 + min(float(l.get("h") or 0.0), 200.0) / 60.0)
+        k = (math.floor(l["c"][0] / WALK_CELL), math.floor(l["c"][1] / WALK_CELL))
+        cells[k] = cells.get(k, 0.0) + w
+    return dict(cell=WALK_CELL, w=[[ix, iz, round(v, 3)] for (ix, iz), v in sorted(cells.items())])
+
+
 BANDS = {"block": (1, .05, .95), "setback": (1, .05, .42), "tower": (.6, .15, .9)}
 # look: sun intensity, sun colour, sun elevation, sky intensity, sky colour, sign emission, window emission
 LOOKS = {"day": (4.0, (1, .95, .86), 50, .9, (.55, .72, 1), .3, 0.0),
@@ -3903,6 +3921,13 @@ SCATTER_LABELS = dict(lights="Street Lights", furniture="Street Furniture", tree
                       utilities="Utilities", signals="Signals", roaddetail="Road Details",
                       weathering="Weathering", micro="Micro Detail", rooftop="Rooftop Units",
                       props="Urban Props", park="Park Trees")
+
+
+def crowd_populate(node):
+    """1.51: one click, a Whole City crowd: density-based population, Ambient when Crowds was off."""
+    node.parm("crowd_fill").set("city")
+    if node.parm("crowd_mode").evalAsString() == "off":
+        node.parm("crowd_mode").set("ambient")
 
 
 def pull_assets(node, parm_name):
@@ -10705,6 +10730,8 @@ def build(stage, feats, P):
     if P["lay_roads"] and P["sidewalk"] > 0:
         ground = [(g["id"], g["width"], g["pts"], g.get("src", "")) for g in lines if g["kind"] == "road" and not g["elevated"]]
         stage.GetPrimAtPath(root).CreateAttribute("metropolaris:walkRoads", Sdf.ValueTypeNames.String).Set(json.dumps(ground, separators=(",", ":")))
+        stage.GetPrimAtPath(root).CreateAttribute("metropolaris:walkDemand", Sdf.ValueTypeNames.String).Set(
+            json.dumps(walk_demand(list(lots) + list(park_lots)), separators=(",", ":")))
     lap("guides+landmarks")
     _display_colors(stage, root)
     lap("display colors")

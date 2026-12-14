@@ -672,7 +672,9 @@ class CityState(object):
             model = {"bar": [{"tool": t, "label": t.title(), "active": t == mode} for t in ("off", "static", "ambient", "intelligent")],
                      "crowds": dict(count=n.evalParm("crowd_count"), speed=n.evalParm("crowd_speed"), hour=n.evalParm("crowd_hour"),
                                     zones=zones, radius=n.evalParm("crowd_radius"),
-                                    weight=n.evalParm("crowd_weight"), graph=n.evalParm("crowd_graph"), rig=bool(n.evalParm("crowd_library")), mode=mode),
+                                    weight=n.evalParm("crowd_weight"), graph=n.evalParm("crowd_graph"), rig=bool(n.evalParm("crowd_library")), mode=mode,
+                                    fill=n.parm("crowd_fill").evalAsString(), density=n.evalParm("crowd_density"),
+                                    people=(n.cachedUserData("crowd_info") or {}).get("count")),
                      "status": "CROWDS    /    %s    |    Frames %s - %s" % (mode.upper(), n.evalParm("traffic_start"), n.evalParm("traffic_end"))}
         elif sec == "traffic":
             mode = n.parm("traffic_mode").evalAsString()
@@ -745,6 +747,12 @@ class CityState(object):
                     n.parm("crowd_zones").set("[]")
                 elif t == "graph":
                     n.parm("crowd_graph").set(not n.evalParm("crowd_graph"))
+                elif t == "fill_city":
+                    self._m().crowd_populate(n)
+                elif t == "fill_target":
+                    n.parm("crowd_fill").set("target")
+                elif t in ("fewer", "more") and n.parm("crowd_fill").evalAsString() == "city":
+                    n.parm("crowd_density").set(max(.5, min(30., n.evalParm("crowd_density") + (1 if t == "more" else -1))))
                 elif t in ("fewer", "more"):
                     n.parm("crowd_count").set(max(0, min(5000, n.evalParm("crowd_count") + (25 if t == "more" else -25))))
                 elif t in ("morning", "noon", "night"):

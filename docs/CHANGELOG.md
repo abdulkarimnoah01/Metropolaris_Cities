@@ -1,6 +1,8 @@
 # Version history
 
-What each release added. The current version is 1.50. Releases are tagged `v<version>`.
+What each release added. The current version is 1.51. Releases are tagged `v<version>`.
+
+**Version 1.51** adds a Whole City population to [Crowds](CROWDS.md#populate-the-whole-city-151): a density per 100 m of sidewalk, weighted by district, building height and time of day, with no brushing, and a Populate City button in the HUD. Pedestrian poses are computed in one batch, so large crowds cook about three times faster. From 1.51 City and Building ship for Houdini 22 only; the Houdini 20.5 builds up to 1.50 stay in `h20.5/otls`.
 
 **Version 1.50** adds [Zoning Mode](REFERENCE.md#zoning-mode-in-150) to the Solaris viewport. Select parcels with a brush, freehand outline, editable polygon, block or connected zone. Preview assignments, percentage mixes and custom building palettes before applying one undoable edit. Switch between Blueprint, Planning and City views. Zoning edits reuse unchanged massing and USD tiles. The companion Building SOP follows the release version with unchanged generation logic.
 
