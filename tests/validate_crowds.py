@@ -3,7 +3,7 @@ import os, tempfile, hou, json
 from pathlib import Path
 from pxr import Usd, UsdGeom
 root = Path(__file__).resolve().parents[1]
-version = os.getenv("METROPOLARIS_CITY_VERSION", "1.51")
+version = os.getenv("METROPOLARIS_CITY_VERSION", "1.54")
 hou.hda.installFile(str(Path(os.getenv("METROPOLARIS_OTLS_DIR", root / "otls")) / f"metropolaris_city_{version}.hda"))
 n=hou.node("/stage").createNode(f"metropolaris::city::{version}")
 n.setParms(dict(plan_source="grid",street_pattern="grid",grid_sizex=300,grid_sizey=300,
@@ -18,10 +18,27 @@ def inst():
     assert p
     return UsdGeom.PointInstancer(p)
 assert not stage().GetPrimAtPath(base)
+electra = tuple(map(int, version.split("."))) >= (1, 52)
+shapes = base+"/Pedestrians/Shapes/"
+if electra:
+    assert n.parm("crowd_agent").evalAsString() == "electra" and not n.evalParm("crowd_library")
+    source = n.node("crowd_agents/electra")
+    assert source.type().name() == "testgeometry_electra::2.0"
+    assert not n.hdaModule()._ELECTRA_CYCLES
+    n.setParms(dict(crowd_mode="static", crowd_count=0))
+    assert not inst().GetPositionsAttr().Get(1) and not n.hdaModule()._ELECTRA_CYCLES
+    n.parm("crowd_count").set(250)
 gen=n.node("generate").cookCount()
 traffic=n.node("traffic").cookCount()
 n.parm("crowd_mode").set("static")
 assert inst().GetPositionsAttr().GetTimeSamples()==[1]
+if electra:
+    body = UsdGeom.Mesh.Get(stage(), shapes+"P0/Body")
+    assert body and body.ComputePurpose()=="render" and not body.GetPointsAttr().GetTimeSamples()
+    pts = body.GetPointsAttr().Get()
+    assert len(pts)==len(source.geometry().points()) and 1.1 < max(p[1] for p in pts) < 2
+    assert min(p[1] for p in pts)==0 and len(inst().GetPrototypesRel().GetTargets())==1
+    assert UsdGeom.Imageable.Get(stage(), shapes+"P0/Guide").ComputePurpose()=="proxy"
 n.setParms(dict(crowd_mode="intelligent",crowd_graph=1))
 pi=inst()
 pos=pi.GetPositionsAttr()
@@ -31,11 +48,44 @@ st=pi.GetPrim().GetAttribute("metropolaris:activity")
 counts=[sum(list(st.Get(f)).count(i) for f in st.GetTimeSamples()) for i in range(4)]
 print("Activity counts", counts)
 assert counts[1] and counts[2] and counts[3]
+if electra:
+    def check_cycles(s):
+        def pose(i, f):
+            mesh = UsdGeom.Mesh.Get(s, shapes+"P%d/Body"%i)
+            assert mesh and mesh.ComputePurpose()=="render"
+            return mesh.GetPointsAttr().Get(f)
+        assert pose(0,1)!=pose(0,7) and pose(1,1)!=pose(1,7)
+        assert pose(1,1)==pose(1,1+hou.fps()) and pose(1,1+hou.fps()/4)==pose(2,1)
+        assert all(pose(i,1)!=pose(i+1,1) for i in range(1,4))
+    check_cycles(stage())
+    assert len(pi.GetPrototypesRel().GetTargets())==5
+    print("OK Electra static mesh, proxy purpose, idle, four shared walk phases")
+    if tuple(map(int, version.split("."))) >= (1,54):
+        current = n.node("crowds").cookCount()
+        n.parm("crowd_lite").set(1)
+        lite = UsdGeom.Mesh.Get(stage(), shapes+"P1/Lite0")
+        assert lite and lite.ComputePurpose()=="proxy", n.node("crowd_preview").warnings()
+        assert 0 < len(lite.GetFaceVertexCountsAttr().Get()) < len(body_counts := UsdGeom.Mesh.Get(stage(), shapes+"P1/Body").GetFaceVertexCountsAttr().Get())
+        assert lite.GetPointsAttr().Get(1) != lite.GetPointsAttr().Get(7)
+        n.parm("crowd_lite").set(0)
+        assert not stage().GetPrimAtPath(shapes+"P1/Lite0")
+        assert current == n.node("crowds").cookCount()
+        print("OK lightweight Electra, original render mesh with",len(body_counts),"faces")
 assert stage().GetPrimAtPath(base+"/Crossings").GetAttribute("points").Get()
 with tempfile.TemporaryDirectory() as folder:
     n.parm("crowd_cache").set(folder)
     assert inst().GetPositionsAttr().Get(145)==p2
     assert len(list(Path(folder).glob("*.usdc")))==1
+    if electra:
+        saved = Usd.Stage.Open(str(next(Path(folder).glob("*.usdc"))))
+        check_cycles(saved)
+        del saved
+        n.parm("crowd_agent").set("proxy")
+        assert inst().GetPositionsAttr().Get(145)==p2
+        assert not stage().GetPrimAtPath(shapes+"P0/Body")
+        assert len(list(Path(folder).glob("*.usdc")))==2
+        n.parm("crowd_agent").revertToDefaults()
+        check_cycles(stage())
     n.parm("crowd_mode").set("off")
     assert not stage().GetPrimAtPath(base)
     n.parm("crowd_mode").set("intelligent")

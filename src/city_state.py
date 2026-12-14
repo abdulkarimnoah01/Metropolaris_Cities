@@ -665,6 +665,14 @@ class CityState(object):
             model = atmo_hud_state(m.atmo_emitters(n), n.evalParm("ia_em_sel"))
         elif sec == "crowds":
             mode = n.parm("crowd_mode").evalAsString()
+            agent = "Electra" if n.parm("crowd_agent").evalAsString() == "electra" else "Proxy"
+            if n.evalParm("crowd_library"):
+                agent = "Pose Library"
+            if json.loads(n.evalParm("crowd_files") or "[]"):
+                agent = "Assets"
+            rigs = json.loads(n.evalParm("crowd_rigs") or "[]")
+            if rigs:
+                agent = "%d rigs" % len(rigs) if len(rigs) > 1 else "1 rig"
             try:
                 zones = len(json.loads(n.evalParm("crowd_zones")))
             except (ValueError, TypeError):
@@ -672,7 +680,8 @@ class CityState(object):
             model = {"bar": [{"tool": t, "label": t.title(), "active": t == mode} for t in ("off", "static", "ambient", "intelligent")],
                      "crowds": dict(count=n.evalParm("crowd_count"), speed=n.evalParm("crowd_speed"), hour=n.evalParm("crowd_hour"),
                                     zones=zones, radius=n.evalParm("crowd_radius"),
-                                    weight=n.evalParm("crowd_weight"), graph=n.evalParm("crowd_graph"), rig=bool(n.evalParm("crowd_library")), mode=mode,
+                                    weight=n.evalParm("crowd_weight"), graph=n.evalParm("crowd_graph"), agent=agent, mode=mode,
+                                    lite=n.evalParm("crowd_lite"),
                                     fill=n.parm("crowd_fill").evalAsString(), density=n.evalParm("crowd_density"),
                                     people=(n.cachedUserData("crowd_info") or {}).get("count")),
                      "status": "CROWDS    /    %s    |    Frames %s - %s" % (mode.upper(), n.evalParm("traffic_start"), n.evalParm("traffic_end"))}
@@ -740,9 +749,14 @@ class CityState(object):
             return self._veg_do(act, **kw)
         if sec == "crowds" and act == "tool":
             t = kw["tool"]
+            if t == "agents":
+                n.parm("crowd_rig_pull").pressButton()
+                return ""
             with hou.undos.group("Metropolaris Crowds"):
                 if t in ("off", "static", "ambient", "intelligent"):
                     n.parm("crowd_mode").set(t)
+                elif t == "lite":
+                    n.parm("crowd_lite").set(not n.evalParm("crowd_lite"))
                 elif t == "clear_zones":
                     n.parm("crowd_zones").set("[]")
                 elif t == "graph":

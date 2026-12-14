@@ -1,4 +1,4 @@
-"""Run in hython. Bake local-only Electra geometry cycles. No FBX or rig data is embedded in the HDA."""
+"""Shared Electra poses for the City HDA and the optional standalone hython baker."""
 import argparse
 import hashlib
 import json
@@ -112,18 +112,42 @@ def pose(rest, phase, walk, src):
     return out
 
 
+def mesh_cycle(electra, walk, poses=None, static=False):
+    """Read Houdini's Electra in place. A SOP verb needs no edits to the artist's scene."""
+    skin, rest = electra.geometry(), electra.geometry(1)
+    deform = hou.sopNodeTypeCategory().nodeVerb("bonedeform")
+    geo = hou.Geometry()
+    samples = 1 if static else (24 if walk else 36)
+    cycle = []
+    for i in range(samples):
+        skeleton = pose(rest, math.tau*i/samples, walk, poses[i] if poses else None)
+        deform.execute(geo, [skin, rest, skeleton])
+        if not i:
+            counts = Vt.IntArray([p.numVertices() for p in geo.prims()])
+            indices = Vt.IntArray([v.point().number() for p in geo.prims() for v in p.vertices()])
+        pts = np.array(geo.pointFloatAttribValues("P"), dtype=np.float32).reshape(-1, 3)
+        pts[:, 1] -= pts[:, 1].min()
+        if not np.isfinite(pts).all() or not 1.1 < pts[:, 1].max() < 2.:
+            raise ValueError("Invalid Electra body bounds")
+        cycle.append(Vt.Vec3fArray.FromNumpy(pts))
+    return counts, indices, cycle
+
+
+def body(mesh, counts, indices):
+    mesh.CreateSubdivisionSchemeAttr("none")
+    mesh.CreateDisplayColorAttr([(.21, .39, .52)])
+    mesh.CreateFaceVertexCountsAttr(counts)
+    mesh.CreateFaceVertexIndicesAttr(indices)
+    mesh.CreateExtentAttr([(-1, -.1, -1), (1, 2, 1)])
+    return mesh.CreatePointsAttr()
+
+
 def bake(args):
     if args.out.exists():
         raise ValueError("Choose a new output file")
     hou.setFps(30)
     g=hou.node("/obj").createNode("geo")
     electra=g.createNode("testgeometry_electra::2.0")
-    rest=electra.geometry(1)
-    stash=g.createNode("stash")
-    deform=g.createNode("bonedeform")
-    deform.setInput(0,electra)
-    deform.setInput(1,electra,1)
-    deform.setInput(2,stash)
     info={}
     if args.rest:
         source(g,args.rest,"Rest",1,info)
@@ -140,28 +164,12 @@ def bake(args):
         if not poses:
             info[role]=dict(source="procedural")
         mesh=UsdGeom.Mesh.Define(stage,"/"+role)
-        mesh.CreateSubdivisionSchemeAttr("none")
-        mesh.CreateDisplayColorAttr([(.21,.39,.52)])
-        cycle=[]
-        for i in range(samples):
-            stash.parm("stash").set(pose(rest,math.tau*i/samples,walk,poses[i] if poses else None))
-            geo=deform.geometry()
-            if deform.errors():
-                raise ValueError(deform.errors())
-            if not i:
-                mesh.CreateFaceVertexCountsAttr([p.numVertices() for p in geo.prims()])
-                mesh.CreateFaceVertexIndicesAttr([v.point().number() for p in geo.prims() for v in p.vertices()])
-            pts=np.array(geo.pointFloatAttribValues("P"),dtype=np.float32).reshape(-1,3)
-            pts[:,1]-=pts[:,1].min()
-            if not np.isfinite(pts).all() or not 1.1 < pts[:,1].max() < 2.:
-                raise ValueError("Invalid body bounds")
-            cycle.append(Vt.Vec3fArray.FromNumpy(pts))
+        counts, indices, cycle = mesh_cycle(electra, walk, poses)
         duration=24 if walk else 72
-        points=mesh.CreatePointsAttr()
+        points=body(mesh, counts, indices)
         # Repeated samples are deduplicated in the USDC crate.
         for i in range(-samples, samples*(1+math.ceil(24*args.seconds/duration))+1):
             points.Set(cycle[i%samples],i*duration/samples)
-        mesh.CreateExtentAttr([(-1,-.1,-1),(1,2,1)])
         print(role,info[role],len(cycle),len(cycle[0]))
     args.out.parent.mkdir(parents=True,exist_ok=True)
     if not stage.GetRootLayer().Export(str(args.out.resolve())):

@@ -1,12 +1,120 @@
-# Metropolaris 1.50 · public handoff
+# Metropolaris 1.54 · public handoff
 
-## Current target after 1.50
+## Release 1.54 · 14 December 2026
 
-Until further notice, develop, build, validate and release updates for **Houdini 22 only**.
-Preserve all published Houdini 20.5 builds and scenes. Before the next release, update the
-packager, installer and updater manifest to target H22 only. Keep the 1.50 release intact.
+**Houdini 22 only until further notice.** Develop, build, test and release with H22.
+City and Building 1.54 are the matching release pair. Building generation is unchanged.
+The 1.52 and 1.53 milestones below are included in this release. Keep intermediate builds
+and private test scenes local. Preserve all published HDAs and versioned HIPs.
+The legacy h20.5 tree remains in Git and is excluded from the installer ZIP.
+The updater accepts only 22.x. See [Crowds](CROWDS.md) for artist controls.
 
-## 1.51 development · Whole City crowds
+- **STATIC** Verified the 27-file change list, Python compilation, HDA hashes and
+  private identifier checks. The candidate passed validate_release with 273 packaged
+  project files and 326 ZIP entries. An isolated installer check with 20.5, 21.0, 22.0
+  and 23.0 directories registered only 22.0. No user installation or preference changes.
+- **HYTHON** Houdini 22.0.368 passed all ten checks in Setup and validation, including
+  the new synthetic rig and preview tests. Midtown opened in 210.8 s during concurrent
+  tests with 19,165 buildings, 718 drivers and 920 pedestrians. Scrubbing six frames
+  kept generation and sidewalks at one cook each. Historical full City and Building
+  suites are absent from this checkout.
+- **HYTHON** Verified the installed HDA sections against the sources. The updater
+  recognized the upgrade from 1.51, reported 1.54 as current, and rejected a
+  mismatched checksum and non-H22 host versions. The Building builder still warns about
+  export_file before its interface is attached. The installed Building export button
+  produced a readable USD with ten meshes, material binding and no export warnings.
+- **GUI** The live Houdini VK preview and Karma XPU character checks below used the
+  development scenes. The release rerun exercised Qt controls offscreen.
+
+## 1.54 · Lightweight character proxies
+
+City 1.54 adds **Crowds → Lightweight Character Proxies** (`crowd_lite`)
+and **Lite Proxy** on the Crowds HUD. Off by default. See [Crowds](CROWDS.md).
+
+- A separate Python LOP, `crowd_preview`, sits between Crowds and Overrides. It reads the
+  composed skin samples and adds a cached USD layer only when requested. One PolyReduce
+  result per character maps original point IDs onto each pose. Proxy meshes use vertex
+  colors from diffuse textures or authored colors. Full Render prototypes remain unchanged.
+- **STATIC** Source and original private HIP backed up outside Git. Verified Python compilation,
+  whitespace, tested HDA copy hashes and original scene hash. No release or packaging changes.
+- **HYTHON** 22.0.368 passed validate_crowd_agents, validate_crowds, validate_shortcuts and
+  validate_pull_assets with METROPOLARIS_CITY_VERSION=1.54. On an eight-character test grid,
+  proxy creation took 0.53 s and cached switches about 0.003 s. The 30-frame preview layer
+  exported to 2.23 MB. Switching twice and scrubbing four frames kept generation, traffic
+  and crowd simulation at one cook each. These measurements cover cooking, not drawing.
+  A separate H22 process reopened the new HIP and verified the embedded networks, scripts,
+  eight character assignments and enabled preview.
+- **GUI** A 384-face trial lost a thin limb. The final 650-face target retained the silhouettes.
+  Checked all 40 animated proxy meshes and their Render counterparts in the live private
+  scene. Houdini VK showed colored characters at street level. For 20,512 pedestrians,
+  the instanced triangle total at frame 1002 dropped from 195,902,420 at Render purpose to
+  13,322,544 at Proxy purpose. A transient legend message cleared after embedding. New HIP
+  saved separately with the toggle enabled. The previous HIP and separate City are unchanged.
+- **Limits** Fine facial and fabric detail is approximate. The full shot stays available in
+  memory. No claim about viewport FPS or savings relative to generic capsules. Keep all derived
+  character meshes, scenes and preview images outside public work.
+
+## 1.53 development · Pull Agents
+
+City 1.53 added the Crowds adapter and embedded src/crowd_agents.py as CrowdAgents.py.
+See [Crowds](CROWDS.md) for the supported skeletons and picker.
+
+- Crowds → Pull Agents reads the Asset Library, the active Solaris gallery or a
+  specified read-only catalog. The HUD triggers the same picker. The selected paths
+  live in `crowd_rigs`, separate from deployment. Static pulls and Electra are retained.
+- The adapter samples bound USD skins and preserves shading with material references.
+  Idle and four walk phases per character share geometry across the population. The
+  adapter tracks source layer modification times. The shot cache distinguishes cast,
+  source versions and arm settings. Proxy purpose still uses lightweight guides.
+- **STATIC** Backups outside Git, Python compilation, whitespace and tested HDA copy
+  hashes passed. Previous City 1.52 and the original private HIP retained their hashes.
+  Keep private galleries, derived meshes, renders and scenes outside public work.
+- **HYTHON** 22.0.368 passed validate_crowd_agents, validate_crowds, validate_pull_assets
+  and validate_shortcuts with METROPOLARIS_CITY_VERSION=1.53. Synthetic clip-free test
+  verifies named joints. Offscreen gallery selection verified eight characters, stable
+  identity, animation, textures and clearing to Electra without recooking generation.
+  Reopened a new private HIP and verified embedded networks and code against the build.
+- **GUI** Active City migrated from 1.52 with all previous values intact. The separate
+  unused City remains 1.52. A transient legend message during embedding cleared. Live
+  Whole City retained 20,512 agents over 30 frames, 5,479 buildings and 8,411 drivers.
+  Checked all 40 animated Render prototypes and confirmed textured pedestrians in Karma XPU.
+  The initial Karma lineup showed raised forearms. Relaxed Street Arms now follows the
+  stride on compatible rigs and can be disabled to keep the native clips.
+- **Limits** One skeleton per character, weighted render meshes, referenceable materials,
+  no automatic skinning of static assets or per-foot contact solve. Validate new poses and
+  character scale before a final shot. Intermediate USD layers can contain licensed geometry.
+
+## 1.52 development · Default Electra agent
+
+The first local development build after v1.51 (f67eeaf) introduced the Electra default.
+
+- **Crowds → Default Agent** (`crowd_agent`) selects Test Geometry Electra by default or
+  articulated proxies. Simulation still starts Off. Pulled USD assets win over a custom
+  pose library, which overrides the default. The Crowds HUD shows the configured source.
+  See [Crowds](CROWDS.md) for the Render and Proxy purpose controls.
+- The City builder includes the `crowd_agents/electra` SOP and the source of
+  `tools/build_electra.py` as Electra.py. The SOP verb poses the installed character
+  without changing the scene or FPS. No character geometry is shipped. The first populated
+  cook prepares shared poses in memory. Static uses a single mesh. Animated shots store
+  idle and four offset walks on the instancer prototypes. The shot cache key includes the
+  agent choice. Local USDC caches now contain geometry for the default agent. Keep them private.
+- **STATIC** Backed up edited files outside the checkout. Python compilation and whitespace
+  checks passed. Tested and copied City HDAs have matching SHA-256 hashes.
+- **HYTHON** 22.0.368 passed validate_crowds, validate_pull_assets and validate_shortcuts
+  with METROPOLARIS_CITY_VERSION=1.52 and Building 1.51. Verified static and animated poses,
+  Proxy and Render purposes, disk cache reopen and separation, and 19,747 Whole City agents
+  in 11.6 s. A separate procedural library bake and override/reset passed at 30 fps from
+  frame 1001. First animated switch to built-in Electra took 3.56 s on the test grid.
+- **GUI** Offscreen Qt verified the four Motion labels and shortcut controls. Migrated
+  a private 1.50 scene in live H22 to a new HIP outside Git. No existing parameter values
+  changed. The City cook reported no errors or warnings, with 5,479 buildings, 8,411 drivers
+  and 1,200 Intelligent agents over 30 frames. All five Render meshes animated. A transient
+  legend message during definition loading cleared and the new viewer state entered successfully.
+  Proxy remained enabled. Karma appearance is unreviewed. Electra uses a simple display color.
+- **HYTHON** Reopened the new HIP separately and verified the embedded City and Atmosphere
+  networks and code against the tested 1.52 HDA. **STATIC** Original HIP hash unchanged.
+
+## Release 1.51 · Whole City crowds
 
 Houdini 22 only. City and Building 1.51 are new files in `otls/`; 1.50 is untouched. See [Crowds](CROWDS.md#populate-the-whole-city-151).
 
@@ -329,7 +437,7 @@ The Traffic LOP sits after atmosphere and before overrides. `src/traffic.py` is 
 Use the H22 installer or point HOUDINI_PATH at this checkout for the current process. Use one copy at a time.
 Public scenes use sibling folders through `$HIP/../`. For additional scenes using `$HIP/<folder>`,
 run `powershell -File tools/link_h22.ps1` once in the checkout. Keep generated caches local.
-Houdini 20.5.445 has separate HDAs. Open the Manhattan Live scene in H22.
+Use Houdini 22.0.368 for the checks below. Open the Manhattan Live scene in H22.
 
 ```powershell
 hython tests/validate_zoning.py
@@ -340,6 +448,7 @@ hython tests/validate_planting_traffic.py
 hython tests/validate_pull_assets.py
 hython tests/validate_shortcuts.py
 hython tests/validate_crowds.py
+hython tests/validate_crowd_agents.py
 hython tests/validate_midtown.py
 # From a clean Git checkout
 python tools/make_release.py

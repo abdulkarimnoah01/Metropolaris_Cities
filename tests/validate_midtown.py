@@ -6,7 +6,7 @@ import hou
 from pxr import Usd,UsdGeom,UsdRender,UsdLux,UsdUtils,Gf,Sdf,Vt
 root=Path(__file__).resolve().parents[1]
 scene=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else root/'h22/metropolaris_manhattan_live_v004.hip'
-version=os.getenv('METROPOLARIS_CITY_VERSION', '1.51')
+version=os.getenv('METROPOLARIS_CITY_VERSION', '1.54')
 city_type=f'metropolaris::city::{version}'
 hou.hda.installFile(str(root/'otls'/f'metropolaris_city_{version}.hda'),change_oplibraries_file=False,force_use_assets=True)
 hou.hipFile.load(scene.as_posix(),suppress_save_prompt=True)

@@ -11,7 +11,7 @@ from pxr import Usd, UsdGeom
 
 app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 otls = Path(os.getenv("METROPOLARIS_OTLS_DIR", Path(__file__).resolve().parents[1] / "otls"))
-version = os.getenv("METROPOLARIS_CITY_VERSION", "1.51")
+version = os.getenv("METROPOLARIS_CITY_VERSION", "1.54")
 hou.hda.installFile(str(otls / f"metropolaris_city_{version}.hda"), change_oplibraries_file=False)
 n = hou.node("/stage").createNode(f"metropolaris::city::{version}")
 n.setParms(dict(plan_source="grid", street_pattern="grid", grid_sizex=300, grid_sizey=300,

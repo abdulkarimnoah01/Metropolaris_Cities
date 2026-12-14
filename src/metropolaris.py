@@ -3936,23 +3936,39 @@ def pull_assets(node, parm_name):
 
     parm = node.parm(parm_name)
     lib = library_module()
-    data = lib.load_library()
+    agents = parm_name == "crowd_rigs"
+    gallery_error = ""
+    if agents:
+        try:
+            data = {"assets": crowd_choices(node, lib)}
+        except Exception as exc:
+            gallery_error = "Gallery unavailable. Check Agent Gallery in Crowds. %s" % exc
+            data = {"assets": crowd_adapter(node).choices(lib, [], node.evalParm("crowd_exclude"))}
+    else:
+        data = lib.load_library()
     current = json.loads(parm.evalAsString() or "[]")
     group = parm_name.split("_files")[0]
     park = group in ("vl", "ml", "park")
     if group == "kzl" and node.parm(parm_name.replace("_files", "_kind")).evalAsString() == "decal":
         return veg_say("Decal layers use the Decal texture field. Choose Asset to pull USD models.")
-    layer = ("Crowds" if group == "crowd" else SCATTER_LABELS.get(group) or
+    layer = ("Crowd Agents" if agents else "Crowds" if group == "crowd" else SCATTER_LABELS.get(group) or
              node.evalParm(parm_name.replace("_files", "_name")))
     dialog = W.QDialog(hou.qt.mainWindow() if hou.isUIAvailable() else None)
-    dialog.setWindowTitle("Pull Assets  /  " + layer + "  /  Asset Library")
+    dialog.setWindowTitle("Pull Agents  /  Crowds" if agents else "Pull Assets  /  " + layer + "  /  Asset Library")
     dialog.resize(820, 590)
     layout = W.QVBoxLayout(dialog)
+    if agents:
+        layout.addWidget(W.QLabel("Choose skinned USD characters. Named idle and walk clips play automatically.\n"
+                                  "Compatible humanoids without clips use procedural motion. Clear selection to restore the previous source."))
+        if gallery_error:
+            warning = W.QLabel(gallery_error)
+            warning.setWordWrap(True)
+            layout.addWidget(warning)
     filters = W.QHBoxLayout()
     layout.addLayout(filters)
     category = W.QComboBox()
-    category.addItem("All categories", "")
-    for cat in lib.all_categories(data):
+    category.addItem("All sources" if agents else "All categories", "")
+    for cat in (("Asset Gallery", "Asset Library") if agents else lib.all_categories(data)):
         if any(a["category"] == cat for a in data["assets"]):
             category.addItem(cat, cat)
     search = W.QLineEdit()
@@ -3978,7 +3994,11 @@ def pull_assets(node, parm_name):
         item = W.QListWidgetItem(a["name"])
         item.setToolTip(a["category"] + "  /  " + path)
         item.setCheckState(QtCore.Qt.Checked if path in current else QtCore.Qt.Unchecked)
-        if a.get("thumb"):
+        if isinstance(a.get("thumb"), (bytes, bytearray)) and a["thumb"]:
+            image = QtGui.QPixmap()
+            image.loadFromData(bytes(a["thumb"]))
+            item.setIcon(QtGui.QIcon(image))
+        elif a.get("thumb"):
             item.setIcon(QtGui.QIcon(os.path.join(lib.library_dir(), a["thumb"])))
         grid.addItem(item)
         rows.append((item, path, a["category"], " ".join([a["name"], os.path.basename(path)] + a.get("tags", [])).lower()))
@@ -3987,8 +4007,12 @@ def pull_assets(node, parm_name):
     count = W.QLabel()
     bottom.addWidget(count, 1)
     clear = W.QPushButton("Clear selection")
+    if agents:
+        mark = W.QPushButton("Select visible")
+        mark.setAutoDefault(False)
+        bottom.addWidget(mark)
     cancel = W.QPushButton("Cancel")
-    apply = W.QPushButton("Apply to layer")
+    apply = W.QPushButton("Apply agents" if agents else "Apply to layer")
     for button in (clear, cancel, apply):
         button.setAutoDefault(False)
         bottom.addWidget(button)
@@ -4004,6 +4028,14 @@ def pull_assets(node, parm_name):
         n = len(choices())
         count.setText("%d selected for %s" % (n, layer) if n else "Use layer defaults")
 
+    def select_visible():
+        grid.blockSignals(True)
+        for item, *_ in rows:
+            if not item.isHidden():
+                item.setCheckState(QtCore.Qt.Checked)
+        grid.blockSignals(False)
+        refresh()
+
     def reset():
         grid.blockSignals(True)
         for item, *_ in rows:
@@ -4017,6 +4049,13 @@ def pull_assets(node, parm_name):
         if missing:
             W.QMessageBox.warning(dialog, "Missing model", missing[0])
             return
+        if agents:
+            for f in choices():
+                try:
+                    crowd_adapter(node).prepare(f, node.evalParm("crowd_relax"))
+                except Exception as exc:
+                    W.QMessageBox.warning(dialog, "Incompatible crowd agent", "%s\n%s" % (os.path.basename(f), exc))
+                    return
         dialog.accept()
 
     def toggle(item):
@@ -4028,6 +4067,10 @@ def pull_assets(node, parm_name):
     selected.toggled.connect(refresh)
     category.currentIndexChanged.connect(refresh)
     clear.clicked.connect(reset)
+    if agents:
+        mark.clicked.connect(select_visible)
+        if category.findData("Asset Gallery") >= 0:
+            category.setCurrentIndex(category.findData("Asset Gallery"))
     cancel.clicked.connect(dialog.reject)
     apply.clicked.connect(accept)
     if park and (not current or all(a["category"] == "Park" for a in assets if a["file"] in current)):
@@ -4038,6 +4081,8 @@ def pull_assets(node, parm_name):
             files = choices()
             with hou.undos.group("Metropolaris Pull Assets"):
                 parm.set(json.dumps(files) if files else "")
+                if parm_name == "crowd_files" and files and node.evalParm("crowd_rigs"):
+                    node.parm("crowd_rigs").set("")
     finally:
         dialog.deleteLater()
 

@@ -2,7 +2,7 @@
 
 Writes release/Metropolaris-<ver>.zip and release/version.json (the manifest the Update button reads: version, zip
 name, SHA-256, size, supported Houdini, notes = commit subjects since the previous tag). The zip holds
-Install Metropolaris.cmd, Uninstall Metropolaris.cmd, install.ps1, README.md and payload/ (the HDAs in otls/ and h20.5/otls/,
+Install Metropolaris.cmd, Uninstall Metropolaris.cmd, install.ps1, README.md and payload/ (the Houdini 22 HDAs in otls/,
 h22/, buildings/, fixtures/, docs/, src/, rules/, the Metropolaris menu, VERSION.json and update_source.txt). Only files
 git tracks go in, and they must match the last commit (--allow-dirty skips that).
 
@@ -27,7 +27,7 @@ UPDATE_SOURCE = "https://github.com/abdulkarimnoah01/metropolaris-city/releases/
 # 1.51 and later: Houdini 22 only (otls/, built and tested with 22.0.368). The published 20.5 builds stay in h20.5/otls
 # for older scenes, but the installer and updater no longer offer them (releases up to 1.50 keep their own manifests).
 HOUDINI = {"min": "22.0", "max_exclusive": "23.0", "builds": {"22": ""}}
-PAYLOAD_DIRS = ("otls", "h20.5", "h22", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures",
+PAYLOAD_DIRS = ("otls", "h22", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures",
                 "tools", "tests", "installer", "vendor")
 PAYLOAD_ROOT = {"README.md", "AGENTS.md", "LICENSE", ".gitignore", ".gitattributes"}
 
@@ -67,9 +67,10 @@ def build(out, allow_dirty=False, ver=None):
                      "tests/validate_industrial.py", "tests/validate_planting_traffic.py"})
     required.update({"src/hud_overlay.py", "src/section_hud_overlay.py", "src/city_state.py", "tests/validate_shortcuts.py"})
     required.update({"src/zoning_hud.py", "tests/validate_zoning.py"})
+    required.update({"src/crowd_agents.py", "src/crowds.py", "tools/build_electra.py",
+                     "tests/validate_crowds.py", "tests/validate_crowd_agents.py", "docs/CROWDS.md"})
     required.update(f"vendor/shapely-2.1.2-{abi}-{abi}-win_amd64.whl" for abi in ("cp310", "cp311", "cp313"))
-    required.update(f"{folder}otls/metropolaris_{kind}_{version()}.hda"
-                    for folder in ("",) for kind in ("city", "building"))
+    required.update(f"otls/metropolaris_{kind}_{version()}.hda" for kind in ("city", "building"))
     required.update(f"textures/street/{name}.png" for name in
                     ("arrows", "paint_wear", "asphalt_color", "asphalt_rough", "asphalt_normal", "road_damage", "road_pool"))
     required.update(f"textures/grass/grass_{name}.png" for name in ("color", "normal", "patches", "rough"))

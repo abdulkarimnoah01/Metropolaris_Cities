@@ -15,13 +15,20 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 *Lower and mid Manhattan, 21,263 buildings, rendered in Karma from one Solaris scene.*
 *Buildings: the KitBash3D Manhattan kit (not included). The streets, parks, districts and the 36 extra buildings are generated.*
 
-## What's new in 1.51
+## What's new in 1.54
 
-**[Whole City crowds](docs/CROWDS.md#populate-the-whole-city-151)** fill every sidewalk without brushing. Select City 1.51, open **Crowds** and choose **Population → Whole City**, or press **Populate City** in the Crowds HUD (**Enter**, **F6**, **C**).
+**[Animated crowd characters](docs/CROWDS.md)** are available in City 1.54 for **Houdini 22 only**. Select **Crowds → Ambient** or **Intelligent** to start with Houdini's built-in Electra. Use **Pull Agents** in the parameters or Crowds HUD to choose your own rigged USD characters from the Asset Library or Solaris Asset Gallery.
+
+- **Lightweight Character Proxies** shows animated silhouettes and sampled clothing colors in Solaris **Proxy** purpose. Toggle **Lite Proxy** in the HUD to switch back to generic figures without rerunning the simulation.
+- Use **Render** purpose for the full meshes. The adapter reads idle and walk clips and can generate motion for compatible humanoid rigs. **Relaxed Street Arms** is optional.
+- The release includes City and Building 1.54. Existing demos retain their saved versions. Update a copy of a scene to try the new controls. No private characters, galleries or baked animations are bundled.
+
+### Also available since 1.51
+
+**[Whole City crowds](docs/CROWDS.md#populate-the-whole-city-151)** fill every sidewalk without brushing. Open **Crowds** and choose **Population → Whole City**, or press **Populate City** in the Crowds HUD (**Enter**, **F6**, **C**).
 
 - **Crowd Density** is pedestrians per 100 m of sidewalk. District and building height weight where they walk, so downtown is busier than industrial edges. Time of Day scales the count, and raising the density keeps everyone already placed.
 - Crowd cooks are about three times faster: 24,600 pedestrians over 82 km of sidewalk cook in about 10 s (Ambient). Population Target and painted zones work as before.
-- **Houdini 22 only.** City and Building 1.51 ship for Houdini 22.0.368. The 1.50 and older Houdini 20.5 builds stay in `h20.5/otls` for older scenes, and the installer and updater no longer offer 20.5.
 
 ### Also available since 1.50
 
@@ -139,7 +146,7 @@ Every tab, tool and parameter is in [docs/REFERENCE.md](docs/REFERENCE.md); what
 
 ## Install
 
-Needs Houdini 22.0.368 (Houdini 20.5.445 has its own build in `h20.5/otls`). No other dependencies: numpy and pxr come with Houdini.
+Requires Houdini 22. Tested with Houdini 22.0.368. The installer and updater target Houdini 22.x.
 
 **From a clone** (the Update button then pulls with git):
 
@@ -150,7 +157,7 @@ $p = "$env:USERPROFILE\Documents\houdini22.0\packages"; New-Item -Force -ItemTyp
 '{"hpath": "' + ((Get-Location).Path -replace '\\','/') + '"}' | Set-Content "$p\metropolaris.json"
 ```
 
-This puts the repository on Houdini's path, so `otls/` loads. For Houdini 20.5 use `houdini20.5\packages` and add `/h20.5` to the path.
+This puts the repository on Houdini's path, so `otls/` loads.
 
 **From a release:** unpack `Metropolaris-<version>.zip` from the Releases page and run *Install Metropolaris.cmd*. It writes the same
 kind of package and adds a **Metropolaris** menu.
@@ -174,7 +181,7 @@ The scenes are listed in [h22/README.md](h22/README.md).
 ## Repository layout
 
 ```
-otls/            the two HDAs of the current version (Houdini 22); h20.5/otls/ for Houdini 20.5
+otls/            Houdini 22 City and Building HDAs, including earlier releases
 h22/             Houdini 22 scenes (the installer also includes demos/ for older paths)
 tests/           crowd, Midtown and release checks
 textures/        street and grass textures

@@ -14,16 +14,24 @@ assert hashlib.sha256(archive.read_bytes()).hexdigest() == info["sha256"]
 top = archive.stem + "/"
 payload = top + "payload/"
 tracked = subprocess.check_output(["git", "ls-files"], cwd=root, text=True).splitlines()
+tracked = [f for f in tracked if not f.startswith("h20.5/")]
+assert info["houdini"] == {"min": "22.0", "max_exclusive": "23.0", "builds": {"22": ""}}
 with zipfile.ZipFile(archive) as z:
     assert z.testzip() is None
     names = set(z.namelist())
     assert len(names) == len(z.namelist())
+    assert not any("h20.5" in name.split("/") for name in names)
+    installed = json.loads(z.read(payload + "VERSION.json"))
+    assert all(installed[k] == info[k] for k in ("name", "version", "houdini"))
+    for kind in ("city", "building"):
+        assert payload + f"otls/metropolaris_{kind}_{info['version']}.hda" in names
     for f in tracked:
         assert z.read(payload + f) == (root / f).read_bytes(), f
         if f.startswith("h22/"):
             assert z.read(payload + "demos/" + f[4:]) == z.read(payload + f), f
     for f in ("docs/HANDOFF.md", "docs/handoff/Manhattan_Live_143.md",
-              "h22/metropolaris_manhattan_live_v004.hip", "tests/validate_midtown.py"):
+              "h22/metropolaris_manhattan_live_v004.hip", "tests/validate_midtown.py",
+              "src/crowd_agents.py", "tools/build_electra.py", "tests/validate_crowd_agents.py"):
         assert payload + f in names
     doc = z.read(payload + "docs/HANDOFF.md")
     assert z.read(top + "HANDOFF.md") == doc.replace(b"](handoff/", b"](payload/docs/handoff/")

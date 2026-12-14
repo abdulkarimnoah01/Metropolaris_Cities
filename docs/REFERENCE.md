@@ -106,11 +106,11 @@ does not change the library or deploy snapshot. Keep those files accessible when
 | Vegetation | Pull Assets on each planting layer and in Master Park. The initial Park filter can be changed to All categories. |
 | Dressing | Scatter Layer Assets covers street lights, furniture, trees, vehicles, static pedestrians, promenade, utilities, signals, road details, weathering, micro detail, rooftop units, props and park trees. |
 | Traffic | Use Vehicles under Dressing. Drivers and parked cars inherit that choice. |
-| Crowds | Choose Crowds / Pull Assets for render models. Their transforms follow the simulation. Static USDs remain rigid. Clear the selection for the pose library or built-in figures. |
+| Crowds | Use Pull Agents for rigged USD characters or Static Models / Pull Assets for rigid models. Clear both selections and the pose library to restore the default agent. |
 
-## Crowds in 1.42
+## Crowds in 1.54
 
-See [Crowds](CROWDS.md) for the C shortcut, zone painting, traffic controls, USD playback and the optional Electra builder.
+See [Crowds](CROWDS.md) for Electra, Pull Agents, the lightweight character preview, population painting and USD playback.
 
 ## Streets in 1.41
 
@@ -1032,14 +1032,14 @@ buildings, fixtures, docs, src; only committed files). Publish with the `gh rele
 ## Build from source
 
 ```
-hython tools/build_metropolaris.py     # src/ -> otls/metropolaris_city_1.33.hda
-hython tools/build_building.py         # -> otls/metropolaris_building_1.33.hda
+hython tools/build_metropolaris.py     # City HDA
+hython tools/build_building.py         # Building HDA
 python tools/make_release.py           # release/Metropolaris-<ver>.zip + version.json (committed files only)
 python tools/make_network_package.py   # release/Metropolaris-<ver>-network.zip: newest HDAs + deploy_network.ps1 -Target <network folder>
 python tools/osm_to_geojson.py <overpass.json> <out.geojson> S W N E   # OpenStreetMap snapshot -> plan schema
 ```
 
-For Houdini 20.5 run both build scripts with 20.5's `hython` and `METROPOLARIS_OTLS_DIR=<repo>/h20.5/otls`.
+Use Houdini 22 hython. Set `METROPOLARIS_OTLS_DIR` to a temporary build directory to preserve release files.
 Edit `src/` (generator `metropolaris.py`, building layout `building_layout.vex`, updater `hda_update.py`) and
 rebuild; do not hand-edit the HDAs. The Manhattan scene has its own tools, see [MANHATTAN.md](MANHATTAN.md).
 

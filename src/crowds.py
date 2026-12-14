@@ -251,29 +251,78 @@ def crowd_motion(walks, edges, count, seed, speed, hour, mode, frames, fps, phas
         yield frame, positions, rotations, poses, states
 
 
-def crowd_shapes(stage, base, library, frames, fps, files=()):
+_ELECTRA_CYCLES = {}
+_AGENT_MODULE = None
+
+
+def crowd_adapter(node):
+    global _AGENT_MODULE
+    if _AGENT_MODULE is None:
+        import toolutils
+        _AGENT_MODULE = toolutils.createModuleFromSection("crowd_agents", node.type(), "CrowdAgents.py")
+    return _AGENT_MODULE
+
+
+def crowd_choices(node, lib):
+    import hou
+    adapter = crowd_adapter(node)
+    db = node.evalParm("crowd_catalog")
+    gallery = (adapter.catalog_rows(db) if db else
+               lib.gallery_assets(hou.ui.sharedAssetGalleryDataSource(None)) if hou.isUIAvailable() else [])
+    return adapter.choices(lib, gallery, node.evalParm("crowd_exclude"))
+
+
+def crowd_electra(mesh, source, phase, frames, fps):
+    """Share two cycles across all cities. Author only the shot range in the crowd layer."""
+    import toolutils
+    walk = phase != 0
+    static = not walk and len(frames) == 1
+    key = (walk, static)
+    if key not in _ELECTRA_CYCLES:
+        module = toolutils.createModuleFromSection("electra", source.parent().parent().type(), "Electra.py")
+        _ELECTRA_CYCLES[key] = (module.body, module.mesh_cycle(source, walk, static=static))
+    body, (counts, indices, cycle) = _ELECTRA_CYCLES[key]
+    points = body(mesh, counts, indices)
+    # USD shares repeated Vt arrays. Each walk prototype starts a quarter-cycle later.
+    offset = (phase-1)*len(cycle)//4 if walk else 0
+    if len(frames) == 1:
+        points.Set(cycle[offset])
+        return
+    step = fps*(1 if walk else 3)/len(cycle)
+    for i in range(math.ceil((frames[-1]-frames[0])/step)+1):
+        points.Set(cycle[(i+offset) % len(cycle)], frames[0]+i*step)
+
+
+def crowd_shapes(stage, base, library, frames, fps, files=(), electra=None, static=False, rigs=(), speed=1.38):
     paths = []
-    for i in range(len(files) * 5 if files else 5):
+    prototypes = 1 if electra and static else 5 * max(1, len(files), len(rigs))
+    for i in range(prototypes):
         shape, phase = divmod(i, 5)
         path = base + "/Shapes/P%d" % i
         paths.append(path)
         UsdGeom.Xform.Define(stage, path)
         proxy = UsdGeom.Xform.Define(stage, path+"/Guide")
-        if files:
+        if rigs:
+            proxy.CreatePurposeAttr("proxy")
+            _AGENT_MODULE.author(stage, path+"/Agent", rigs[shape][1], phase, frames, fps, speed)
+        elif files:
             proxy.CreatePurposeAttr("proxy")
             render = UsdGeom.Xform.Define(stage, path+"/Asset")
             render.CreatePurposeAttr("render")
             ref = stage.OverridePrim(path+"/Asset/Model")
             ref.GetReferences().AddReference(files[shape])
             ref.SetInstanceable(True)
-        elif library:
+        elif library or electra:
             proxy.CreatePurposeAttr("proxy")
             render = UsdGeom.Mesh.Define(stage, path+"/Body")
             render.CreatePurposeAttr("render")
-            render.GetPrim().GetReferences().AddReference(library, "/Walk" if i else "/Idle",
-                Sdf.LayerOffset(frames[0]-(i-1)*fps/4 if i else frames[0]))
-            if len(frames)==1:
-                render.CreatePointsAttr().Set(render.GetPointsAttr().Get(frames[0]))
+            if electra:
+                crowd_electra(render, electra, phase, frames, fps)
+            else:
+                render.GetPrim().GetReferences().AddReference(library, "/Walk" if i else "/Idle",
+                    Sdf.LayerOffset(frames[0]-(i-1)*fps/4 if i else frames[0]))
+                if len(frames)==1:
+                    render.CreatePointsAttr().Set(render.GetPointsAttr().Get(frames[0]))
         for part, y, radius, length, side in (("Head",1.52,.105,.02,0), ("Torso",1.15,.162,.35,0),
             ("Left",.83,.075,.67,1), ("Right",.83,.075,.67,-1), ("ArmL",1.33,.05,.48,1), ("ArmR",1.33,.05,.48,-1)):
             cap = UsdGeom.Capsule.Define(stage, path+"/Guide/"+part)
@@ -309,14 +358,16 @@ def cook_crowds(lop):
         return
     fps = hou.fps()
     frames = [start] if mode=="static" else list(range(start,end,stride))+[end]
-    files = [f for f in json.loads(node.evalParm("crowd_files") or "[]") if os.path.isfile(f)]
-    if files:
+    paths = json.loads(node.evalParm("crowd_rigs") or "[]")
+    files = [] if paths else [f for f in json.loads(node.evalParm("crowd_files") or "[]") if os.path.isfile(f)]
+    if files or paths:
         library = ""
     if library:
         library = os.path.abspath(library).replace(chr(92), "/")
         lib = Usd.Stage.Open(library) if os.path.isfile(library) else None
         if not lib or not all(lib.GetPrimAtPath(p) for p in ("/Idle","/Walk")):
-            raise hou.NodeError("Select a prepared Electra library or clear the library path for proxies.")
+            raise hou.NodeError("Select a prepared Electra library or clear the library path to use Default Agent.")
+    builtin = not (paths or files or library) and node.parm("crowd_agent").evalAsString() == "electra"
     try:
         zones = json.loads(node.evalParm("crowd_zones"))
         if not isinstance(zones,list) or any(len(z)!=4 or not all(math.isfinite(v) for v in z) or z[2]<=0 or z[3]<0 for z in zones):
@@ -368,7 +419,15 @@ def cook_crowds(lop):
                         (x, _, z), _ = edge.pose(min(edge.length,k*.45))
                         cells.add((math.floor(x),math.floor(z)))
         conflicts = crowd_conflicts(city, frames, cells)
-    key = hashlib.sha256(repr((7,files,zones,people,root,roads,demand,width,mode,count,seed,speed,hour,stride,library,debug,frames,fps,phase,standard,
+    rigs = []
+    relax = node.evalParm("crowd_relax") if paths else False
+    for path in paths if count else ():
+        try:
+            rigs.append(crowd_adapter(node).prepare(path, relax))
+        except Exception as exc:
+            raise hou.NodeError("Crowds / Pull Agents: %s — %s" % (os.path.basename(path), exc)) from exc
+    rig_key = [(p, relax, data[0]) for p, data in zip(paths, rigs)]
+    key = hashlib.sha256(repr((9,rig_key,builtin,files,zones,people,root,roads,demand,width,mode,count,seed,speed,hour,stride,library,debug,frames,fps,phase,standard,
                               os.stat(library).st_mtime_ns if library else 0,conflicts)).encode()).hexdigest()
     filename = os.path.join(folder, "crowds_"+key+".usdc") if folder else None
     cached = node.cachedUserData("crowd_shot")
@@ -385,22 +444,23 @@ def cook_crowds(lop):
         shot.OverridePrim(path).CreateAttribute("visibility",Sdf.ValueTypeNames.Token).Set("invisible")
     base = root+"/Crowds"
     pi = UsdGeom.PointInstancer.Define(shot, base+"/Pedestrians")
-    pi.CreatePrototypesRel().SetTargets(crowd_shapes(shot,base+"/Pedestrians",library,frames,fps,files))
     state = pi.GetPrim().CreateAttribute("metropolaris:activity", Sdf.ValueTypeNames.IntArray)
     for frame, points, turns, poses, states in crowd_motion(walks,edges,count,seed,speed,hour,mode,frames,fps,max(5.,phase),standard,conflicts,width,zones,demand):
         if frame==start:
+            source = node.node("crowd_agents/electra") if builtin and len(points) else None
+            pi.CreatePrototypesRel().SetTargets(crowd_shapes(shot,base+"/Pedestrians",library,frames,fps,files,source,mode=="static",rigs,speed))
             pi.CreateIdsAttr(list(range(len(points))))
             pi.CreateScalesAttr([(v,v,v) for v in [random.Random("%s:height:%s"%(seed,i)).uniform(.98,1.14) for i in range(len(points))]])
         pi.CreatePositionsAttr().Set(Vt.Vec3fArray.FromNumpy(points),frame)
         pi.CreateOrientationsAttr().Set(Vt.QuathArray.FromNumpy(turns),frame)
-        if files:
-            poses = poses + 5*(np.arange(len(poses)) % len(files)).astype(np.int32)
+        if files or rigs:
+            poses = poses + 5*(np.arange(len(poses)) % len(rigs or files)).astype(np.int32)
         pi.CreateProtoIndicesAttr().Set(Vt.IntArray.FromNumpy(poses),frame)
         state.Set(Vt.IntArray.FromNumpy(states),frame)
         if not len(points):
             continue
         lo, hi = points.min(0), points.max(0)
-        pi.CreateExtentAttr().Set([Gf.Vec3f(*map(float,lo))-Gf.Vec3f(1),Gf.Vec3f(*map(float,hi))+Gf.Vec3f(1,2,1)],frame)
+        pi.CreateExtentAttr().Set([Gf.Vec3f(*map(float,lo))-Gf.Vec3f(1),Gf.Vec3f(*map(float,hi))+Gf.Vec3f(1,2.5 if rigs else 2,1)],frame)
     if debug:
         if zones:
             rings = UsdGeom.BasisCurves.Define(shot,base+"/Demand")
@@ -435,3 +495,35 @@ def cook_crowds(lop):
     else:
         node.setCachedUserData("crowd_shot",(key,layer))
         lop.addSubLayer(layer.identifier)
+
+
+def cook_crowd_preview(lop):
+    """A separate opinion on proxy purpose only. The simulation stays upstream."""
+    import loputils
+    node = lop.parent()
+    if not node.evalParm("crowd_lite") or node.parm("crowd_mode").evalAsString() == "off":
+        return
+    stage = lop.editableStage()
+    root = node.evalParm("city_root").rstrip("/")
+    pi = UsdGeom.PointInstancer.Get(stage, root+"/Crowds/Pedestrians")
+    if not pi:
+        return
+    targets = pi.GetPrototypesRel().GetTargets()
+    if not targets or not any(stage.GetPrimAtPath(targets[0].AppendChild(k)) for k in ("Agent", "Body")):
+        return
+    # Reuse the preview while the exact simulation layer is still composed.
+    source = pi.GetPositionsAttr().GetPropertyStack()[0].layer
+    cached = node.cachedUserData("crowd_preview")
+    if cached and cached[0] == source.identifier:
+        lop.addSubLayer(cached[1].identifier)
+        return
+    layer = loputils.createPythonLayer(lop)
+    preview = Usd.Stage.Open(layer)
+    preview.SetTimeCodesPerSecond(stage.GetTimeCodesPerSecond())
+    try:
+        crowd_adapter(node).preview_layer(stage, preview, targets)
+    except Exception as exc:
+        lop.addWarning("Character proxies unavailable. Keeping generic proxies. %s" % exc)
+        return
+    node.setCachedUserData("crowd_preview", (source.identifier, layer))
+    lop.addSubLayer(layer.identifier)

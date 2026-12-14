@@ -235,7 +235,11 @@ if QtCore is not None:
                 for key, title, hour in (("morning","Rush",8),("noon","Noon",12),("night","Night",22)):
                     action(row, key, title, c["hour"] == hour)
                 hud_divider(lay)
-                metric("motion", "Motion", "%s   /   %.2f m/s" % ("Electra" if c["rig"] else "Proxy", c["speed"]))
+                metric("motion", "Motion", "%s   /   %.2f m/s" % (c["agent"], c["speed"]))
+                row = self._line(lay)
+                action(row, "agents", "Pull Agents...")
+                action(row, "lite", "Lite Proxy", c["lite"]).setToolTip(
+                    "Use character meshes in Solaris Proxy purpose. Turn off for generic guides.")
                 hud_divider(lay)
                 metric("zones", "Zones", "%d   /   %.0f m   /   %.1fx" % (c["zones"], c["radius"], c["weight"]))
                 hint = QtWidgets.QLabel("Optional: click add   Ctrl exclude   Shift erase" if c.get("fill") == "city" else "Click add     Ctrl exclude     Shift erase")

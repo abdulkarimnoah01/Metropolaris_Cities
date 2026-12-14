@@ -1,6 +1,8 @@
 # Version history
 
-What each release added. The current version is 1.51. Releases are tagged `v<version>`.
+What each release added. The current version is 1.54. Releases are tagged `v<version>`.
+
+**Version 1.54** brings the 1.52 and 1.53 development work into one Houdini 22 release. [Crowds](CROWDS.md) defaults to Electra when enabled. Pull Agents reads rigged USD characters from the Asset Library or Asset Gallery. Shared walk and idle poses support named clips and a procedural fallback for compatible humanoids. The optional Lite Proxy preview uses reduced animated meshes with sampled colors. Switching previews leaves simulation and render meshes unchanged. Building 1.54 keeps its existing generation logic.
 
 **Version 1.51** adds a Whole City population to [Crowds](CROWDS.md#populate-the-whole-city-151): a density per 100 m of sidewalk, weighted by district, building height and time of day, with no brushing, and a Populate City button in the HUD. Pedestrian poses are computed in one batch, so large crowds cook about three times faster. From 1.51 City and Building ship for Houdini 22 only; the Houdini 20.5 builds up to 1.50 stay in `h20.5/otls`.
 
