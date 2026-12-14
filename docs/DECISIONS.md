@@ -285,3 +285,16 @@
 - Bind generated park ground to the existing grass material. Rebind when entering or leaving
   Zone Plan. Lawn texture edits affect the material alone. Embedded definitions may use the
   scene's sibling texture folder or installed textures. Keep renderer caches out of packages.
+
+## 1.50 · Parcel zoning in Solaris
+
+- Store parcel assignments and named profiles in Authored City Data. Keep district paint
+  and procedural inputs intact so erasing reveals the prior plan. A protected lot excludes
+  its entire parcel. Treat all infill lots on that parcel as one selection.
+- Keep drafts and selection history in the viewer. Apply writes a single Houdini undo step.
+  The two map views share generated data and leave the shot camera untouched. Use native
+  drawables for 3D overlays and keep planning colors separate from production materials.
+- Resolve artist labels to existing generation families. Model subsets refer to the City's
+  available building library. Store artist labels separately on edited massing instancers.
+- Reuse unchanged lot results and tile specs only when the underlying plan and non-planner
+  inputs match. Include ground, vegetation and Key Zone dependencies across tile boundaries.

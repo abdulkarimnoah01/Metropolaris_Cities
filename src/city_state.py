@@ -28,7 +28,7 @@ MODES = ("inspect", "zone", "height", "demolish", "lock", "road", "density", "di
          "override", "sculpt", "edit", "emitter", "rail", "veg", "kz", "traffic", "crowds")  # append only; 1.37 rail: the Railway tool; veg: Vegetation; 1.39 kz: Key Zone
 RETIRED = ("style", "sculpt")  # 1.26: off the tool menu and keys; kept in MODES so the code paths and old data stay valid
 LIVE = tuple(md for md in MODES if md not in RETIRED)  # the tools of the menu, the keys and the HUD
-LABELS = {"inspect": "Inspect", "zone": "Zone Paint", "height": "Height Paint", "demolish": "Demolish", "lock": "Lock",
+LABELS = {"inspect": "Inspect", "zone": "Zoning Mode", "height": "Height Paint", "demolish": "Demolish", "lock": "Lock",
           "road": "Road Draw", "density": "Density Paint", "district": "District Paint", "regen": "Regional Regenerate",
           "stamp": "Building Stamp", "style": "Architecture Paint", "override": "Override", "sculpt": "Terrain Sculpt",
           "edit": "Edit Building", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic", "crowds": "Crowds"}
@@ -342,6 +342,9 @@ if QtCore is not None:
             if hud is None or not hud.alive():
                 return False
             view = hud.parent
+            planner = getattr(self.state, "planner", None)
+            if planner and planner.active and obj == planner.canvas:
+                return True
             if obj == view or (obj == view.parentWidget() and obj.objectName() in VIEW_WIDGETS):
                 return True
             # Houdini can handle transform/selection keys at the top-level window,
@@ -377,6 +380,8 @@ if QtCore is not None:
             T = QtCore.QEvent.Type
             t = event.type()
             if t == T.Resize and self.state.hud is not None and obj is self.state.hud.parent:
+                if getattr(self.state, "planner", None):
+                    self.state.planner.layout()
                 for overlay in (self.state.hud, self.state.shud):
                     if overlay is not None and overlay.shown and overlay.alive():
                         overlay.layout()
@@ -407,6 +412,7 @@ if QtCore is not None:
 
 class CityState(object):
     def __init__(self, state_name, scene_viewer):
+        self.planner = None
         self.state_name, self.scene_viewer = state_name, scene_viewer
         self.node = None
         self.stroke = None  # the authored data being edited, until the button is released
@@ -522,6 +528,8 @@ class CityState(object):
     @guarded
     def onInterrupt(self, kwargs):
         self.interrupted = True
+        if self.planner:
+            self.planner.show(False)
         self.ring.show(False)
         self.hbox.show(False)
         self.phover.show(False)
@@ -559,6 +567,9 @@ class CityState(object):
             self.hud = None
 
     def _hud_close(self):
+        if self.planner:
+            self.planner.close()
+            self.planner = None
         if self.shud is not None:
             self.shud.close()
             self.shud, self.shud_on, self.picker = None, None, None
@@ -1071,6 +1082,18 @@ class CityState(object):
         handle = kwargs["draw_handle"]
         if self.node is None:  # a draw before onEnter
             return
+        if self.planner and self.planner.active:
+            if self._mode() != "zone" or not self.hud or not self.hud.alive():
+                self._hud()
+                return
+            self.planner.layout()
+            self.planner.sync(self._m().lot_index(self.node.evalParm("city_root")))
+            if self.planner.view == 2:
+                for drawable in self.planner.faces.values():
+                    drawable.draw(handle)
+                self.ring.draw(handle)
+                self.ghost.draw(handle)
+            return
         self._linked()
         for d in self._drawables():
             d.draw(handle)
@@ -1200,6 +1223,20 @@ class CityState(object):
                     raise
         if self.hud is not None:
             self._shud_refresh()
+        if self.planner and (mode != "zone" or not self.hud):
+            self.planner.close()
+            self.planner = None
+            if self.hud:
+                self.hud.show(not self.hud_hidden and section_of(mode)=="plan")
+        if mode == "zone" and self.hud:
+            ix = self._index()
+            if ix and "parcels" in ix:
+                if self.planner is None:
+                    self.planner = ZoningHud(self,self.hud.parent,ix)
+                self.hud.show(False)
+                self.planner.show(not self.hud_hidden and not self.interrupted)
+                self.scene_viewer.setPromptMessage("Zoning   |   MMB pan   ·   Wheel zoom   ·   Shift add   ·   Ctrl subtract   ·   Apply commits   ·   Esc cancel")
+                return
         warn = ""
         if mode in ("zone", "density", "district") and self.node.parm("zone_mode").evalAsString() == "off":
             warn = " Zoning is Off (Districts tab): this shows once it is Automatic or Painted."
@@ -1402,6 +1439,8 @@ class CityState(object):
         o, d = self._ray(ev)
         p = self._ground(o, d)
         mode = self._mode()
+        if mode == "zone" and self.planner:
+            return self.planner.active and self.planner.native_mouse(reason, dev, p, o, d)
         if mode == "crowds" and p is not None:
             n = self.node
             self.hbox.show(False)
@@ -2323,6 +2362,9 @@ class CityState(object):
     def onMouseWheelEvent(self, kwargs):
         dev = kwargs["ui_event"].device()
         sign = 1 if dev.mouseWheel() > 0 else -1 if dev.mouseWheel() < 0 else 0
+        if sign and self.planner and self.planner.active and (dev.isCtrlKey() or dev.isShiftKey()):
+            self.planner.adjust(sign,dev.isCtrlKey())
+            return True
         if sign and self._mode() == "stamp" and (dev.isCtrlKey() or dev.isShiftKey()):
             n = self.node
             if dev.isCtrlKey():
@@ -2378,6 +2420,8 @@ class CityState(object):
         if action == "toggle_hud":
             if not repeat:
                 self.hud_hidden = not self.hud_hidden
+                if getattr(self,"planner",None):
+                    self.planner.show(not self.hud_hidden)
                 if self.hud is None:
                     self.scene_viewer.hudInfo(show=not self.hud_hidden)
                 else:
@@ -2387,6 +2431,25 @@ class CityState(object):
                 if not self.hud_hidden:
                     self._hud()
             return True
+        planner = getattr(self, "planner", None)
+        if planner and planner.active:
+            if key in ("Esc", "Escape") and (planner.path or planner.selection or planner.start):
+                planner.cancel()
+                return True
+            if key in ("Enter","Return") and planner.path:
+                planner.finish_polygon()
+                return True
+            if key in ("BackSpace","Backspace") and planner.path:
+                planner.path.pop()
+                planner.select(planner.combine(planner.index.inside(planner.path)) if planner.path else planner.base,False)
+                return True
+            option = OPTION_KEYS.get(action, BRUSH_KEYS.get(action,""))
+            if option in ("[","]"):
+                planner.adjust(1 if option=="]" else -1, False)
+                return True
+            if option.isdigit() and 1 <= int(option) <= 7:
+                planner.choose(list(planner.types)[int(option)-1])
+                return True
         if action == "delete_emitter" and self._mode() == "emitter":
             if not repeat and not self._emitter_delete():
                 self.scene_viewer.setPromptMessage("Metropolaris: select an emitter (click it) to delete it.")

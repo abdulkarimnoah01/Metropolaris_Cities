@@ -3343,7 +3343,7 @@ def _place_lots(lines, bounds, blockers, P):
                     continue
                 if (bounds and not any(_in_poly(c, bb) for bb in bounds)) or hits(c, box, w, w, reach + g):
                     continue
-                out.append(dict(id="%s_g%d_%d" % (pid, iu, iv), c=c, t=t, n=nv, w=w, d=w, box=box, row=0, side=1, parcel=ring))
+                out.append(dict(id="%s_g%d_%d" % (pid, iu, iv), c=c, t=t, n=nv, w=w, d=w, box=box, row=0, side=1, parcel=ring, parcel_id=pid))
         return out
 
     parcels, blk, plots = [], [], []
@@ -4443,7 +4443,8 @@ def authored_load(text):
                reseed={k: int(v) for k, v in a.get("reseed", {}).items()},
                stamps=[dict(s) for s in a.get("stamps", ())], styles=dict(a.get("styles", {})),
                overrides={k: dict(v) for k, v in a.get("overrides", {}).items()},
-               ground={k: float(v) for k, v in a.get("ground", {}).items()})
+               ground={k: float(v) for k, v in a.get("ground", {}).items()},
+               parcel_zones=dict(a.get("parcel_zones", {})), zone_types=dict(a.get("zone_types", {})))
     site = a.get("site", {})
     if not isinstance(site, dict) or set(site) - set(SITE_KEYS + SITE_FILL_KEYS):
         raise ValueError("Authored City Data: site keys are %s" % ", ".join(SITE_KEYS + SITE_FILL_KEYS))
@@ -4529,10 +4530,10 @@ def authored_dump(a):
              demolished=sorted(set(a["demolished"])), roads_removed=sorted(set(a["roads_removed"])),
              site={k: v for k, v in a.get("site", {}).items() if v and not (k == "cell" and v == FILL_CELL)},
              road_edits=a.get("road_edits", {}))
-    for k in ("site", "road_edits", "palettes", "dress", "lookdev", "edit", "removed", "swapped", "plantings", "veg_area", "keyzones"):
+    for k in ("parcel_zones", "zone_types", "site", "road_edits", "palettes", "dress", "lookdev", "edit", "removed", "swapped", "plantings", "veg_area", "keyzones"):
         if not a.get(k):
             a.pop(k, None)
-    if not any(a.get(k) for k in ("zones", "height", "demolished", "locked", "roads", "roads_removed", "density", "districts",
+    if not any(a.get(k) for k in ("parcel_zones", "zone_types", "zones", "height", "demolished", "locked", "roads", "roads_removed", "density", "districts",
                                   "reseed", "stamps", "styles", "overrides", "ground", "site", "road_edits", "palettes",
                                   "dress", "lookdev", "edit", "removed", "swapped", "plantings", "veg_area", "keyzones")):
         return ""
@@ -5059,6 +5060,10 @@ def _apply_swaps(street, SW, specs):
 VEG_PROXY = {"tree": "tree", "shrub": "shrub", "flower": "flower", "grass": "grasstuft", "rock": "rock", "hedge": "hedge"}
 
 
+def _park_parcel(A, pid, mid, zone_of):
+    return (A.get("parcel_zones", {}).get(pid) or zone_of(mid)) == "park"
+
+
 def veg_areas(P, A, osite, park_lots, zone_of=None, flots=None):
     """1.37 Vegetation: the green areas a Planting can dress: [(id, ring [(x, z)])]: the Blueprint parks (pk_###), the park lots
     (lot id) and, on a parcel plan, the park parcels (parcel id; a park lot on its parcel is that parcel)."""
@@ -5067,7 +5072,7 @@ def veg_areas(P, A, osite, park_lots, zone_of=None, flots=None):
     if parcels:
         for pid, pr in _LOT_CACHE.get("parcels", ()):
             mid = (sum(q[0] for q in pr) / len(pr), sum(q[1] for q in pr) / len(pr))
-            if zone_of(mid) == "park":
+            if _park_parcel(A, pid, mid, zone_of):
                 out.append((pid, [tuple(q) for q in pr]))
     for l in park_lots:
         if not (parcels and l.get("parcel")):
@@ -8942,6 +8947,30 @@ def _site_feats(site):
     return out
 
 
+# Parcel labels stay distinct from generation families, including in exported USD.
+PLAN_TYPES = {
+    "residential": ("Residential", "#f6d653"), "commercial": ("Commercial", "#539af2"),
+    "skyscraper": ("Skyscraper", "#ed465b"), "industrial": ("Industrial", "#ae79db"),
+    "mixed": ("Mixed use", "#ff963e"), "civic": ("Civic", "#f081b1"),
+    "park": ("Green areas", "#86c94b"), "suburban": ("Suburban", "#ebbc88"), "farm": ("Farm", "#bb9a4b")
+}
+
+
+def plan_types(a):
+    result = {k: dict(name=name, color=color, base=k) for k, (name, color) in PLAN_TYPES.items()}
+    result["civic"].update(base="commercial", height=24., coverage=.72, density=1.)
+    result["mixed"].update(base="commercial", mix=.5)
+    for key, params in a.get("zone_types", {}).items():
+        result.setdefault(key, dict(name=key, color="#6ad7ba", base="residential")).update(params)
+    return result
+
+
+def _plan_family(rule, pid, seed):
+    if "mix" in rule:
+        return "residential" if _rand(seed, "mix:" + pid) < rule["mix"] else "commercial"
+    return rule["base"]
+
+
 def _lot_index(root, lots, skip, lines=(), site=None, water=()):
     old = LOTS.get(root)
     allr = [(g["id"], [(q[0], q[2]) for q in g["pts"]], g["width"], str(g.get("src", "")).startswith("authored:"),
@@ -9289,6 +9318,32 @@ def build(stage, feats, P):
             zn_style[style] = {z: dict(d, **dict(zo.get(z, {}), **RZ.get(z, {}))) for z, d in ZONES.items()}
         return zn_style[style]
 
+    # Key massing by all non-planner inputs. Cache pristine results before overrides,
+    # locks, height paint and other downstream passes mutate copies.
+    pzones = A["parcel_zones"]
+    profiles = {k:{p:v for p,v in rule.items() if p not in ("name", "color")}
+                for k,rule in plan_types(A).items()}
+    background = authored_dump(dict(A, parcel_zones={}, zone_types={}))
+    base_key = (root, repr(sorted((k, v) for k, v in P.items() if k != "authored" and k not in LOOK_ONLY
+                                 and k not in OPTIMIZE_ONLY and not atmo_only(k))), background, bfp, repr(F))
+    prior_mass = _LOT_CACHE.get("massing", {}) if _LOT_CACHE.get("plan_key") == base_key else {}
+    next_mass, parcels = {}, {}
+    protected = edited_ids(A) | skip | {h["id"] for h in P["heroes"]}
+    for l0 in lots:
+        pid = l0.get("parcel_id", l0["id"])
+        if pid not in parcels:
+            ring = l0.get("parcel") or l0.get("poly") or l0["box"]
+            bi = block_of(l0["c"])
+            block = blocks[bi][0] if bi is not None else (l0.get("road"), l0.get("side"), l0.get("row"))
+            if bi is None and not l0.get("road"):
+                block = pid
+            parcels[pid] = dict(ring=ring, block=block, ids=[], locked=False, zone="", original="", c=l0["c"])
+        rec = parcels[pid]
+        rec["ids"].append(l0["id"])
+        rec["locked"] |= l0["id"] in protected
+        if not zoning:
+            rec.update(original="plain", zone="plain")
+    changed_lots = 0
     park_lots, zone_counts, substations = [], {}, []
     if zoning:
         base, lots = lots, []
@@ -9306,19 +9361,45 @@ def build(stage, feats, P):
                     and (min(l0["w"], l0["d"]) < 9 or l0["w"] * l0["d"] < 140)
                     and not any(n == "skyscraper" and _in_poly(l0["c"], ring) for n, ring in painted)):
                 z = "commercial"  # A narrow parcel can support a shop without squeezing a tower.
+            pid = l0.get("parcel_id", l0["id"])
+            rec = parcels[pid]
+            label = pzones.get(pid)
+            rule = profiles.get(label, {})
+            if not rec["original"]:
+                rec.update(original=z or "plain", zone=label or z or "plain")
+            if rule and not lk:
+                z = _plan_family(rule, pid, zs)
             rid = rkey(l0)
             if z is None:  # 1.21 Blueprint: an uncoloured filled lot is plain mid-rise massing
                 lots.append(dict(l0, zone=None, h=12.0 + 18.0 * _rand(P["seed_massing"], "h" + rid), family="block"))
                 continue
-            zn = zns(lstyle(l0["c"]))[z]
             zone_counts[z] = zone_counts.get(z, 0) + 1
+            token = (label, z, rule, l0["c"], l0["w"], l0["d"], l0["t"])
+            hit = prior_mass.get(l0["id"])
+            if hit and hit[0] == token:
+                next_mass[l0["id"]] = hit
+                if hit[1]:
+                    lots.append(dict(hit[1]))
+                if hit[2]:
+                    park_lots.append(dict(hit[2]))
+                if hit[3]:
+                    substations.append(dict(hit[3]))
+                continue
+            changed_lots += 1
+            zn = zns(lstyle(l0["c"]))[z]
+            if rule and "coverage" in rule:
+                zn = dict(zn, fp=rule["coverage"])
             dens = 1.0 if lk or not AD else AD.get(akey(l0["c"]), 1.0)  # 1.16 Density Paint
-            if not lk and _rand(zs, "keep" + rid) >= density_of(P, z, zn) * dens:  # left empty: a yard, a garden or a park
+            keep = rule.get("density", density_of(P, z, zn))
+            if not lk and (label == "park" or _rand(zs, "keep" + rid) >= keep * dens):  # left empty: a yard, a garden or a park
+                npk, nsub = len(park_lots), len(substations)
                 if z == "industrial" and P["lay_utilities"] and _rand(zs, "sub" + rid) < .4:
                     substations.append(dict(l0, zone=z))  # an electrical substation on a spare industrial lot
                 nt = zn["trees"]
                 if nt[1]:
                     park_lots.append(dict(l0, zone=z, trees=nt[0] + int(_rand(zs, "nt" + rid) * (nt[1] - nt[0] + 1))))
+                next_mass[l0["id"]] = (token, None, park_lots[-1] if len(park_lots)>npk else None,
+                                       substations[-1] if len(substations)>nsub else None)
                 continue
             fp = zn["fp"] if dens == 1.0 else min(1.0, max(.2, zn["fp"] * dens))
             l = dict(l0, zone=z, w=l0["w"] * fp, d=l0["d"] * fp)
@@ -9335,6 +9416,11 @@ def build(stage, feats, P):
                 l = vary_lot(P, z, rid, l, l0)
             l["fam"] = zn["fam"][int(_rand(P["seed_massing"], "f" + rid) * len(zn["fam"]))]
             l["family"] = l["fam"] if l["fam"] in FAMILIES else "block"
+            if rule and not lk:
+                l["plan_type"] = label
+                if "height" in rule:
+                    l["h"] = float(rule["height"])
+            next_mass[l0["id"]] = (token, dict(l), None, None)
             lots.append(l)
     else:
         lots = [dict(l) for l in lots]
@@ -9389,7 +9475,7 @@ def build(stage, feats, P):
             v = fit_view(mdl)
             if v["d"] <= P["lot_depth"] and mdl.get("weight", 1.0) > 0:
                 rpool.setdefault(mdl["zone"], []).append((j, v))
-        lots = refill_lots(lots, rpool, edited_ids(A), [stamp_box(s) for s in A["stamps"]], P["seed_layout"])
+        lots = refill_lots(lots, rpool, edited_ids(A) | {i for pid in pzones if pid in parcels for i in parcels[pid]["ids"]}, [stamp_box(s) for s in A["stamps"]], P["seed_layout"])
     if A["stamps"]:  # 1.17 Building Stamp: buildings placed by hand; the lots they overlap stay empty
         placed = []
         for s in A["stamps"]:
@@ -9453,6 +9539,8 @@ def build(stage, feats, P):
     fplots = footprint_lots(polys + gone_fp, lines, skyline, A["overrides"], AL, hfun, lambda c: AZ.get(akey(c)))  # 1.32: GIS footprints are buildings of the index too
     gwater = [f["ring"] for f in polys if f["kind"] == "water" and f.get("src") != "site:lake"]  # 1.32: the water of a map
     _lot_index(root, lots + fplots, skip, lines, A["site"], gwater)
+    _LOT_CACHE.update(plan_key=base_key, massing=next_mass)
+    LOTS[root].update(parcels=parcels, zoning=zoning, regenerated=changed_lots)
     FPLOTS = {l["id"]: l for l in fplots}
     LOTS[root]["conflicts"] = conflicts  # 1.23: pinned buildings a road now runs over
     for i, e in A["edit"].items():  # 1.32: a deployed asset keeps its own height: a pick (Deploy Asset, hover) reaches its top
@@ -9508,7 +9596,7 @@ def build(stage, feats, P):
     if P["park_density"] > 0 and zoning and P["infill"] and P["lot_method"] == "parcels" and flots is None:  # Park Trees: whole parcels
         for pid, pr in _LOT_CACHE.get("parcels", ()):
             mid = (sum(q[0] for q in pr) / len(pr), sum(q[1] for q in pr) / len(pr))
-            if zone_of(mid) == "park" and (wl is None or float(hfun(*mid)) >= wl + .5):
+            if _park_parcel(A, pid, mid, zone_of) and (wl is None or float(hfun(*mid)) >= wl + .5):
                 tiles.setdefault(tile_of([mid]), {}).setdefault("parkparcels", []).append((pid, pr))
     def pad_zone(bi, ring, mid):  # a drawn district (1.16) colours the blocks whose centre it holds
         dz = A["districts"] and authored_district_at(A, mid[0], mid[1])
@@ -9571,6 +9659,9 @@ def build(stage, feats, P):
     libkey = hash(tuple(m["name"] for m in lib))  # content, not identity: same library = same cached fits
     bank = list(P["bank"])  # Building Bank models: tried first, for the lots of their district and building type
     allm = lib + bank  # prototype index space: library models, then bank models
+    LOTS[root]["plan_models"] = sorted(set(asset_stem(m) for m in allm))
+    plan_pools = {label: [j for j, m in enumerate(allm) if asset_stem(m) in rule["models"]]
+                  for label, rule in profiles.items() if rule.get("models")}
     bankkey = hash(tuple((m["name"], m["zone"], m["type"], m["weight"]) for m in bank))
     bank_rows = {}
 
@@ -9796,6 +9887,30 @@ def build(stage, feats, P):
                   repr([(z, v["overlap"], v["priority"], tuple(v["targets"]), v["ring"]) for z, v in sorted(kzmeta["zones"].items())
                         if v["overlap"] in ("replace", "exclude")]))  # 1.39: a zone that cuts the city's street items changes the static dressing: painted weights thin the static dressing too; 1.36 removed assets
     static_hit = not reuse and _TILE_CACHE.get("static_key") == static_key
+    # A parcel can span the tile boundary of its building. Track both owners,
+    # plus vegetation and Key Zone instances whose distribution follows a change.
+    for pid, label in pzones.items():
+        if pid in parcels and label in profiles and zoning:
+            entry = parcels[pid]
+            z = _plan_family(profiles[label], pid, zs)
+            tiles.setdefault(tile_of([entry["c"]]), {}).setdefault("plan_pads", {}).setdefault(z, []).append(entry["ring"])
+    local_key = (base_key, tile_key[1:])
+    local = not reuse and _TILE_CACHE.get("local_key") == local_key
+    previous = _TILE_CACHE.get("records", {}) if local else {}
+    records, rebuilt = {}, []
+    counters = ("buildings", "heroes", "fallbacks", "bank", "filled")
+    if local:
+        # A full tile copy includes its static children. Don't lay old static
+        # specs over the result or classify a new vegetation layer as static.
+        static_hit = False
+    def tile_signature(t, coord):
+        return (tuple((l["id"], l.get("plan_type"), l.get("zone"), l["w"], l["d"], l["h"])
+                      for l in t.get("lots", ())),
+                tuple((l["id"], l.get("zone")) for l in t.get("parks", ())),
+                tuple(l["id"] for l in t.get("substations", ())),
+                tuple(pid for pid, pr in t.get("parkparcels", ())), repr(t.get("plan_pads")),
+                tuple((k, repr(v)) for k, v in street_tiles.get(coord, {}).items() if k.startswith(("veg:", "kz:"))),
+                tuple((k, repr(profiles.get(k))) for k in sorted({l["plan_type"] for l in t.get("lots", ()) if l.get("plan_type")})))
     street_spans = {}  # 1.35: ground street id -> {stretch: span}; None -> {id: cut vertices}; made at the first street ribbon
     atmo_lots, atmo_roof = [], []  # 1.28: buildings and rooftop units the atmosphere sources come from
     picks = {}  # 1.23 Populate: lot id -> (asset, source, palette key, no fit, reasons); explain_lot reads it
@@ -9846,6 +9961,27 @@ def build(stage, feats, P):
             prim.SetActive(False)  # unloaded: nothing below is generated
             continue
         report["loaded"].append(name)
+        sig = tile_signature(t, (ix, iz))
+        old = previous.get(name)
+        if old and old["sig"] == sig:
+            Sdf.CopySpec(_TILE_CACHE["layer"], Sdf.Path(tp), lyr, Sdf.Path(tp))
+            for k, value in old["counts"].items():
+                report[k] += value
+            for k, value in old["scatter"].items():
+                report["scatter"][k] = report["scatter"].get(k, 0) + value
+            for k in ("badModels", "warnings"):
+                if old[k]:
+                    report.setdefault(k, []).extend(old[k])
+            picks.update(old["picks"])
+            atmo_lots.extend(old["lots"])
+            atmo_roof.extend(old["roof"])
+            records[name] = old
+            continue
+        rebuilt.append(name)
+        before = {k: report[k] for k in counters}
+        prior_scatter = report["scatter"].copy()
+        nlot, nroof = len(atmo_lots), len(atmo_roof)
+        offsets = {k: len(report.get(k, ())) for k in ("badModels", "warnings")}
         for s in ("Terrain", "Water", "Transport", "Blocks", "Structures", "Dressing"):
             UsdGeom.Scope.Define(stage, "%s/%s" % (tp, s))
         for s, m in (("Terrain", "ground"), ("Water", "water"), ("Transport", "road"), ("Blocks", "concrete"), ("Structures", "concrete")):
@@ -9930,6 +10066,17 @@ def build(stage, feats, P):
             tri = _earclip(r["pts"])  # never fails: a ring it cannot clip is fanned
             _mesh(stage, lp, [(x, gy(x, z) + .025, z) for x, z in r["pts"]], [3] * len(tri), [i for tr in tri for i in tr])
             bind(lp, "grass")
+        for z, rings in t.get("plan_pads", {}).items():
+            points, indices = [], []
+            for ring in rings:
+                offset = len(points)
+                points.extend((x, .039 + gy(x, zz), zz) for x, zz in ring)
+                for tri in _earclip(ring):
+                    indices.extend(offset + j for j in tri)
+            if indices:
+                path = tp + "/Planning/" + z
+                _mesh(stage, path, points, [3] * (len(indices) // 3), indices)
+                bind(path, ground_material(z))
         if t.get("parcels"):  # property lines: rendered in the Zone Plan look, a viewport guide otherwise
             pc = UsdGeom.BasisCurves.Define(stage, tp + "/Terrain/Parcels")
             pc.CreateTypeAttr("linear")
@@ -10150,6 +10297,14 @@ def build(stage, feats, P):
                                       if fit is not None else ["the asset %s is not among this city's assets" % ov])
                     if zn and fit is None:
                         proto = zone_box(l["fam"], l["zone"])
+                elif l.get("plan_type") in plan_pools and not stamped:
+                    tag = l["plan_type"]
+                    pk = "planner:" + tag
+                    fit, stretched, why = palette_pick(lp, allm, plan_pools[tag], P["seed_massing"], True, tag)
+                    report["filled"] += stretched
+                    picks[l["id"]] = (asset_stem(allm[fit]) if fit is not None else "", "palette", pk, fit is None, why)
+                    if fit is None:
+                        proto = zone_box(l["fam"], l["zone"])
                 elif pk and not stamped:  # 1.23 Populate: only what the palette allows
                     if any(allm[k].get("corner") for k in pool(pk)):
                         lp = dict(lp, corner=is_corner(l))
@@ -10326,6 +10481,10 @@ def build(stage, feats, P):
             ip = _instancer(stage, mp, protos, inst)
             if zoning:
                 ip.CreateAttribute("metropolaris:instanceZones", Sdf.ValueTypeNames.StringArray).Set(inst_zone)
+            if any(l.get("plan_type") for l in tl):
+                labels = {l["id"]: l.get("plan_type") for l in tl}
+                ip.CreateAttribute("metropolaris:planningZones", Sdf.ValueTypeNames.StringArray).Set(
+                    [labels.get(it[0]) or z for it, z in zip(inst, inst_zone)])
             report["buildings"] += len(inst)
             bands += fac.pop("lit", [])
             for si, sk in ((0, "sign_a"), (1, "sign_b")):  # 1.33 Ads amount thins the facade signs by their own id
@@ -10380,7 +10539,7 @@ def build(stage, feats, P):
                     plant("%s_t%d" % (pid, k), q, u, r)
         for l in t_parks if (t_parks := t.get("parks")) else ():
             pr = l.get("parcel")
-            if l["id"] in planted:  # 1.37: its Planting dresses it
+            if l.get("parcel_id", l["id"]) in planted:  # 1.37: its Planting dresses it
                 continue
             if dens and pr and zoning and P["infill"] and P["lot_method"] == "parcels":
                 continue  # its whole parcel is planted above
@@ -10466,6 +10625,13 @@ def build(stage, feats, P):
                 _author_scatter(stage, tp + path, items, specs, bind, P["library_detail"])
                 report["scatter"][path.rsplit("/", 1)[1].lower()] = report["scatter"].get(path.rsplit("/", 1)[1].lower(), 0) + len(items)
 
+        records[name] = dict(sig=sig, counts={k: report[k]-before[k] for k in counters},
+                             scatter={k: v-prior_scatter.get(k, 0) for k, v in report["scatter"].items()
+                                      if v != prior_scatter.get(k, 0)},
+                             picks={l["id"]: picks[l["id"]] for l in tl if l["id"] in picks},
+                             lots=atmo_lots[nlot:], roof=atmo_roof[nroof:],
+                             **{k: report.get(k, [])[i:] for k, i in offsets.items()})
+    LOTS[root]["rebuilt_tiles"] = rebuilt
     lap("author tiles")
     if static_hit:
         sl = _TILE_CACHE["static"]
@@ -10489,7 +10655,7 @@ def build(stage, feats, P):
         cl = Sdf.Layer.CreateAnonymous()
         Sdf.CreatePrimInLayer(cl, tiles_path.GetParentPath())
         Sdf.CopySpec(lyr, tiles_path, cl, tiles_path)
-        _TILE_CACHE.update(key=tile_key, layer=cl, picks=picks, atmo=(atmo_lots, atmo_roof), report=json.dumps({k: report[k] for k in ("tiles", "loaded", "buildings", "heroes", "fallbacks", "bank", "filled", "scatter")}))
+        _TILE_CACHE.update(key=tile_key, local_key=local_key, records=records, layer=cl, picks=picks, atmo=(atmo_lots, atmo_roof), report=json.dumps({k: report[k] for k in ("tiles", "loaded", "buildings", "heroes", "fallbacks", "bank", "filled", "scatter")}))
 
     if root in LOTS:
         LOTS[root]["pick"] = picks  # 1.23: what each building's asset is and why (explain_lot)

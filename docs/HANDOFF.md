@@ -1,4 +1,57 @@
-# Metropolaris 1.49 · public handoff
+# Metropolaris 1.50 · public handoff
+
+## Release 1.50 · 14 December 2026
+
+City and Building 1.50 ship in otls and h20.5/otls. Building keeps its 1.49 behavior.
+The City builder embeds src/zoning_hud.py in ViewerStateModule. The installer includes
+the workspace source and regression test. See [Zoning Mode](REFERENCE.md#zoning-mode-in-150).
+
+- Enter the City state, click Zoning or use F6 then W. The two drafting views use a
+  cached Qt map of generated parcels and simplified massing. 3D uses the Solaris viewer
+  and temporary geometry drawables. Selection, polygon edits, palette changes and ratio
+  previews stay local until Apply. Leaving the tool discards uncommitted work.
+- Keep parcel_zones and zone_types in Authored City Data. Use the same parcel ID for a
+  frontage lot and its smaller infill lots. Keep legacy cell and district inputs underneath.
+  Locked or individually edited lots protect the whole parcel. The original families still
+  drive Match and materials. Custom types select a subset of available City building models.
+  The tile Massing instancer also carries planningZones for artist labels on edited tiles.
+- Cache pristine massing before per-building edits. On a planner-only cook, reuse unchanged
+  lot results and copy unaffected USD tile specs with their pick records, counts and
+  atmosphere inputs. Account for grass pads, vegetation and Key Zone scatter across tile
+  boundaries. Tile-local instancers are batched, so changed tiles still assemble their
+  other instances. Global indexing, downstream optimization and composition still run.
+  Other layout changes invalidate this fast path. Cache scope remains the most recent cook.
+- **STATIC** Backed up sources and private inputs outside Git. Verified source compilation,
+  whitespace and build copy hashes. Private scene, embedded build, gallery, logs and images
+  are excluded from public work. No change to released HDAs or example HIPs.
+- **STATIC** The release candidate passed validate_release with 295 tracked project files
+  and 349 ZIP entries. The Windows installer registered both builds under isolated temporary
+  roots. The public package requires the zoning HUD and regression test alongside both HDA pairs.
+- **HYTHON** Verified the installed definitions and embedded code against the candidate on
+  both hosts. The updater recognized 1.50 from 1.49 and reported 1.50 as current. H22 accepted
+  a matching archive and rejected a deliberately mismatched checksum. Both Building cooks
+  passed despite the builder's known temporary export_file reference warning.
+- **HYTHON** Houdini 22.0.368 and 20.5.445 passed validate_zoning, validate_shortcuts,
+  validate_paving, validate_industrial, validate_osm_adapt, validate_planting_traffic,
+  validate_pull_assets and validate_crowds. Use METROPOLARIS_CITY_VERSION=1.50 and
+  METROPOLARIS_OTLS_DIR set to each build directory with Building 1.50. H22 Midtown v004
+  passed in memory in 111.6 s with 19,165 buildings, 718 drivers and 920 pedestrians.
+  Scrubbing left generator and paving at one cook each. The separate historical full suites
+  are absent from this checkout.
+- **HYTHON** Private H22 OSM benchmark copy had 5,305 indexed parcels, 5,487 picks and
+  26 tiles. Preview of 425 parcels with 609 buildings kept the generator cook count unchanged.
+  One park change touched one lot and two tiles in 4.60 s, clearing it restored all picks in
+  4.26 s. These are generator timings. The final stage cooked without errors or warnings and
+  scrubbing caused no additional generation or paving cooks. A separate three-lot custom
+  assignment picked the requested model throughout and changed one tile. Recoloring alone
+  regenerated zero lots and zero tiles. Timings depend on machine load.
+- **GUI** Offscreen Qt tests passed on both builds. In the H22 GUI process, checked a hidden
+  widget with the benchmark layout, a 31-parcel brush preview and construction of native 3D
+  drawables. Live viewport depth, user input, undo, DPI scaling and FPS need artist review.
+  Connected selection follows neighboring parcels inside a road block. Open layouts fall back
+  to road side and row. Source footprints, hand stamps and grass without a buildable parcel
+  are outside this editor. Verify IDs after topology changes. Existing asset fit rules may
+  stretch models when a restricted library has no proportional fit.
 
 ## Release 1.49 · 14 December 2026
 
@@ -262,6 +315,7 @@ run `powershell -File tools/link_h22.ps1` once in the checkout. Keep generated c
 Houdini 20.5.445 has separate HDAs. Open the Manhattan Live scene in H22.
 
 ```powershell
+hython tests/validate_zoning.py
 hython tests/validate_paving.py
 hython tests/validate_osm_adapt.py
 hython tests/validate_industrial.py

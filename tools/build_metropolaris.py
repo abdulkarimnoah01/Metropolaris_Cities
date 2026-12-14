@@ -1,4 +1,4 @@
-"""Build otls/metropolaris_city_1.49.hda from src/, plus the demo HIP and published USD. Run with hython.
+"""Build otls/metropolaris_city_1.50.hda from src/, plus the demo HIP and published USD. Run with hython.
 
     hython tools/build_metropolaris.py
 """
@@ -20,8 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\",
 # otls/ beside the HIP: Houdini scans $HIP/otls on load, so the project folder can move
 # METROPOLARIS_OTLS_DIR builds into another folder (e.g. otls/h20.5 with an older Houdini) and skips the demo files
 OTLS = os.environ.get("METROPOLARIS_OTLS_DIR", "").replace("\\", "/") or ROOT + "/otls"
-HDA = OTLS + "/metropolaris_city_1.49.hda"
-ATMO_LAYER = "metropolaris::atmolayer::1.49"  # stored in HDA beside the city
+HDA = OTLS + "/metropolaris_city_1.50.hda"
+ATMO_LAYER = "metropolaris::atmolayer::1.50"  # stored in HDA beside the city
 HIP = ROOT + "/metropolaris_demo_v003.hip"
 PY = hou.scriptLanguage.Python
 
@@ -1084,7 +1084,7 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
            hidden(num("seed_dressing", "Dressing Seed", 1, 0, 9999, "Varies signs, facades and window bands only."))),
     folder("Interactive",  # 1.20: the viewport tools on their own tab; only the active tool's settings show
            hide_label(hou.LabelParmTemplate("ia_label", "", column_labels=("Press Enter in the viewport; the HUD lists the keys.",))),
-           menu("ia_mode", "Tool", m_IA_MODES, ("Inspect", "Zone Paint", "Height Paint", "Demolish", "Lock", "Road Draw",
+           menu("ia_mode", "Tool", m_IA_MODES, ("Inspect", "Zoning Mode", "Height Paint", "Demolish", "Lock", "Road Draw",
                                                 "Density Paint", "District Paint", "Regional Regenerate", "Building Stamp",
                                                 "Override", "Edit Building", "Emitter", "Railway", "Vegetation", "Key Zone", "Traffic", "Crowds"),
                 "The tool of the viewport Interactive Mode. Press F6 for Edit Mode to use the single keys shown on the HUD."),
@@ -1432,7 +1432,7 @@ out = sub.node("output0") or sub.createNode("output", "output0")
 out.setInput(0, over)
 sub.layoutChildren()
 
-node = sub.createDigitalAsset(name="metropolaris::city::1.49", hda_file_name=HDA, description="Metropolaris",
+node = sub.createDigitalAsset(name="metropolaris::city::1.50", hda_file_name=HDA, description="Metropolaris",
                               min_num_inputs=0, max_num_inputs=1, ignore_external_references=True, create_backup=False)
 d = node.type().definition()
 d.setParmTemplateGroup(ptg)
@@ -1493,7 +1493,7 @@ for s in ("OnCreated", "OnLoaded"):
 with open(ROOT + "/src/city_state.py", encoding="utf-8") as fh, open(ROOT + "/src/hud_overlay.py", encoding="utf-8") as fo, \
         open(ROOT + "/src/section_huds.py", encoding="utf-8") as fs, open(ROOT + "/src/section_hud_overlay.py", encoding="utf-8") as fq:
     # 1.14 Interactive Mode: the viewer state (Enter in the viewport); 1.35 the Qt HUD overlay and 1.39 the section HUDs ride along in the same module
-    d.addSection("ViewerStateModule", fh.read() + "\n" + fo.read() + "\n" + fs.read() + "\n" + fq.read())
+    d.addSection("ViewerStateModule", fh.read() + "\n" + fo.read() + "\n" + fs.read() + "\n" + fq.read() + "\n" + Path(ROOT, "src/zoning_hud.py").read_text(encoding="utf8"))
 # one state name per version: Houdini keeps the first state registered under a name, so a scene with 1.14 and 1.15
 # nodes would run the 1.14 code on both (1.14 itself, frozen, uses "metropolaris_city")
 STATE = "metropolaris_city_" + node.type().name().rsplit("::", 1)[1].replace(".", "_")

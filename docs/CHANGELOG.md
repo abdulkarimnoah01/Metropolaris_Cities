@@ -1,6 +1,8 @@
 # Version history
 
-What each release added. The current version is 1.49. Releases are tagged `v<version>`.
+What each release added. The current version is 1.50. Releases are tagged `v<version>`.
+
+**Version 1.50** adds [Zoning Mode](REFERENCE.md#zoning-mode-in-150) to the Solaris viewport. Select parcels with a brush, freehand outline, editable polygon, block or connected zone. Preview assignments, percentage mixes and custom building palettes before applying one undoable edit. Switch between Blueprint, Planning and City views. Zoning edits reuse unchanged massing and USD tiles. The companion Building SOP follows the release version with unchanged generation logic.
 
 **Version 1.49** adds [Advanced City Plan](REFERENCE.md#advanced-city-plan-in-149) for procedural street subdivision and district distribution on GIS imports. Street Trees chosen with Pull Assets use uniform USD model scale. Generated parks share the Vegetation lawn shader, including grass maps and optional scanned surfaces. Embedded cities can find textures beside the scene. City and Building ship for Houdini 22 and 20.5.
 

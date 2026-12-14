@@ -8,7 +8,7 @@ import hou
 from pxr import Usd, UsdGeom
 
 otls = Path(os.getenv("METROPOLARIS_OTLS_DIR", Path(__file__).resolve().parents[1] / "otls"))
-version = os.getenv("METROPOLARIS_CITY_VERSION", "1.49")
+version = os.getenv("METROPOLARIS_CITY_VERSION", "1.50")
 hou.hda.installFile(str(otls / f"metropolaris_city_{version}.hda"), change_oplibraries_file=False)
 city = hou.node("/stage").createNode(f"metropolaris::city::{version}")
 city.setParms(dict(plan_source="grid", street_pattern="grid", grid_sizex=400, grid_sizey=400,

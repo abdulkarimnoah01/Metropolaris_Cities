@@ -1,4 +1,4 @@
-"""Run with hython against the 1.49 build. Checks the embedded state and shipped keymap."""
+"""Check the selected City build and the released companion Building."""
 import json
 import os
 from pathlib import Path
@@ -10,8 +10,9 @@ from viewerstate.utils import hotkeyContextForState
 
 root = Path(__file__).resolve().parents[1]
 otls = Path(os.environ.get("METROPOLARIS_OTLS_DIR", root / "otls"))
-hou.hda.installFile(str(otls / "metropolaris_city_1.49.hda"), change_oplibraries_file=False)
-node = hou.node("/stage").createNode("metropolaris::city::1.49")
+version = os.environ.get("METROPOLARIS_CITY_VERSION", "1.50")
+hou.hda.installFile(str(otls / f"metropolaris_city_{version}.hda"), change_oplibraries_file=False)
+node = hou.node("/stage").createNode(f"metropolaris::city::{version}")
 definition = node.type().definition()
 module = {"__name__": "metropolaris_shortcut_test", "kwargs": {"type": node.type()}}
 exec(definition.sections()["ViewerStateModule"].contents(), module)
@@ -104,8 +105,8 @@ state._section_action("toggle_edit")
 assert state.edit_mode and indicator[-1]
 assert press("Esc") and not state.edit_mode
 
-hou.hda.installFile(str(otls / "metropolaris_building_1.49.hda"), change_oplibraries_file=False)
-building = hou.node("/obj").createNode("geo").createNode("metropolaris::building::1.49")
+hou.hda.installFile(str(otls / "metropolaris_building_1.50.hda"), change_oplibraries_file=False)
+building = hou.node("/obj").createNode("geo").createNode("metropolaris::building::1.50")
 assert len(building.geometry().prims()) > 0 and not building.errors()
 print(f"OK {hou.applicationVersionString()}: {len(defaults)} defaults, viewer-state dispatch, native pass-through and Building cook")
 
@@ -149,7 +150,7 @@ if module["QtCore"] is not None:
     assert not state.edit_mode and not filt.eventFilter(view, event)
     # Check the actual HUD pieces after resize, including the icon-only switch.
     state.hud = module["HudOverlay"](view)
-    state.hud.update(module["hud_model"]("inspect", {"v_hover": "Corner & Market <Shop>"}, "City1", "1.49"),
+    state.hud.update(module["hud_model"]("inspect", {"v_hover": "Corner & Market <Shop>"}, "City1", "1.50"),
                      "<table><tr><td>Residential</td><td>179</td></tr></table>")
     state.shud.update("plan", module["plan_hud_state"]())
     window.resize(1536, 900)

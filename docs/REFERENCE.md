@@ -3,6 +3,38 @@
 Every feature, tab and tool of the two assets. Start with the [README](../README.md); the Manhattan case study is in [MANHATTAN_CASE_STUDY.md](MANHATTAN_CASE_STUDY.md).
 
 
+## Zoning Mode in 1.50
+
+On a City 1.50 node press **Enter** in the scene viewer, then choose **Plan / Layout → Zoning**.
+The keyboard route is **F6**, then **W**. If the City has zoning off, use **Enable Automatic zoning**.
+Start with **2.5D Planning**. Use the wheel to zoom, middle drag to pan and **Fit** to recenter.
+**2D Blueprint** removes building height. **3D City** returns to the live Solaris view with
+parcel and building overlays. Building silhouettes are approximate. Overlay color changes affect
+planning visibility and leave production materials alone.
+
+1. Choose a swatch. **Brush** paints a preview. Shift + wheel adjusts radius, Ctrl + wheel
+   adjusts falloff. A soft edge includes fewer whole parcels toward the rim. Drag **Freehand**
+   to enclose parcel centers. In **Polygon**, click corners, drag them to revise, then use
+   **Finish polygon** or Enter. Backspace removes the last corner.
+2. Click **Parcel**, **Block** or **Connected** and pick a lot. Connected follows adjacent
+   parcels of its current type in that street block. New replaces the selection. Shift adds
+   and Ctrl subtracts. The footer reports the current parcel distribution, area and building
+   count. The right panel previews the pending assignment. Protected parcels are skipped.
+3. **Fill** assigns the target. **Replace** filters by the chosen source. **Redistribute**
+   divides the selected parcel count by your percentages, normalized to 100%. **Erase**
+   removes parcel assignments to reveal the original city, including earlier district or
+   cell edits. **Clear** discards the selection. Undo and Redo on the panel step through
+   selection changes. **Apply** commits one Houdini undo step. Use Ctrl+Z to undo that edit.
+4. Click **…** beside a swatch to change its name, overlay color or model list. **Custom zone**
+   adds a building family, target height, footprint share, build probability and a selection
+   from the City's deployed building models. Leave the list empty for the usual asset match.
+   Mixed Use combines residential and commercial parcels by a seeded share. Civic defaults to
+   a lower commercial building with space around it. **Save palette** commits definitions when
+   nothing is selected. **Revert palette** discards pending definitions.
+
+Apply before leaving Zoning. Work on a copy before changing road topology or parcel size,
+which can change parcel IDs. Imported source buildings remain independent of generated lots.
+
 ## Advanced City Plan in 1.49
 
 On a copy of a GIS City, select **Plan → OSM Adaptation → Advanced City Plan**. This mode
@@ -312,9 +344,9 @@ categories replace palettes and Deploy places them. The remaining steps are 1 Bo
 
 <a id="interactive-shortcuts-in-144"></a>
 
-### Interactive shortcuts in 1.46
+### Interactive shortcuts in 1.50
 
-Select a `metropolaris::city::1.49` node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once. While **EDIT ON** is visible, use the keys below without a prefix. Press **F6** again or click the same button to restore native shortcuts. **Esc** cancels a draft, stroke or picker first, then leaves Edit Mode. The clickable HUD works in either mode. Press **Shift+F9** to show or hide the HUD.
+Select a `metropolaris::city::1.50` node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once. While **EDIT ON** is visible, use the keys below without a prefix. Press **F6** again or click the same button to restore native shortcuts. **Esc** cancels a draft, stroke or picker first, then leaves Edit Mode. The clickable HUD works in either mode. Press **Shift+F9** to show or hide the HUD.
 
 | Key | Tool | Key | Tool |
 |---|---|---|---|
@@ -329,9 +361,9 @@ Select a `metropolaris::city::1.49` node and press Enter over the Solaris viewpo
 | J | Traffic | C | Crowds |
 | X | Delete the selected emitter in Emitter mode | | |
 
-In Edit Mode, use **1–9** for the available zone, planting, or Key Zone tool choices. Use `[` or `]` for brush radius, or `-` or `=` for brush strength in Height and Density. While drawing a road, railway, or Key Zone boundary, Enter finishes the draft, Backspace removes its last point, and Esc cancels.
+In Edit Mode, use **1–7** for the first seven Zoning swatches or **1–9** for the available planting or Key Zone choices. Use `[` or `]` for brush radius, or `-` or `=` for brush strength in Height and Density. While drawing a road, railway, or Key Zone boundary, Enter finishes the draft, Backspace removes its last point, and Esc cancels.
 
-Only F6 and Shift+F9 are registered with Houdini. Both were checked against the shipped Houdini 22.0.368 and 20.5.445 keymaps. Use Houdini's Hotkey Manager to change these toggles for the `metropolaris_city_1_48` viewer state. The sections below document bindings from earlier asset versions.
+Only F6 and Shift+F9 are registered with Houdini. Both were checked against the shipped Houdini 22.0.368 and 20.5.445 keymaps. Use Houdini's Hotkey Manager to change these toggles for the `metropolaris_city_1_50` viewer state. The sections below document bindings from earlier asset versions.
 
 ### Interactive tools in earlier versions
 
