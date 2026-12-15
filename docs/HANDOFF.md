@@ -1,5 +1,31 @@
 # Metropolaris 1.54 · public handoff
 
+## Manhattan Live v007 · public project · 15 December 2026
+
+Open [the project guide](../demos/Manhattan_Project/Public/README.md) for
+Midtown Aerial in Houdini 22. This is a scene update. The standalone City
+and Building release remains 1.54. The public HIP embeds a scene-specific
+City 1.55 development definition, including the multi-tile palette fix.
+Keep that definition active. The public scene uses the tracked map, daylight
+and Electra. Without a KitBash Root it shows the editable layout with proxy
+buildings. With the three local USD galleries, the snapshot resolves 46
+models and seven landmark placements. Keep local saves outside Public.
+
+- STATIC — Checked the six-file change, HIP metadata, Git exclusions and
+  package contents. Only the project README and portable HIP are eligible
+  from this demo folder. The package check covered 275 files and 328 ZIP
+  entries. No production HIP, licensed geometry, cast, caches or renders
+  are distributed.
+- HYTHON — H22.0.368 passed the Plan, zoning, paving, OSM adaptation,
+  industrial, planting and traffic, asset pull, shortcut, crowd, agent and
+  Midtown checks using the development build. Reopened the public HIP in
+  layout mode and with a local kit root. All 23,197 building IDs, prototype
+  names, positions and scales matched the working scene when linked.
+  Both modes had 38,085 pedestrians. The historical full City and Building
+  suites are absent from this checkout.
+- GUI — No live viewport or final Karma comparison for the portable scene.
+  The private atmosphere, HDRI and cast are intentionally omitted.
+
 ## Release 1.54 · 14 December 2026
 
 **Houdini 22 only until further notice.** Develop, build, test and release with H22.

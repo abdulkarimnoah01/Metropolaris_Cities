@@ -7,6 +7,8 @@
 
 [Development handoff and two-PC setup](docs/HANDOFF.md) · [Manhattan Live 1.43 archive](docs/handoff/Manhattan_Live_143.md)
 
+[Manhattan Live v007 for Houdini 22](demos/Manhattan_Project/Public/README.md) includes the editable Midtown Aerial layout and a local library control for the Manhattan, Tokyo and London kits.
+
 Procedural cities for Houdini Solaris. Two digital assets, one USD city: streets, districts, parcels, buildings, street
 life, lighting and atmosphere, planned on a map or drawn in the viewport, from a street grid or from real OpenStreetMap data.
 

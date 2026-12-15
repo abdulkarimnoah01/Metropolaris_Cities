@@ -9,6 +9,12 @@ demos/cache/
 demos/usd/
 demos/publish/
 demos/maps/
+# Private Manhattan work scenes, local catalogs and licensed references
+/demos/Manhattan_Project/*
+!/demos/Manhattan_Project/Public/
+/demos/Manhattan_Project/Public/*
+!/demos/Manhattan_Project/Public/README.md
+!/demos/Manhattan_Project/Public/metropolaris_manhattan_live_v007.hip
 # release output
 release/
 *.zip

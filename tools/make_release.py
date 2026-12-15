@@ -30,6 +30,11 @@ HOUDINI = {"min": "22.0", "max_exclusive": "23.0", "builds": {"22": ""}}
 PAYLOAD_DIRS = ("otls", "h22", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures",
                 "tools", "tests", "installer", "vendor")
 PAYLOAD_ROOT = {"README.md", "AGENTS.md", "LICENSE", ".gitignore", ".gitattributes"}
+# The parent directory also contains private production scenes on artist machines.
+PUBLIC_MANHATTAN = {
+    "demos/Manhattan_Project/Public/README.md",
+    "demos/Manhattan_Project/Public/metropolaris_manhattan_live_v007.hip",
+}
 
 
 def version():
@@ -44,7 +49,7 @@ def git(*args):
 def payload_files():
     """Tracked files that go into payload/: the folders above, plus project metadata."""
     tracked = git("ls-files", "--cached").splitlines()
-    return [f for f in tracked if f.split("/")[0] in PAYLOAD_DIRS or f in PAYLOAD_ROOT]
+    return [f for f in tracked if f.split("/")[0] in PAYLOAD_DIRS or f in PAYLOAD_ROOT or f in PUBLIC_MANHATTAN]
 
 
 def notes():
@@ -88,7 +93,7 @@ def build(out, allow_dirty=False, ver=None):
             (payload / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / f, payload / f)
         # Installed projects keep the old demo paths without tracking duplicate HIPs.
-        shutil.copytree(payload / "h22", payload / "demos")
+        shutil.copytree(payload / "h22", payload / "demos", dirs_exist_ok=True)
         handoff = (payload / "docs/HANDOFF.md").read_bytes()
         (top / "HANDOFF.md").write_bytes(handoff.replace(b"](handoff/", b"](payload/docs/handoff/"))
         shutil.copy2(ROOT / "installer" / "MainMenuCommon.xml", payload)
