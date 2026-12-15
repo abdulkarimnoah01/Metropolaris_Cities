@@ -1,6 +1,8 @@
 # Version history
 
-What each release added. The current version is 1.55. Releases are tagged `v<version>`.
+What each release added. The current version is 1.56. Releases are tagged `v<version>`.
+
+**Version 1.56** keeps deployed buildings on their lots in Houdini 22. The Plinth Margin no longer widens a deployed Library asset past its lot; Footprint Cover can still stretch it to the lot. Lots that a ground road runs into shrink about their centre until they clear the carriageway, or are left out. The portable Manhattan Live scene accepts a KitBash Root with only some of the kits: a missing model draws the local model of the same type closest in size and keeps its name, so overrides no longer fall back to procedural boxes. Building 1.56 keeps the previous generation logic.
 
 **Version 1.55** simplifies [Plan / Layout](REFERENCE.md#plan-155) to seven tools in Houdini 22. Select buildings as a group, transfer selections to Zoning, develop parcels, copy properties, replace assets and randomize eligible lots with a seed. The City HDA fixes asset palette indexing across tiles and supports the public Manhattan Live v007 scene. Building 1.55 keeps the previous generation logic.
 

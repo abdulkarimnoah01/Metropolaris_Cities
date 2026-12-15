@@ -10,7 +10,7 @@ from viewerstate.utils import hotkeyContextForState
 
 root = Path(__file__).resolve().parents[1]
 otls = Path(os.environ.get("METROPOLARIS_OTLS_DIR", root / "otls"))
-version = os.environ.get("METROPOLARIS_CITY_VERSION", "1.55")
+version = os.environ.get("METROPOLARIS_CITY_VERSION", "1.56")
 hou.hda.installFile(str(otls / f"metropolaris_city_{version}.hda"), change_oplibraries_file=False)
 node = hou.node("/stage").createNode(f"metropolaris::city::{version}")
 definition = node.type().definition()

@@ -562,6 +562,8 @@ def deploy_models(snapshot):
             m["atmo"] = e["atmo"]  # 1.28: an asset tagged smoke or steam emits (atmo_sources)
         if e.get("landmark"):
             m["landmark"] = True
+        if e.get("stem"):
+            m["stem"] = e["stem"]  # 1.56: a stand-in answers to the name of the model it replaces (asset_stem)
         if e["district"] == "street":
             street.setdefault(e["type"], []).append(m)
         elif e["district"] == "park":  # 1.37: park_<type>: the Vegetation layers of that type (park_tree: also the old park trees)
@@ -675,10 +677,29 @@ def library_summary():
     return _SUMMARY
 
 
+def kit_file(kit_root, name):
+    """1.56: the portable Manhattan Live scene's model `name` under the KitBash Root `kit_root`, in the kit layout
+    <root>/Manhattan/Manhattan, <root>/Tokyo/Assets or <root>/london kitbash/Assets, or flat (<root>/Manhattan, <root>,
+    any <root>/<kit>). A row whose own path exists (added from an Asset Gallery) keeps it."""
+    if os.path.isfile(name):
+        return name.replace(chr(92), "/")
+    base = os.path.basename(name)
+    kit = ("Manhattan/Manhattan" if base.startswith("KB3D_MIM_") else
+           "Tokyo/Assets" if base.startswith("KB3D_NTO_") else "london kitbash/Assets")
+    cands = [os.path.join(kit_root, kit, base), os.path.join(kit_root, kit.split("/")[0], base), os.path.join(kit_root, base)]
+    found = next((c for c in cands if os.path.isfile(c)), None)
+    if found is None and os.path.isdir(kit_root):  # e.g. <root>/NeoTokyo/KB3D_NTO_BldgLG_A.usdc
+        found = next((p for p in (os.path.join(kit_root, d, base) for d in sorted(os.listdir(kit_root))) if os.path.isfile(p)), None)
+    return (found or cands[0]).replace(chr(92), "/")
+
+
 def deploy_status(node):
     """The Deploy info line: the assets in the scene's snapshot and whether the Library changed since Deploy."""
     try:
         snap = json.loads(node.evalParm("deploy_assets") or "[]")
+        kits = node.parm("manhattan_kits") and node.evalParm("manhattan_kits").strip()
+        if kits and node.userData("midtown_public") == "v007":  # 1.56: the portable scene's rows resolve under KitBash Root
+            snap = [dict(e, file=kit_file(kits, e["file"])) for e in snap]
         n, gone = len(snap), sum(not os.path.isfile(e["file"]) for e in snap)
         mode = node.parm("deploy").evalAsString()
         changed = node.evalParm("deploy_key") and library_summary()["key"] != node.evalParm("deploy_key")
@@ -7876,8 +7897,9 @@ def authored_palette(a, key, tags=(), assets=(), style=""):
 
 
 def asset_stem(m):
-    """The name a palette uses for a model: its file name without extension, lower case."""
-    return os.path.splitext(os.path.basename(m["file"]))[0].lower()
+    """The name a palette uses for a model: its file name without extension, lower case (1.56: a stand-in's, the stem
+    of the model it stands in for)."""
+    return m.get("stem") or os.path.splitext(os.path.basename(m["file"]))[0].lower()
 
 
 def palette_pool(models, p):
@@ -8796,6 +8818,52 @@ def _road_clear(roads, c, half):
     return worst, push
 
 
+ROAD_TRIM = [0, 0]  # the last build's lots_off_roads (trimmed, dropped)
+
+
+def lots_off_roads(lots, roads, step=4.0, slack=.5):
+    """1.56: a lot a ground road runs into (an imported map's lot under a street) shrinks about its centre until it clears
+    the carriageway (width / 2 - slack from the centre line), down to half its size; one still on the road is left out.
+    Pinned and shaped lots stay as they are. Returns (lots, trimmed count, dropped count)."""
+    seg = [(np.array((a[0], a[2]), float), np.array((b[0], b[2]), float), g["width"] / 2 - slack)
+           for g in roads for a, b in zip(g["pts"], g["pts"][1:])]
+    if not seg:
+        return lots, 0, 0
+    A = np.array([s[0] for s in seg])
+    B = np.array([s[1] for s in seg])
+    H = np.array([s[2] for s in seg])
+    lo, hi = np.minimum(A, B) - H[:, None], np.maximum(A, B) + H[:, None]
+    out, trimmed, dropped = [], 0, 0
+    for l in lots:
+        if l.get("pinned") or "poly" in l or "t" not in l:
+            out.append(l)
+            continue
+        c, r = np.asarray(l["c"], float), math.hypot(l["w"], l["d"]) / 2
+        k = np.nonzero(np.all(lo <= c + r, 1) & np.all(hi >= c - r, 1))[0]
+        if not len(k):
+            out.append(l)
+            continue
+        a, ab, h = A[k], B[k] - A[k], H[k]
+        t = np.asarray(l["t"], float)
+        n = np.array((-t[1], t[0]))
+        for f in (1.0, .9, .8, .7, .6, .5):
+            w, d = l["w"] * f, l["d"] * f
+            u, v = np.meshgrid(np.linspace(-.5, .5, int(w / step) + 2), np.linspace(-.5, .5, int(d / step) + 2))
+            p = c + (u.ravel()[:, None] * w) * t + (v.ravel()[:, None] * d) * n  # (m, 2) samples over the lot
+            q = p[:, None, :] - a[None]  # (m, k, 2)
+            s = np.clip((q * ab[None]).sum(2) / np.maximum((ab * ab).sum(1), 1e-9)[None], 0.0, 1.0)
+            if np.all(np.hypot(*(q - s[..., None] * ab[None]).transpose(2, 0, 1)) >= h[None]):
+                break
+        else:
+            dropped += 1
+            continue
+        if f < 1.0:
+            trimmed += 1
+            l = dict(l, w=w, d=d, box=_corners(l["c"], l["t"], w, d))
+        out.append(l)
+    return out, trimmed, dropped
+
+
 def pin_resolution(ix, a, lid, how):
     """1.25 Conflicts: the Blueprint edit (kind, data) that resolves the pinned building `lid` a road runs over, from
     the lot index `ix` and the authored data `a` that holds its pin: release (unpin it), move (the same footprint
@@ -9621,6 +9689,8 @@ def build(stage, feats, P):
         conflicts = [p["id"] for c, _, p in pinned  # a road over a pinned building: kept, and reported (1.25 shows it)
                      if any(float(_line_dists(np.array([c[0]]), np.array([c[1]]), g["pts"])[0])
                             < g["width"] / 2 + min(p["w"], p["d"]) / 2 for g in gr)]
+    global ROAD_TRIM
+    lots, *ROAD_TRIM = lots_off_roads(lots, _ground_roads(lines))  # 1.56: no lot under a street (trimmed, dropped kept for checks)
     if P["deploy"] == "refill" and zoning and P["bank"]:  # 1.27 Refill: street spans re-cut to the assets' footprints
         rpool = {}  # district -> [(bank index, model as it stands)]; no deeper than a lot row, so rows never overlap
         for j, mdl in enumerate(P["bank"]):
@@ -10510,6 +10580,10 @@ def build(stage, feats, P):
                         scale = (l["w"] / cw, l["h"] / m["h"], l["d"] / cd)
                     elif P["lot_cover"] > 0:  # Footprint Cover: wider toward the lot edges, the height keeps its scale
                         scale = (s + P["lot_cover"] * (l["w"] / cw - s), s, s + P["lot_cover"] * (l["d"] / cd - s))
+                    if deploy and fit >= len(lib) and not refilled:
+                        # 1.56: a deployed Library asset has no modelled ground, so the Plinth Margin pushed it over the street:
+                        # the whole model stays on its lot, stretched narrower or shallower, its height scale unchanged
+                        scale = (min(scale[0], l["w"] / m["w"]), scale[1], min(scale[2], l["d"] / m["d"]))
                     if m.get("turn"):  # a side entrance turned a quarter: its own x runs across the lot
                         scale, yaw = (scale[2], scale[1], scale[0]), yaw + m["turn"]
                     yaw += math.pi if l["side"] == 1 else 0.0  # assets face +Z: turn the front toward the street
@@ -13038,15 +13112,20 @@ def cook(lop):
         else:
             P["deploy"] = "match"
             def local_asset(name):
-                kit = ("Manhattan/Manhattan" if name.startswith("KB3D_MIM_") else
-                       "Tokyo/Assets" if name.startswith("KB3D_NTO_") else "london kitbash/Assets")
-                return os.path.join(kit_root,kit,os.path.basename(name)).replace(chr(92),"/")
-            for row in P["deploy_assets"]:
+                return kit_file(kit_root, name)
+            rows = P["deploy_assets"]
+            for row in rows:
                 row["file"] = local_asset(row["file"])
                 row["lods"] = [local_asset(f) if f else "" for f in row["lods"]]
-            absent = [r["file"] for r in P["deploy_assets"] if not os.path.isfile(r["file"])]
-            if absent:
-                raise hou.NodeError("Check KitBash Root. Missing %d models including %s" % (len(absent),absent[0]))
+            have = [r for r in rows if os.path.isfile(r["file"])]
+            if not have:
+                raise hou.NodeError("Check KitBash Root. None of the %d models is there, for example %s" % (len(rows), rows[0]["file"]))
+            for row in rows:  # 1.56: a kit this machine lacks (Manhattan alone): the row keeps its name, so directed sites still
+                if not os.path.isfile(row["file"]):  # resolve, and draws the local model of its type closest in size
+                    pool = [r for r in have if r["type"] == row["type"]] or have
+                    m = min(pool, key=lambda r: sum(abs(math.log(r[k] / row[k])) for k in ("w", "d", "h")))
+                    row.update(stem=os.path.splitext(os.path.basename(row["file"]))[0].lower(),  # overrides that name it still find it
+                               file=m["file"], lods=list(m["lods"]), w=m["w"], d=m["d"], h=m["h"], tris=m["tris"], asset=m["asset"])
     P["street_tex"] = street_tex_dir(hda.type().definition().libraryFilePath())  # 1.35: the road material's baked textures
     P["plantings"] = plantings_of(hda) + [g for g in (master_group(hda),) if g]  # 1.37 Vegetation; 1.38 the Master Park last
     P["kzones"] = kzones_of(hda)  # 1.39 Key Zones

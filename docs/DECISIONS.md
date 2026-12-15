@@ -309,3 +309,6 @@
 - Poses for all pedestrians come from one searchsorted over a flat table of every walk edge; the per-agent
   `TrafficLane.pose` calls were half the cook at 20,000 pedestrians. Output is numpy end to end (`Vt.*Array.FromNumpy`;
   quaternions are stored i, j, k, real).
+- 1.56: the Plinth Margin (bank_margin) shrinks the fitted footprint of bank models only; a deployed Library asset has no modelled ground, so its scale is capped at lot w / model w and lot d / model d (it overhung 1.19 to 1.26 times).
+- 1.56: lots under a ground road (imported OSM lots) shrink about their centre to clear width / 2 - 0.5 m, down to half size, else they are left out (`lots_off_roads`, after pins).
+- 1.56: a Deploy stand-in (portable row whose kit is missing) carries `stem`, the replaced file's stem; `asset_stem` prefers it, so overrides and palettes that name the missing model still resolve instead of falling back to a procedural box.

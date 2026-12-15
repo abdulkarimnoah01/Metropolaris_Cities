@@ -1,4 +1,26 @@
-# Metropolaris 1.55 · public handoff
+# Metropolaris 1.56 · public handoff
+
+## Release 1.56 · 15 December 2026 · Houdini 22 only
+
+City and Building 1.56 are 1.55 plus three changes in `src/metropolaris.py`. Building generation is unchanged.
+
+- **Buildings stay on their lots.** A deployed Library asset was fitted with the Plinth Margin (4 m), so it overhung
+  its lot by about a fifth. A deployed asset is now limited to its lot's width and depth. Footprint Cover can still
+  stretch it to the lot. Its height scale is unchanged. Any lot a ground road runs into shrinks about its centre until
+  it clears the carriageway, down to half size (`lots_off_roads`). A lot still on the road after that is left out.
+  Pinned lots and shaped lots are not changed.
+- **A partial KitBash Root works.** The portable v007 scene resolves the kit layouts `<root>/Manhattan/Manhattan`,
+  `<root>/Manhattan`, `<root>` and every `<root>/<kit>` folder (`kit_file`). A row whose model is missing draws the
+  local model of the same type closest in size and keeps the missing model's stem (`asset_stem`), so overrides and
+  palettes that name it still draw a model instead of a procedural box. Without this, 1.55 stopped with
+  "Missing 29 models" when only the Manhattan kit was present.
+- **HYTHON** `tests/validate_road_fit.py` (new) failed on 1.55 and passes on 1.56. On the development workspace the
+  Manhattan Live scene with the Manhattan kit cooked without errors under 1.56: buildings crossing street meshes went
+  from 3,220 (503 over 50 m²) to 6 (393 m² in all), at 23,143 buildings instead of 23,197 (9 lots trimmed,
+  54 left out). With the Manhattan, NeoShanghai and NeoTokyo gallery models added it drew 0 procedural boxes.
+  All twelve Houdini 22.0.368 suites listed in section 2 passed on the public checkout with 1.56 (Midtown 202 s).
+- **GUI** Not checked in the viewport or Karma. The 6 remaining overlaps sit on street meshes that are not in the
+  ground-road list.
 
 ## Release 1.55 · 15 December 2026 · Houdini 22 only
 
@@ -494,6 +516,7 @@ run `powershell -File tools/link_h22.ps1` once in the checkout. Keep generated c
 Use Houdini 22.0.368 for the checks below. Open the Manhattan Live scene in H22.
 
 ```powershell
+hython tests/validate_road_fit.py
 hython tests/validate_plan.py
 hython tests/validate_zoning.py
 hython tests/validate_paving.py
