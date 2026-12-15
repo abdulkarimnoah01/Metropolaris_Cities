@@ -71,6 +71,8 @@ def build(out, allow_dirty=False, ver=None):
     required.update({"src/osm_adapt.py", "tests/validate_osm_adapt.py", "tests/validate_pull_assets.py",
                      "tests/validate_industrial.py", "tests/validate_planting_traffic.py"})
     required.update({"src/hud_overlay.py", "src/section_hud_overlay.py", "src/city_state.py", "tests/validate_shortcuts.py"})
+    required.update(PUBLIC_MANHATTAN)
+    required.update({"src/plan_actions.py", "tests/validate_plan.py"})
     required.update({"src/zoning_hud.py", "tests/validate_zoning.py"})
     required.update({"src/crowd_agents.py", "src/crowds.py", "tools/build_electra.py",
                      "tests/validate_crowds.py", "tests/validate_crowd_agents.py", "docs/CROWDS.md"})

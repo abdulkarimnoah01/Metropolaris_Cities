@@ -1,13 +1,17 @@
 """Exercise parcel edits and the real embedded Qt zoning workspace on an isolated City."""
+import json
 import os
+import tempfile
 from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 import hou
+from pxr import Usd, UsdGeom
 
 root=Path(__file__).resolve().parents[1]
-lib=Path(os.getenv("METROPOLARIS_OTLS_DIR",root/"otls"))/"metropolaris_city_1.54.hda"
+version=os.getenv("METROPOLARIS_CITY_VERSION","1.55")
+lib=Path(os.getenv("METROPOLARIS_OTLS_DIR",root/"otls"))/f"metropolaris_city_{version}.hda"
 hou.hda.installFile(str(lib),change_oplibraries_file=False,force_use_assets=True)
-n=hou.node("/stage").createNode("metropolaris::city::1.54")
+n=hou.node("/stage").createNode(f"metropolaris::city::{version}")
 m=n.hdaModule()
 n.setParms(dict(plan_source="grid",grid_sizex=490,grid_sizey=490,grid_blockx=80,grid_blocky=80,zone_mode="auto",
                 paving_mode="basic",tile_size=120,lot_method="parcels",parcel_fill=1))
@@ -133,4 +137,21 @@ n.parm("authored").set(m.authored_dump(a))
 ix=cook()
 assert key not in ctx["ParcelSelection"](m,ix).valid
 assert n.stage() and not n.errors(),n.errors()
+
+# A model palette on one tile must leave the road tagging helper callable on subsequent tiles.
+with tempfile.TemporaryDirectory() as tmp:
+    path=(Path(tmp)/"office.usda").as_posix()
+    model=Usd.Stage.CreateNew(path)
+    model.SetDefaultPrim(UsdGeom.Cube.Define(model,"/Office").GetPrim())
+    model.GetRootLayer().Save()
+    del model
+    row=dict(name="office",file=path,district="commercial",type="office",
+             w=2.,h=2.,d=2.,tris=12,lods=["","",""])
+    a=m.authored_load("")
+    a["zone_types"]["commercial"]=dict(base="commercial",models=["office"],density=1.)
+    a["parcel_zones"]={pid:"commercial" for pid in ix["parcels"]}
+    n.setParms(dict(authored=m.authored_dump(a),deploy="match",deploy_assets=json.dumps([row])))
+    ix=cook()
+    assert len(ix["rebuilt_tiles"])>1 and ix["pick"]
+    assert all(pick[:2]==("office","palette") for pick in ix["pick"].values())
 print("OK zoning selection, edit isolation, USD reuse, rules, reset and locking",hou.applicationVersionString())

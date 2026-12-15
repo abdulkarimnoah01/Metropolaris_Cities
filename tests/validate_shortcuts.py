@@ -10,7 +10,7 @@ from viewerstate.utils import hotkeyContextForState
 
 root = Path(__file__).resolve().parents[1]
 otls = Path(os.environ.get("METROPOLARIS_OTLS_DIR", root / "otls"))
-version = os.environ.get("METROPOLARIS_CITY_VERSION", "1.54")
+version = os.environ.get("METROPOLARIS_CITY_VERSION", "1.55")
 hou.hda.installFile(str(otls / f"metropolaris_city_{version}.hda"), change_oplibraries_file=False)
 node = hou.node("/stage").createNode(f"metropolaris::city::{version}")
 definition = node.type().definition()
@@ -30,10 +30,12 @@ keys = module["KEYS"]
 hotkeys = module["HOTKEYS"]
 edit = module["EDIT_ACTIONS"]
 defaults = list(hotkeys.values())
-assert set(keys) == set(module["LIVE"])
+assert tuple(keys[m] for m in module["PLAN_RAIL"])==tuple("QWERTYU")
+assert module["PLAN_RAIL"]==("inspect","zone","road","edit","stamp","demolish","rail")
+assert set(keys).issubset(module["LIVE"])
 assert len(defaults) == len(set(defaults))
 assert not (native & {key.split(">", 1)[0].casefold() for key in defaults})
-assert len(edit) == 32 and hotkeys == {"toggle_edit": "F6", "toggle_hud": "Shift+F9"}
+assert len(edit) == len(keys)+len(module["ALIASES"])+14 and hotkeys == {"toggle_edit": "F6", "toggle_hud": "Shift+F9"}
 assert {row["mode"]: row["key"] for row in module["hud_model"]("inspect", {})["rail"]} == {
     mode: keys[mode] for mode in module["PLAN_RAIL"]
 }
@@ -76,12 +78,13 @@ for mode in keys:
     assert node.parm("ia_mode").evalAsString() == mode
 assert not press("Shift+E") and not press("Alt+E")
 assert not press("Ctrl+W") and not press("Space")
-assert press("e", "h.pane.gview.xformrotate") and node.parm("ia_mode").evalAsString() == "district"
+assert press("e", "h.pane.gview.xformrotate") and node.parm("ia_mode").evalAsString() == "road"
 for command, letter in module["VIEW_COMMAND_KEYS"].items():
     assert press("", command) and state._mode() == edit[letter]
-assert press("e")
-assert press("2") and node.evalParm("dp_zone") == 1
-assert press("R")
+assert press("w")
+assert press("2") and node.evalParm("ia_zone") == 1
+assert press("S") and state._mode()=="regen"
+node.parm("ia_mode").set("height")
 before = node.evalParm("ia_radius"), node.evalParm("ia_strength")
 assert press("]") and press("=")
 assert node.evalParm("ia_radius") > before[0] and node.evalParm("ia_strength") > before[1]
@@ -105,8 +108,8 @@ state._section_action("toggle_edit")
 assert state.edit_mode and indicator[-1]
 assert press("Esc") and not state.edit_mode
 
-hou.hda.installFile(str(otls / "metropolaris_building_1.54.hda"), change_oplibraries_file=False)
-building = hou.node("/obj").createNode("geo").createNode("metropolaris::building::1.54")
+hou.hda.installFile(str(otls / f"metropolaris_building_{version}.hda"), change_oplibraries_file=False)
+building = hou.node("/obj").createNode("geo").createNode(f"metropolaris::building::{version}")
 assert len(building.geometry().prims()) > 0 and not building.errors()
 print(f"OK {hou.applicationVersionString()}: {len(defaults)} defaults, viewer-state dispatch, native pass-through and Building cook")
 
@@ -134,7 +137,7 @@ if module["QtCore"] is not None:
     from unittest.mock import patch
     handle = window.windowHandle()
     assert handle is not None
-    for letter, expected in zip("ERTS", ("district", "density", "road", "regen")):
+    for letter, expected in zip("ERTS", ("road", "edit", "stamp", "regen")):
         event = gui.QKeyEvent(core.QEvent.KeyPress, ord(letter), core.Qt.NoModifier)
         with patch.object(widgets.QApplication, "widgetAt", return_value=other):
             assert not filt.eventFilter(handle, event)
@@ -150,7 +153,7 @@ if module["QtCore"] is not None:
     assert not state.edit_mode and not filt.eventFilter(view, event)
     # Check the actual HUD pieces after resize, including the icon-only switch.
     state.hud = module["HudOverlay"](view)
-    state.hud.update(module["hud_model"]("inspect", {"v_hover": "Corner & Market <Shop>"}, "City1", "1.54"),
+    state.hud.update(module["hud_model"]("inspect", {"v_hover": "Corner & Market <Shop>"}, "City1", version),
                      "<table><tr><td>Residential</td><td>179</td></tr></table>")
     state.shud.update("plan", module["plan_hud_state"]())
     window.resize(1536, 900)

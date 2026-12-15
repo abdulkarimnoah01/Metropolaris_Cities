@@ -1,12 +1,40 @@
-# Metropolaris 1.54 · public handoff
+# Metropolaris 1.55 · public handoff
+
+## Release 1.55 · 15 December 2026 · Houdini 22 only
+
+City and Building ship together at 1.55. Building generation is unchanged.
+[Plan / Layout](REFERENCE.md#plan-155) groups selection, zoning, roads, buildings,
+placement, demolition and railways under Q through U in F6 Edit Mode. The older
+tools remain available for existing workflows. Select multiple buildings, edit or
+copy properties, replace models, lock selections and transfer eligible parcels to
+Zoning. Develop sets occupancy, footprint coverage, subdivisions and floors
+independently of the selected zone. Randomize uses a seed and respects protected lots.
+The standalone City includes the multi-tile palette fix and public v007 library handling.
+
+- **STATIC** The package requires Plan source and validation, both 1.55 HDAs and
+  the public Manhattan v007 project. Only the public HIP and its guide belong in
+  the Manhattan demo directory in the archive. All 53 Python files compiled.
+  Verified the 279 project files and 332 ZIP entries. The isolated installer
+  targeted 22.0 only. The updater accepted 1.54, treated 1.55 as current and
+  rejected unsupported Houdini versions and a bad checksum.
+- **HYTHON** Houdini 22.0.368 passed all eleven suites listed below, including
+  Plan selection, dialogs, parcel reset and tile reuse. Verified the built definitions.
+  The Building builder warned about export_file during construction. The completed
+  Export USD button wrote a Y-up /Building with ten meshes and eleven materials.
+  Midtown v004 passed. The public v007 HIP can warn about a newer City definition
+  on load. The installed 1.55 cooked Midtown Aerial with 23,197 building sites
+  and 38,085 pedestrians without cook errors or warnings.
+- **GUI** No fresh interactive viewport or Karma review for this release. Plan
+  dialogs were exercised offscreen. Check F6 selection and the aerial shot in a
+  copy of the scene when reviewing the update.
 
 ## Manhattan Live v007 · public project · 15 December 2026
 
 Open [the project guide](../demos/Manhattan_Project/Public/README.md) for
-Midtown Aerial in Houdini 22. This is a scene update. The standalone City
-and Building release remains 1.54. The public HIP embeds a scene-specific
+Midtown Aerial in Houdini 22. At initial publication the standalone
+release was 1.54. The public HIP embeds a scene-specific
 City 1.55 development definition, including the multi-tile palette fix.
-Keep that definition active. The public scene uses the tracked map, daylight
+Both the embedded and released 1.55 support this project. The public scene uses the tracked map, daylight
 and Electra. Without a KitBash Root it shows the editable layout with proxy
 buildings. With the three local USD galleries, the snapshot resolves 46
 models and seven landmark placements. Keep local saves outside Public.
@@ -466,6 +494,7 @@ run `powershell -File tools/link_h22.ps1` once in the checkout. Keep generated c
 Use Houdini 22.0.368 for the checks below. Open the Manhattan Live scene in H22.
 
 ```powershell
+hython tests/validate_plan.py
 hython tests/validate_zoning.py
 hython tests/validate_paving.py
 hython tests/validate_osm_adapt.py

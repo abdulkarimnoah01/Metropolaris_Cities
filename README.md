@@ -17,13 +17,25 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 *Lower and mid Manhattan, 21,263 buildings, rendered in Karma from one Solaris scene.*
 *Buildings: the KitBash3D Manhattan kit (not included). The streets, parks, districts and the 36 extra buildings are generated.*
 
-## What's new in 1.54
+## What's new in 1.55
+
+**[Plan / Layout](docs/REFERENCE.md#plan-155)** now has seven tools. Select City 1.55 in Solaris, press **Enter** over the viewport and click a tool. Press **F6** to use the keys below.
+
+| Q | W | E | R | T | Y | U |
+|---|---|---|---|---|---|---|
+| Inspect / Select | Zoning | Roads | Buildings | Place | Demolish | Railways |
+
+- Drag across buildings to select a group. **Shift** adds and **Ctrl** subtracts. Edit properties, copy and paste a look, replace a model or lock the selection.
+- In **Zoning → Develop**, set occupancy, coverage, subdivision and floor limits without changing the zone. **Randomize** adds repeatable variation. Restore procedural development to remove the local rules.
+- City and Building 1.55 require **Houdini 22**. Building generation is unchanged. Older nodes keep their saved versions. Try the new tools on a copy of your scene.
+
+### Also available since 1.54
 
 **[Animated crowd characters](docs/CROWDS.md)** are available in City 1.54 for **Houdini 22 only**. Select **Crowds → Ambient** or **Intelligent** to start with Houdini's built-in Electra. Use **Pull Agents** in the parameters or Crowds HUD to choose your own rigged USD characters from the Asset Library or Solaris Asset Gallery.
 
 - **Lightweight Character Proxies** shows animated silhouettes and sampled clothing colors in Solaris **Proxy** purpose. Toggle **Lite Proxy** in the HUD to switch back to generic figures without rerunning the simulation.
 - Use **Render** purpose for the full meshes. The adapter reads idle and walk clips and can generate motion for compatible humanoid rigs. **Relaxed Street Arms** is optional.
-- The release includes City and Building 1.54. Existing demos retain their saved versions. Update a copy of a scene to try the new controls. No private characters, galleries or baked animations are bundled.
+- The 1.54 release included City and Building 1.54. Existing demos retain their saved versions. Update a copy of a scene to try the new controls. No private characters, galleries or baked animations are bundled.
 
 ### Also available since 1.51
 
@@ -56,11 +68,11 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 
 ## Manhattan Live · Houdini 22
 
-[Open the new Midtown scene](h22/metropolaris_manhattan_live_v004.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
+For the aerial shot, open [Manhattan Live v007](demos/Manhattan_Project/Public/README.md). For the street benchmark, [open v004](h22/metropolaris_manhattan_live_v004.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
 
-The existing v004 scene retains City 1.46. Create a 1.50 City to try the new features. The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. All six sections use the amber HUD. The City node generates the sidewalks. Use **Plan & Layout → Roads / Streets → Sidewalk Detail** to move the focus area or extend it to the whole city. Use **Proxy** in the viewport and **Render** in Karma for beveled paving, tactile panels and grates.
+The existing v004 scene retains City 1.46. Create a 1.55 City to try the new features. The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. All six sections use the amber HUD. The City node generates the sidewalks. Use **Plan & Layout → Roads / Streets → Sidewalk Detail** to move the focus area or extend it to the whole city. Use **Proxy** in the viewport and **Render** in Karma for beveled paving, tactile panels and grates.
 
-## Interactive shortcuts in v1.50
+## Earlier shortcuts in v1.50
 
 Select a v1.50 City node and press Enter over the Solaris viewport. Press **F6** or click **Edit Mode** once.
 Use **J** for Traffic or **C** for Crowds. **Esc** cancels a draft first, then exits Edit Mode. Press **Shift+F9** to show or hide the HUD.
@@ -87,10 +99,10 @@ The Battery to 120th Street, from OpenStreetMap, built with the city HDA and nat
 
 ## What is inside
 
-- **Metropolaris City** (`metropolaris::city::1.50`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
+- **Metropolaris City** (`metropolaris::city::1.55`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
   GeoJSON file or a Blueprint. Terrain, zoning, parcels, buildings, street dressing, utilities, lookdev, atmosphere, camera
   culling and level of detail, versioned publishes.
-- **Metropolaris Building** (`metropolaris::building::1.50`, SOP): a detailed building from native SOP nodes and one VEX
+- **Metropolaris Building** (`metropolaris::building::1.55`, SOP): a detailed building from native SOP nodes and one VEX
   wrangle, exported as a USD model for the city's Asset Library.
 
 Highlights of version 1.50

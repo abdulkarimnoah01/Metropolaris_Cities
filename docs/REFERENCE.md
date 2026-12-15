@@ -342,6 +342,46 @@ categories replace palettes and Deploy places them. The remaining steps are 1 Bo
 
 ## Interactive Mode
 
+<a id="plan-155"></a>
+
+### Plan / Layout in City 1.55 (Houdini 22)
+
+Select the City node in Solaris, put the pointer in the viewport and press **Enter**.
+Click the seven tools directly or enable **F6 Edit Mode** for their letter keys.
+Esc cancels the current operation first. F6 switches back to native viewport keys.
+
+| Key | Tool | Use |
+|---|---|---|
+| Q | Inspect / Select | Click or drag across buildings. Shift adds, Ctrl subtracts. Click the ground to clear. |
+| W | Zoning | Select parcels, blocks or connected zones. Switch to Develop, Randomize or Buildings to work on that selection. |
+| E | Roads | Draw, edit or connect roads. |
+| R | Buildings | Select several buildings or manipulate one with its transform handle. |
+| T | Place | Stamp a procedural building or a USD model. |
+| Y | Demolish | Remove or restore buildings and street dressing. |
+| U | Railways | Draw track. |
+
+**Develop** applies checked rules to the selected parcels while retaining their zones. Occupancy is
+the probability of building on each lot. Coverage sets the share of the buildable rectangle's area
+before variation and model fitting. Subdivision splits the frontage into up to eight lots, each at least
+4 m wide. Polygon footprints keep their shape. Floor ranges use the city's Level Height. Use
+**Restore procedural development** to remove local development rules. **Apply zoning** separately
+commits the palette preview. **Height brush** opens the relative height tool. Return with W.
+
+**Buildings** transfers the occupied lots of a zoning selection to the selection toolbar. Q or R
+selections also carry over to W when their parcels are eligible. Properties assigns height in metres
+or floors, building family and style. Copy samples those properties from one building, Paste applies
+them to the current selection. Replace uses a model from the local library. Lock protects buildings
+from bulk actions. Reset removes local transforms, replacement, variations and overrides, and restores
+demolished buildings. Unlock first. Undo a commit with Ctrl+Z.
+
+**Randomize** previews up to 40 lots by family, height, style and occupancy. The seed applies to the
+whole eligible selection. Asset fitting happens during generation. Full occupancy stays full and a
+single eligible model may repeat. Use Zoning to include vacant parcels. Manually edited and locked
+lots are excluded. Use the reset checkbox to remove only variations.
+
+The former Districts, Density, Override and Regional Regenerate tools remain available for older
+edits from the Interactive parameter menu. The shortcuts below describe older versions.
+
 <a id="interactive-shortcuts-in-144"></a>
 
 ### Interactive shortcuts in 1.50

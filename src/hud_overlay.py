@@ -3,7 +3,7 @@
 # Houdini's native HUD table. Appended to the ViewerStateModule section, so it uses its imports and hud_model. Pieces, all children
 # of the viewer's drawable (RE_WindowDrawable): the header (logo, node, version, the current tool), the tool rail (a button per
 # tool, a click switches the tool), the current tool's card (hints, live values, authored counter), the Districts legend and the
-# key bar along the bottom. Only the rail, the card's "i" button and the legend's header button take the mouse; the rest lets it
+# selection actions along the bottom. Only the rail, the card's "i" button and the legend's header button take the mouse; the rest lets it
 # through to the viewport. CityState owns one while the state runs (and falls back to the native HUD without Qt or a drawable).
 ICONS = {key: key for key in PLAN_RAIL}
 ICONS.update(emitter="atmosphere", veg="vegetation", kz="keyzones", traffic="traffic", crowds="crowds")
@@ -331,16 +331,26 @@ if QtCore is not None:
             self.legend_head.adjustSize()
             self.legend_btn = self._small("-", "Fold the Districts legend")
             self.legend_btn.clicked.connect(self.toggle_legend)
-            self.bar = self._frame()
-            bl = QW.QHBoxLayout(self.bar)
-            bl.setContentsMargins(8, 4, 8, 4)
-            bl.setSpacing(10)
-            self.chips = {}
-            for mode in PLAN_RAIL:
-                chip = QW.QLabel("<b>%s</b> %s" % (KEYS[mode], RAIL_LABELS[mode].upper()))
-                chip.setTextFormat(QtCore.Qt.RichText)
-                bl.addWidget(chip)
-                self.chips[mode] = chip
+            self.bar = self._frame(mouse=True)
+            bl = QW.QGridLayout(self.bar)
+            bl.setContentsMargins(10,7,10,7)
+            bl.setSpacing(5)
+            self.count = QW.QLabel()
+            self.count.setObjectName("sectionTitle")
+            self.actions = {}
+            for key, title in (("properties","Properties"),("copy","Copy"),("paste","Paste"),
+                               ("lock","Lock"),("random","Randomize"),("replace","Replace"),
+                               ("delete","Delete"),("reset","Reset"),("clear","×")):
+                b = QW.QPushButton(title)
+                b.setFocusPolicy(QtCore.Qt.NoFocus)
+                b.setCursor(QtCore.Qt.PointingHandCursor)
+                b.clicked.connect(lambda checked=False,k=key:self.pick("action/"+k))
+                self.actions[key] = b
+            self.actions["clear"].setToolTip("Clear selection")
+            self.actions["copy"].setToolTip("Copy height, family and style from one building")
+            self.actions["reset"].setToolTip("Restore selected buildings and remove local edits")
+            self.columns = None
+            self.card_foot.setWordWrap(True)
             self.pieces = [self.head, self.rail, self.card, self.legend, self.bar, self.info, self.legend_btn]
             for w in (self.head, self.rail, self.card, self.legend, self.bar):
                 w.setStyleSheet(HUD_CSS)
@@ -400,15 +410,23 @@ if QtCore is not None:
                     button.setProperty("active", r["active"])
                     button.style().unpolish(button)
                     button.style().polish(button)
-                self.chips[r["mode"]].setStyleSheet("font-size: 11px; color: %s;" % (ACCENT if r["active"] else "#ffedcc"))
+            count = model.get("selection",0)
+            self.count.setText("%d selected" % count)
+            self.actions["lock"].setText("Unlock" if model.get("locked") else "Lock")
+            self.actions["copy"].setEnabled(count==1)
+            self.actions["paste"].setEnabled(bool(model.get("copied")))
             self.card_title.setText(card["title"].upper())
             from html import escape
             hints = "".join("<tr><td>%s&nbsp;&nbsp;</td><td align='right'><span style='color:%s'>%s</span></td></tr>" % (escape(str(a)), ACCENT, escape(str(b)))
                             for a, b in card["hints"])
-            self.card_hints.setText("<table cellspacing='1'>%s</table>" % hints)
+            self.card_hints.setText("<table width='100%%' cellspacing='2'>%s</table>" % hints)
             self.card_hints.setVisible(not self.compact)
-            values = "".join("<tr><td style='color:#e1c69d'>%s&nbsp;&nbsp;</td><td>%s</td></tr>" % (escape(str(a)), escape(str(b))) for a, b in card["values"])
-            self.card_values.setText("<table cellspacing='1'>%s</table>" % values if values else "")
+            def wrap_id(text):
+                # Long lot IDs have no spaces. Let Qt wrap them within the available column.
+                import re
+                return escape(re.sub(r"([^\s]{15})(?=\S)", r"\1"+chr(8203), str(text)))
+            values = "".join("<tr><td style='color:#e1c69d'>%s&nbsp;&nbsp;</td><td>%s</td></tr>" % (escape(str(a)), wrap_id(b)) for a, b in card["values"])
+            self.card_values.setText("<table width='100%%' cellspacing='2'>%s</table>" % values if values else "")
             self.card_values.setVisible(bool(values))
             self.card_foot.setText(card["footer"])
             self.legend_body.setText(legend_html if self.legend_open else "")
@@ -418,11 +436,23 @@ if QtCore is not None:
 
         def layout(self):
             """Place the pieces: header top left, the rail under it, the card beside the rail, the legend bottom left above the key
-            bar, the key bar bottom centre (dropped when the viewport is too narrow for it)."""
+            bar, selection actions centred at the bottom."""
             W, H = self.parent.width(), self.parent.height()
             row_h = min(35, max(19, (H-185)//len(self.buttons)-1))
-            for label in (self.card_values, self.card_hints):
-                label.setMaximumWidth(min(490, max(160, W-333)))
+            width = min(330,max(190,W-self.rail.sizeHint().width()-52))
+            self.card.setFixedWidth(width)
+            for label in (self.card_values, self.card_hints, self.card_foot):
+                label.setFixedWidth(width-54)
+                label.setToolTip(label.text())
+                label.setMinimumHeight(max(0,label.heightForWidth(width-54)))
+            cols = 10 if W>=1050 else 5 if W>=560 else 3
+            if self.columns != cols:
+                self.columns = cols
+                bl = self.bar.layout()
+                while bl.count():
+                    bl.takeAt(0)
+                for i, item in enumerate([self.count]+list(self.actions.values())):
+                    bl.addWidget(item,i//cols,i%cols)
             for button in self.buttons.values():
                 if button.height() != row_h:
                     button.setFixedHeight(row_h)
@@ -435,7 +465,10 @@ if QtCore is not None:
             self.info.move(self.card.x() + self.card.width() - 24, self.card.y() + 6)
             low = H - 30  # the viewer's own help line sits at the bottom
             self.bar.move(max(12, (W - self.bar.width()) // 2), low - self.bar.height())
-            self.bar.setVisible(self.shown and self.bar.width() <= W - 24)
+            self.bar.setVisible(self.shown and bool((self.model or {}).get("selection")))
+            self.card.setVisible(self.shown and self.card.geometry().bottom() < (self.bar.y() if self.bar.isVisible() else low)
+                                 and self.card.geometry().right() < W)
+            self.info.setVisible(not self.card.isHidden())
             legend_y = low - (self.bar.height() + 8 if self.bar.isVisible() else 0) - self.legend.height()
             self.legend.move(self.rail.geometry().right()+12 if W > self.rail.width()+self.legend.width()+46 else 14, legend_y)
             room = not self.legend.geometry().intersects(self.rail.geometry()) and not self.legend.geometry().intersects(self.card.geometry())

@@ -342,6 +342,16 @@ if QtCore is not None:
             self.radius = self.slider(brush,"Radius",1,500,int(state.node.evalParm("ia_radius"))," m")
             self.soft = self.slider(brush,"Falloff",0,100,20,"%")
             self.finish = self.button(b, "Finish polygon   ↵", self.finish_polygon)
+            self.label(b,"DEVELOPMENT")
+            row = self.row(b)
+            self.dev_button = self.button(row,"Develop…",self.develop)
+            self.random_button = self.button(row,"Randomize…",self.randomize)
+            row = self.row(b)
+            self.build_button = self.button(row,"Buildings",self.buildings)
+            self.button(row,"Height brush",lambda:self.state._switch("height"))
+            self.dev_button.setToolTip("Set occupancy, coverage, subdivision and floors without changing the zone")
+            self.random_button.setToolTip("Preview variations on selected lots without changing the zone")
+            self.build_button.setToolTip("Transfer buildings to the selection toolbar without applying zoning")
             self.label(b, "ASSIGNMENT")
             self.actions = {}
             for pair in (("Fill","Replace"),("Redistribute","Erase")):
@@ -628,13 +638,16 @@ if QtCore is not None:
         def refresh(self):
             keys = self.selection
             data = self.index.data
+            self.dev_button.setEnabled(bool(keys) and self.ix["zoning"])
+            self.random_button.setEnabled(bool(keys) and self.ix["zoning"])
+            self.build_button.setEnabled(any(self.index.rows[k] for k in keys))
             if self.action=="Redistribute":
                 self.preview = self.index.distribute(keys,{k:v for k,v in self.weights.items() if k in self.types})
             else:
                 self.preview = {k:None if self.action=="Erase" else self.target for k in keys
                                 if self.action!="Replace" or data[k]["zone"]==self.source.currentData()}
             self.discard.setVisible(bool(self.pending))
-            self.apply.setText("Apply   ·   %d parcels" % len(self.preview))
+            self.apply.setText("Apply zoning   ·   %d" % len(self.preview))
             if self.pending and not self.preview:
                 self.apply.setText("Save palette")
             self.apply.setEnabled(bool(self.preview or self.pending))
@@ -745,6 +758,36 @@ if QtCore is not None:
             self.palette()
             self.redraw()
             self.refresh()
+
+        def buildings(self):
+            self.state.plan_ids = [self.ix["ids"][r] for k in sorted(self.selection) for r in self.index.rows[k]]
+            self.state._switch("edit")
+
+        def randomize(self):
+            a = self.state._authored()
+            ids = [i for k in self.selection for i in self.index.data[k]["ids"]]
+            if plan_randomize(self.state,a,ids,self.ix):
+                self.state._write(a,"Randomize lots")
+                self.state._redraw()
+
+        def develop(self):
+            a = self.state._authored()
+            options = development_dialog(self,a)
+            if options is not None:
+                self.apply_development(a,options)
+
+        def apply_development(self,a,options):
+            """One local edit. Never commit the palette preview as a side effect."""
+            protected = self.m.edited_ids(a)
+            for k in self.selection & self.index.valid:
+                if protected.intersection(self.index.data[k]["ids"]):
+                    continue
+                if options:
+                    a["development"].setdefault(k,{}).update(options)
+                else:
+                    a["development"].pop(k,None)
+            self.state._write(a,"Develop parcels")
+            self.state._redraw()
 
         def commit(self):
             if self.path:

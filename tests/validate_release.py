@@ -31,6 +31,9 @@ with zipfile.ZipFile(archive) as z:
             assert z.read(payload + "demos/" + f[4:]) == z.read(payload + f), f
     for f in ("docs/HANDOFF.md", "docs/handoff/Manhattan_Live_143.md",
               "h22/metropolaris_manhattan_live_v004.hip", "tests/validate_midtown.py",
+              "src/plan_actions.py", "tests/validate_plan.py",
+              "demos/Manhattan_Project/Public/README.md",
+              "demos/Manhattan_Project/Public/metropolaris_manhattan_live_v007.hip",
               "src/crowd_agents.py", "tools/build_electra.py", "tests/validate_crowd_agents.py"):
         assert payload + f in names
     doc = z.read(payload + "docs/HANDOFF.md")

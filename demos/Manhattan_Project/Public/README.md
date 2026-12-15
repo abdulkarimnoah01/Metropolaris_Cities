@@ -4,7 +4,8 @@ Open [metropolaris_manhattan_live_v007.hip](metropolaris_manhattan_live_v007.hip
 in Houdini 22. Keep the folder inside the checkout so the scene can find
 [the public street plan](../../../fixtures/manhattan.geojson) and the street
 and grass textures. The HIP embeds its own City 1.55 development definition.
-Use that definition if Houdini offers a choice. The installed release stays unchanged.
+Houdini may flag a newer definition when loading the scene. You can use the
+installed City 1.55 or keep the embedded definition. Save edits in a copy.
 
 ## Explore the layout
 

@@ -37,7 +37,14 @@ RAIL = ("inspect", "zone", "district", "density", "road", "height", "edit", "ove
 RAIL_LABELS = {"inspect": "Inspect", "zone": "Zoning", "district": "Districts", "density": "Density", "road": "Road", "height": "Height",
                 "edit": "Building", "override": "Override", "stamp": "Stamp", "lock": "Lock", "demolish": "Demolish",
                 "regen": "Regenerate", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic", "crowds": "Crowds"}
-KEYS = dict(zip(RAIL, "QWERTYUIOPASDFGKJC"))
+# Keep the HDA menu tokens and integer offsets intact for scene migrations.
+PLAN_RAIL = ("inspect","zone","road","edit","stamp","demolish","rail")
+LABELS.update(inspect="Inspect / Select", zone="Zoning", road="Roads", edit="Buildings",
+              stamp="Place", rail="Railways")
+RAIL_LABELS.update({md:LABELS[md] for md in PLAN_RAIL})
+KEYS = dict(zip(PLAN_RAIL, "QWERTYU"), emitter="D", veg="G", kz="K", traffic="J", crowds="C")
+# Unambiguous older bindings still work inside Edit Mode.
+ALIASES = dict(i="override", p="lock", s="regen", a="demolish", f="rail", o="stamp")
 OPTION_KEYS = {f"option_{number}": str(number) for number in range(1, 10)}
 BRUSH_KEYS = {"radius_down": "[", "radius_up": "]", "strength_down": "-", "strength_up": "="}
 EDIT_ACTIONS = {key.lower(): action for action, key in
@@ -49,7 +56,7 @@ COMMAND_LABELS = {"toggle_edit": "Toggle Edit Mode", "toggle_hud": "Toggle HUD"}
 HOTKEYS = {"toggle_edit": "F6", "toggle_hud": "Shift+F9"}
 # These tools are displayed by their own HUD sections.
 SECTION_MODES = ("emitter", "veg", "kz", "traffic", "crowds")
-PLAN_RAIL = tuple(md for md in RAIL if md not in SECTION_MODES)
+EDIT_ACTIONS.update(ALIASES)
 EDIT_KEYS = ("zones", "districts", "density", "height", "styles", "reseed", "ground", "stamps", "overrides", "demolished", "locked",
              "roads", "roads_removed", "edit", "removed")  # the authored lists the HUD's edit counter adds up
 HOVER_MODES = ("inspect", "edit", "override", "lock", "demolish")  # the tools whose card shows the building under the mouse
@@ -100,6 +107,9 @@ HINTS = {"crowds": [("Direct pedestrians from the Crowds panel", "click")], "tra
 EMITTER_PICK = 8.0  # 1.28 Emitter: a click this close (m) to an emitter selects it
 EMITTER_COLORS = {"smoke": (.55, .5, .45, 1.0), "steam": (.9, .95, 1.0, 1.0), "fog": (.4, .8, 1.0, 1.0)}
 RING = 48
+PLAN_PARENT = dict(district="zone", density="zone", height="zone", override="edit", lock="inspect", regen="zone")
+HINTS["inspect"] = [("Select", "Click or drag"), ("Add / subtract", "Shift / Ctrl"), ("Clear", "Click ground")]
+HINTS["edit"] = [("Select", "Click or drag"), ("Add / subtract", "Shift / Ctrl"), ("Transform one", "Drag handle")]
 MAX_BOXES = 4000  # overlay boxes drawn at most (locked, demolished, stroke)
 BLUE, RED, YELLOW, GREY = (.25, .6, 1.0, 1.0), (1.0, .25, .2, 1.0), (1.0, .85, .1, 1.0), (.8, .8, .8, 1.0)
 ORANGE = (1.0, .55, .1, 1.0)  # overridden buildings
@@ -322,11 +332,11 @@ def hud_model(mode, vals, node_name="", version="", edits=0):
               if r.get("id", "").startswith("v_") and r["id"] not in ("v_hover", "v_data")]
     if mode in HOVER_MODES:
         values.append(("Building", vals.get("v_hover", "-")))
-    rail = [{"mode": md, "label": RAIL_LABELS[md], "key": KEYS[md], "active": md == mode} for md in PLAN_RAIL]
+    rail = [{"mode": md, "label": RAIL_LABELS[md], "key": KEYS[md], "active": md == PLAN_PARENT.get(mode,mode)} for md in PLAN_RAIL]
     return {"header": {"title": "METROPOLARIS", "node": node_name, "version": version, "tool": LABELS[mode]},
-            "rail": rail, "bar": [(r["key"], r["label"]) for r in rail],
+            "rail": rail,
             "card": {"title": LABELS[mode], "hints": list(HINTS[mode]), "values": values,
-                     "footer": "%d authored edit%s" % (edits, "" if edits == 1 else "s") if edits else "no authored edits"}}
+                     "footer": edits or "No authored edits"}}
 
 
 if QtCore is not None:
@@ -418,6 +428,7 @@ class CityState(object):
         self.stroke = None  # the authored data being edited, until the button is released
         self.hover = None
         self.sel = None
+        self.plan_ids, self.plan_copy = [], None
         self.hud_mode = None
         self.hud_vals = None
         self.hud = None  # 1.35: the Qt HUD overlay (None: the native HUD)
@@ -593,6 +604,9 @@ class CityState(object):
 
     def _hud_pick(self, mode):
         """A rail button was clicked: the same switch as the tool's key."""
+        if mode.startswith("action/"):
+            plan_action(self, mode.split("/",1)[1])
+            return
         self._switch(mode)
 
     # ----- 1.39 section HUDs: the model each section shows and what its clicks do
@@ -868,6 +882,8 @@ class CityState(object):
         return ""
 
     def _switch(self, mode):
+        if mode == "edit":
+            self._m().edit_select(self.node, plan_edit_target(self))
         self.node.parm("ia_mode").set(mode)
         self._road_clear()
         self.kz_pts, self.kz_free = [], None
@@ -911,6 +927,8 @@ class CityState(object):
         self.link_serial = s["serial"]
         ix = self._index()
         self.sel = ix["row"].get(s["id"]) if ix and s["kind"] == "lot" else None
+        self.plan_ids = [s["id"]] if self.sel is not None else []
+        self.hud_vals = None
         self._box(self.sbox, self.sel)
         road = next((r for r in (ix["roads"] if ix else ()) if r[0] == s["id"]), None) if s["kind"] == "road" else None
         if road:
@@ -932,6 +950,10 @@ class CityState(object):
         if key == self.drawn_key and not force and self.stroke is None:
             return
         self.drawn_key = key
+        if ix and mode in ("edit", "inspect"):
+            plan_highlight(self, ix)
+        else:
+            self.sbox.show(False)
         self._parks_draw()
         self._kz_draw(a)
         rows = [ix["row"][i] for i in a["locked"] if ix and i in ix["row"]]
@@ -1123,7 +1145,7 @@ class CityState(object):
     # ----- HUD
     def _describe(self, row):
         ix = self._index()
-        if row is None or ix is None:
+        if row is None or ix is None or row >= len(ix["ids"]):
             return "-"
         i = ix["ids"][row]
         a = self._authored()
@@ -1228,12 +1250,16 @@ class CityState(object):
             self.hud_vals = vals
             try:
                 if self.hud is not None:
-                    edits = sum(len(a[k]) for k in EDIT_KEYS if k in a)
+                    edits = plan_summary(a)
                     try:
                         legend = self._m().legend_html(self.node) if self.node.evalParm("show_legend") else ""
                     except Exception:
                         legend = ""
                     model = hud_model(mode, vals, self.node.name(), self._version(), edits)
+                    if mode in ("inspect", "edit"):
+                        model["selection"] = len(self.plan_ids)
+                        model["locked"] = bool(self.plan_ids) and all(i in a["locked"] for i in self.plan_ids)
+                        model["copied"] = bool(self.plan_copy)
                     if connecting:
                         model["card"].update(title="Connect Roads", hints=[("Pick two streets", "LMB"),
                                                 ("Open ends", "red"), ("Cancel", "Esc")])
@@ -1255,6 +1281,8 @@ class CityState(object):
             if ix and "parcels" in ix:
                 if self.planner is None:
                     self.planner = ZoningHud(self,self.hud.parent,ix)
+                    if self.plan_ids:
+                        self.planner.select({self.planner.index.owner.get(i) for i in self.plan_ids})
                 self.hud.show(False)
                 self.planner.show(not self.hud_hidden and not self.interrupted)
                 self.scene_viewer.setPromptMessage("Zoning   |   MMB pan   ·   Wheel zoom   ·   Shift add   ·   Ctrl subtract   ·   Apply commits   ·   Esc cancel")
@@ -1504,7 +1532,7 @@ class CityState(object):
         if mode == "kz":
             self.hbox.show(False)
             return self._kz_mouse(reason, dev, p)
-        pix = self._edited(ix) if mode == "edit" else ix  # 1.26: edited buildings are picked where they stand
+        pix = self._edited(ix) if mode in ("edit","inspect","demolish") else ix  # 1.26: edited buildings are picked where they stand
         self.hover, self.asset = self._demolish_pick(pix, o, d) if mode in ("demolish", "inspect") else (pick_lot(pix, o, d), None)
         ctrl, shift = dev.isCtrlKey(), dev.isShiftKey()
         if mode in ("demolish", "inspect"):
@@ -1576,15 +1604,25 @@ class CityState(object):
                     raise
             self.node.parm("ia_inspect").set(m.inspect_text(info))
         if mode in ("inspect", "edit"):
-            self.sel = self.hover
-            self._box(self.sbox, self.sel, ix=self._edited(ix) if mode == "edit" else None)
+            if ix is None:
+                return
+            lid = ix["ids"][self.hover] if self.hover is not None else None
+            if self.on is None and not (shift or ctrl):
+                self.plan_ids = []
+            if lid and ctrl:
+                if lid in self.plan_ids:
+                    self.plan_ids.remove(lid)
+            elif lid and lid not in self.plan_ids:
+                self.plan_ids.append(lid)
+            self.on = "select"
+            self.hud_vals = None
+            plan_highlight(self, ix)
             self.linkroad.show(False)
             if ix is not None:  # 1.21: the Blueprint map selects it too
                 self.link_serial = m.select_linked(self.node.evalParm("city_root"), "lot" if self.sel is not None else None,
                                                    None if self.sel is None else ix["ids"][self.sel])
-            if mode == "edit" and self.on is None:  # 1.26: the building the Interactive tab and the handle edit
-                self.on = "select"
-                m.edit_select(self.node, "" if self.sel is None or ix is None else ix["ids"][self.sel])
+            if mode == "edit":
+                m.edit_select(self.node, plan_edit_target(self))
                 self._handle(force=True)
             return
         if mode == "demolish" and self.asset is not None:  # 1.36: a street asset (light, tree, car, person, furniture)
@@ -1746,7 +1784,8 @@ class CityState(object):
             self.scene_viewer.setPromptMessage("Metropolaris: %s" % self._describe(self.sel))
         self.stroke = None
         self.marks.show(False)
-        self._write(a, LABELS[mode])
+        if mode not in ("inspect", "edit"):
+            self._write(a, LABELS[mode])
         self.msg = msg  # shown by onMouseEvent after the HUD's own prompt
 
     def _sculpt_op(self, ctrl=False):
@@ -2434,9 +2473,13 @@ class CityState(object):
             if not repeat:
                 self._toggle_edit()
             return True
-        if repeat and (action in KEYS or key in ("Esc", "Escape")):
-            return action in KEYS or self.edit_mode
-        if action in KEYS:
+        if repeat and (action in LIVE or key in ("Esc", "Escape")):
+            return action in LIVE or self.edit_mode
+        if action in LIVE:
+            if (getattr(self,"plan_ids",None) and self._mode() in ("inspect","edit")
+                    and action in ("lock","override","regen")):
+                plan_action(self, {"lock":"lock","override":"properties","regen":"random"}[action])
+                return True
             self._switch(action)
             return True
         if action == "toggle_hud":

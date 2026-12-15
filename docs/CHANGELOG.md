@@ -1,6 +1,8 @@
 # Version history
 
-What each release added. The current version is 1.54. Releases are tagged `v<version>`.
+What each release added. The current version is 1.55. Releases are tagged `v<version>`.
+
+**Version 1.55** simplifies [Plan / Layout](REFERENCE.md#plan-155) to seven tools in Houdini 22. Select buildings as a group, transfer selections to Zoning, develop parcels, copy properties, replace assets and randomize eligible lots with a seed. The City HDA fixes asset palette indexing across tiles and supports the public Manhattan Live v007 scene. Building 1.55 keeps the previous generation logic.
 
 **Version 1.54** brings the 1.52 and 1.53 development work into one Houdini 22 release. [Crowds](CROWDS.md) defaults to Electra when enabled. Pull Agents reads rigged USD characters from the Asset Library or Asset Gallery. Shared walk and idle poses support named clips and a procedural fallback for compatible humanoids. The optional Lite Proxy preview uses reduced animated meshes with sampled colors. Switching previews leaves simulation and render meshes unchanged. Building 1.54 keeps its existing generation logic.
 
