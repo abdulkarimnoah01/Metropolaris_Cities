@@ -72,6 +72,8 @@ def build(out, allow_dirty=False, ver=None):
                      "tests/validate_industrial.py", "tests/validate_planting_traffic.py"})
     required.update({"src/hud_overlay.py", "src/section_hud_overlay.py", "src/city_state.py", "tests/validate_shortcuts.py"})
     required.update(PUBLIC_MANHATTAN)
+    required.update({"src/roadways.py", "src/roadway_hud.py", "tests/validate_roadways.py",
+                     "tools/make_roadway_demo.py", "h22/metropolaris_roadways_v001.hip"})
     required.update({"src/plan_actions.py", "tests/validate_plan.py", "tests/validate_road_fit.py"})
     required.update({"src/zoning_hud.py", "tests/validate_zoning.py"})
     required.update({"src/crowd_agents.py", "src/crowds.py", "tools/build_electra.py",

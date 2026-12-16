@@ -3,6 +3,30 @@
 Every feature, tab and tool of the two assets. Start with the [README](../README.md); the Manhattan case study is in [MANHATTAN_CASE_STUDY.md](MANHATTAN_CASE_STUDY.md).
 
 
+## Roads and Infrastructure in City 1.57 (Houdini 22)
+
+Open [the roadways demo](../h22/metropolaris_roadways_v001.hip). Select **/stage/Roadways** and press **Enter** over the Solaris viewer. On another City 1.57 node choose **Plan / Layout → Roads → Infrastructure**. The keyboard route to Roads is **F6**, then **E**. **Streets** returns to the existing street, shore and railway tools. The Interactive tab also lists Infrastructure in the Draw menu.
+
+For the demo camera views, display **Review_Cameras** and choose **/World/Cameras/Interchange**, **Merge**, **River** or **Overview**. Use Default + Proxy for interactive placement. Switch to Default + Render to inspect lane paint, rails, signs, lights and the full deck. Play frames 1–120 to review the Standard traffic pass.
+
+### Make a connection
+
+1. Choose **Plan** or **2.5D** to draft above the city. Middle drag pans, the wheel zooms and **Fit** frames the map. **3D** returns to the live Solaris view. A draft stays in the HUD until Apply. Press **Esc** to discard it.
+2. Choose **Connect**. Pick a departure, then an arrival. Use **Links** to move either station as a percentage along the road. Reverse either direction to change the side of travel. Verify the travel direction before committing, especially on imported one-way streets.
+3. Choose a **Road** section. On ramp, Off ramp, Direct, Loop and Flyover are one-way. Use lane count, lane width and shoulders to set paved width. Merge length controls the lateral taper and how far the guard opens at the port. Angle adjusts the connector bend. Flyover raises the midpoint. A bridge between roads uses the Bridge tab for its structural style.
+4. Check the preview. Grade, clearance and bend warnings are advisory. Red points indicate potential conflicts. Clearance uses interpolated centerline heights minus deck depth. The building check uses approximate envelopes. Review wide decks, support placement and uneven terrain in 3D.
+5. Click **Apply** to write a single undoable edit. **Reset** discards the pending draft. Use **Edit** or the deck selector to return to any generated ramp, including one hidden beneath another road.
+
+### Shape a road
+
+- **Draw** adds controls. Drag while placing a point to pull its tangent. Use **Manual** for individual heights, **Level** for a constant offset above terrain or **Approaches** for a deck with eased approaches. Short approaches reduce the automatic peak to fit the grade target.
+- **Reshape** moves points. Moving an attached endpoint detaches it. Shift-drag edits its tangent. **Elevate** changes point height by vertical drag. Select **Point** to enter exact coordinates and tangent offsets, insert a midpoint, restore automatic tangents or detach an end. Attached ramp endpoints follow the host stations.
+- **Convert** overlays a generated street with an editable roadway. Removing the conversion reveals the original plan street. Existing hand-drawn roads are edited in place. Use Houdini undo to revert them.
+- **Junction** places a complete interchange. Click to position and drag to rotate. **Links → Use two roads** adapts two picks at an existing crossing and lifts the first spine when needed. Pick close to the same crossing on both axes. The presets assume roughly orthogonal roads with enough approach length. For **Custom**, check the turns for each direction of travel in the local, unrotated plan. Each generated road remains independently editable. To change a junction as a group, undo it and place a revised preset.
+- **Bridge** provides girder, arch, truss, suspension and cable-stayed structures. Main span is centered along the alignment. Spacing controls approach piers. The tower or rise control sets the structural height and shaft transition. Pier bases follow the terrain. **Finish** controls surface, guardrails, median, signs, lighting and markings.
+
+These are procedural layouts for visual effects. The tools do not certify engineering clearances or guarantee conflict-free routing on arbitrary geometry. The terrain and sidewalk adjustments apply to generated city geometry. Artist-controlled footprints, overrides, keys and pins may require manual review.
+
 ## Zoning Mode in 1.50
 
 On a City 1.50 node press **Enter** in the scene viewer, then choose **Plan / Layout → Zoning**.

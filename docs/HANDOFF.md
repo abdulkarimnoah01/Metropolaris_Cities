@@ -1,4 +1,51 @@
-# Metropolaris 1.56 · public handoff
+# Metropolaris 1.57 · public handoff
+
+## Release 1.57 · Roads and infrastructure · Houdini 22 only · 16 December 2026
+
+City 1.57 embeds the roadway generator and HUD.
+Building 1.57 follows the City version with unchanged building logic. Existing releases and scenes are preserved.
+Start with [the demo](../h22/metropolaris_roadways_v001.hip) and the [Roads guide](REFERENCE.md#roads-and-infrastructure-in-city-157-houdini-22).
+Select `/stage/Roadways`, press Enter over Solaris and choose Plan / Layout → Roads → Infrastructure.
+Display Review_Cameras for the Interchange, Merge, River and Overview views. Play frames 1–120.
+Use `tools/make_roadway_demo.py` in a fresh H22 hython session with an unused output path to build another demo.
+
+- `src/roadway_hud.py` provides Plan, 2.5D and 3D drafts, snapping, handles and warnings. Apply writes
+  an undoable edit in the existing authored roads array. A converted generated road shadows its source until removed.
+- `src/roadways.py` resolves editable spines, directional ramps, six interchange presets and custom turns,
+  banked decks, five bridge structures and finishes. Attached endpoints follow host stations.
+  The City authors per-road USD under `Tiles/<tile>/Transport/Roadways` with render and proxy geometry
+  and instanced supports. Terrain, unprotected sites, vegetation, streetscape and both sidewalk paths
+  account for roadway footprints. Explicit connections in the traffic data distinguish merges from overpasses.
+- The per-road USD cache is independent of the city tile cache. A lighting edit rebuilt one roadway,
+  reused 14 and rebuilt zero city tiles. Alignment changes can invalidate other roads, sites, terrain or traffic.
+  This cache operates on whole alignments, not individual spans within one curve.
+
+### Verification
+
+- **STATIC** Compiled all 58 Python files and verified 289 project files and 343 ZIP entries.
+  Checked whitespace, compared the
+  installed HDAs against the staged build and verified both 1.56 files against the release tag.
+- **HYTHON** Houdini 22.0.368 passed `hython tests/validate_roadways.py` on the installed 1.57.
+  Covered all seven junction configurations, two existing hosts, bridge styles, profiles, terrain, proxies,
+  routing, traffic animation, cache isolation and offscreen controls. A fresh process reopened the saved HIP
+  with 67 roads including 11 new alignments, 1,434 buildings, four cameras, detailed stonework,
+  all eight ramp routes and 41 vehicle samples. All 13 release suites passed, including road fit, Plan, shortcuts, zoning,
+  paving, OSM adaptation, industrial, planting/traffic, pull assets, crowds, crowd agents and Midtown.
+  Midtown v004 opened in 116.5 s with 19,121 buildings, 718 drivers and 920 pedestrians.
+  Scrubbing kept the generator and sidewalk cook counts at one. Historical full City and Building suites
+  are unavailable in this checkout. The portable demo reopened against the isolated public HDA.
+  Paving initially failed in the isolated staging folder without textures and passed with the installed layout.
+  The existing transient Building export_file construction warning remains. For regression runs set
+  `$env:METROPOLARIS_CITY_VERSION = '1.57'` and use the checkout otls folder with its adjacent textures.
+- **GUI** Inspected the offscreen 2.5D Qt capture and exercised preview geometry in hython.
+  Live Solaris mouse handling, 3D handles, camera framing and Karma appearance still need interactive review.
+
+### Remaining checks
+
+Clearance warnings sample centerlines and approximate building envelopes. Check deck edges, supports,
+imported one-way roads and protected lots in 3D. Cloverleaf, Partial Cloverleaf and Trumpet report tight
+bends at default settings. Check grade on short approaches. Host pairs work best near perpendicular crossings.
+After Apply each junction part is editable independently. Undo and place again for a different whole preset.
 
 ## Release 1.56 · 15 December 2026 · Houdini 22 only
 
@@ -516,6 +563,7 @@ run `powershell -File tools/link_h22.ps1` once in the checkout. Keep generated c
 Use Houdini 22.0.368 for the checks below. Open the Manhattan Live scene in H22.
 
 ```powershell
+hython tests/validate_roadways.py
 hython tests/validate_road_fit.py
 hython tests/validate_plan.py
 hython tests/validate_zoning.py

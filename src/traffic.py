@@ -52,17 +52,29 @@ class TrafficLane:
 
 def traffic_graph(roads, sidewalk=3.):
     """Split polylines at shared XYZ vertices, then connect matching directional lanes."""
+    meta = {r:layout[5] for r,_,layout,_ in roads if len(layout)>5}
+    layouts = {r:layout for r,_,layout,_ in roads}
+    ports = collections.defaultdict(set)
+    for r,_,layout,pts in roads:
+        for j,port in enumerate(meta.get(r,{}).get("ports",())):
+            if port:
+                at = _road_key(meta[r]["sockets"][j] or pts[-j])
+                ports[at].update((port[0],r))
     vertices = collections.Counter()
-    for _, _, _, pts in roads:
-        vertices.update(set(map(_road_key, pts)))
+    for road_id, _, _, pts in roads:
+        # Only ground streets and explicitly linked ports generate junctions.
+        if road_id not in meta or meta[road_id].get("converted"):
+            vertices.update(set(map(_road_key, pts)))
     arms = collections.defaultdict(set)
     starts = collections.defaultdict(list)
     by_road = collections.defaultdict(list)
     lanes = []
     widths = {road: width for road, width, _, _ in roads}
     for road, width, layout, pts in roads:
-        back, forward, pitch, split, parking = layout
-        cuts = [i for i, p in enumerate(pts) if i in (0, len(pts)-1) or vertices[_road_key(p)] > 1]
+        back, forward, pitch, split, parking = layout[:5]
+        spec = meta.get(road,{})
+        bank = math.tan(math.radians(spec.get("bank",0)))
+        cuts = [i for i, p in enumerate(pts) if i in (0, len(pts)-1) or (road in ports.get(_road_key(p),()) or ((not spec or spec.get("converted")) and vertices[_road_key(p)]>1))]
         for first, last in zip(cuts, cuts[1:]):
             # Count physical approaches even when OSM allows only two exits.
             arms[_road_key(pts[first])].add(_road_key(pts[first+1]))
@@ -70,6 +82,13 @@ def traffic_graph(roads, sidewalk=3.):
             for direction, lane_count in ((1, forward), (-1, back)):
                 path = pts[first:last+1][::direction]
                 start, end = _road_key(path[0]), _road_key(path[-1])
+                entry = (first==0 if direction==1 else last==len(pts)-1)
+                exit_port = (last==len(pts)-1 if direction==1 else first==0)
+                sockets = spec.get("sockets",(None,None))[::direction]
+                if entry and sockets[0]:
+                    start = _road_key(sockets[0])
+                if exit_port and sockets[-1]:
+                    end = _road_key(sockets[-1])
                 # Inset both lane ends to leave room for a tangent-continuous junction curve.
                 for number in range(lane_count):
                     offset = direction * split + pitch * (number + .5)
@@ -83,10 +102,16 @@ def traffic_graph(roads, sidewalk=3.):
                         inset = min(width*.55, length*.23) if i in (0, len(path)-1) else 0.
                         if i == len(path)-1:
                             inset = -inset
-                        points.append((x-dz*offset+dx*inset, y+.06+min(.02, width*.0005)+(b[1]-a[1])*inset/length, z+dx*offset+dz*inset))
+                        lift = (.095 if spec["ramp"] else .073)+direction*bank*offset if spec else .06+min(.02,width*.0005)
+                        points.append((x-dz*offset+dx*inset, y+lift+(b[1]-a[1])*inset/length, z+dx*offset+dz*inset))
                     if len(points)<2:
                         continue
                     lane = TrafficLane(points, end, road, direction, number)
+                    lane.start = start
+                    lane.entry = spec.get("ports",[None,None])[0 if direction==1 else 1] if entry else None
+                    lane.exit = spec.get("ports",[None,None])[1 if direction==1 else 0] if exit_port else None
+                    if direction<0:
+                        lane.entry,lane.exit = ([p[0],-p[1]] if p else None for p in (lane.entry,lane.exit))
                     starts[start].append(lane)
                     lanes.append(lane)
                     by_road[road, direction, number].append(lane)
@@ -94,11 +119,24 @@ def traffic_graph(roads, sidewalk=3.):
         outgoing = starts[lane.end]
         groups = collections.defaultdict(list)
         for target in outgoing:
+            # A deck can only turn at an explicit port. Merge to/from the outer lane.
+            if target.road != lane.road and (target.road in meta or lane.road in meta):
+                street_link = all(r not in meta or meta[r].get("converted") for r in (lane.road,target.road))
+                if not (lane.exit or target.entry or street_link):
+                    continue
+                if lane.exit:
+                    if (tuple(lane.exit)!=(target.road,target.direction) or
+                            meta[lane.road]["ramp"] and target.number!=layouts[target.road][int(target.direction>0)]-1):
+                        continue
+                if target.entry:
+                    if (tuple(target.entry)!=(lane.road,lane.direction) or
+                            meta[target.road]["ramp"] and lane.number!=layouts[lane.road][int(lane.direction>0)]-1):
+                        continue
             groups[target.road, target.direction, target.end].append(target)
         options = [min(group, key=lambda t:abs(t.number-lane.number)) for group in groups.values()]
         # Opposite direction of the same road is a U-turn, allowed only at a dead end.
         lane.next = [t for t in options if (t.road, t.direction)!=(lane.road, -lane.direction)] or options
-        if len(groups)>=3 or len(arms[lane.end]) >= 4:
+        if (lane.road not in meta or meta[lane.road].get("converted")) and lane.end not in ports and (len(groups)>=3 or len(arms[lane.end]) >= 4):
             lane.crossing = True
             _, yaw = lane.pose(lane.length)
             lane.signal = int(abs(math.sin(yaw)) > abs(math.cos(yaw)))
@@ -268,7 +306,7 @@ def cook_traffic(lop):
     # Hash only lane and placement inputs. A lighting or building edit can reuse the shot.
     cache_dir = node.evalParm("traffic_cache").strip()
     sidewalk = node.evalParm("sidewalk")
-    signature = hashlib.sha256(repr((6, root, mode, start, end, speed, phase, seed, stride, fps, sidewalk)).encode())
+    signature = hashlib.sha256(repr((7, root, mode, start, end, speed, phase, seed, stride, fps, sidewalk)).encode())
     signature.update(data.encode())
     sources = []
     tiles = city.GetChild("Tiles")

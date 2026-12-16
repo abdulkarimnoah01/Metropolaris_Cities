@@ -352,6 +352,9 @@ if QtCore is not None:
             if hud is None or not hud.alive():
                 return False
             view = hud.parent
+            roads = getattr(self.state,"road_panel",None)
+            if roads and roads.shown and obj==roads.canvas:
+                return True
             planner = getattr(self.state, "planner", None)
             if planner and planner.active and obj == planner.canvas:
                 return True
@@ -395,6 +398,11 @@ if QtCore is not None:
                 for overlay in (self.state.hud, self.state.shud):
                     if overlay is not None and overlay.shown and overlay.alive():
                         overlay.layout()
+                if getattr(self.state,"road_panel",None):
+                    self.state.road_panel.layout()
+                    if self.state.road_panel.shown:
+                        self.state.hud.card.hide()
+                        self.state.hud.info.hide()
             # Native transform keys and Esc may be consumed before onKeyEvent.
             if t in (T.ShortcutOverride, T.KeyPress) and self.state.edit_mode and not self.state.interrupted:
                 try:
@@ -422,6 +430,7 @@ if QtCore is not None:
 
 class CityState(object):
     def __init__(self, state_name, scene_viewer):
+        self.road_panel = self.road_launcher = None
         self.planner = None
         self.state_name, self.scene_viewer = state_name, scene_viewer
         self.node = None
@@ -539,6 +548,10 @@ class CityState(object):
     @guarded
     def onInterrupt(self, kwargs):
         self.interrupted = True
+        if self.road_panel:
+            self.road_panel.show(False)
+        if self.road_launcher:
+            self.road_launcher.hide()
         if self.planner:
             self.planner.show(False)
         self.ring.show(False)
@@ -578,6 +591,13 @@ class CityState(object):
             self.hud = None
 
     def _hud_close(self):
+        if self.road_panel:
+            self.road_panel.close()
+            self.road_panel = None
+        if self.road_launcher:
+            self.road_launcher.hide()
+            self.road_launcher.deleteLater()
+            self.road_launcher = None
         if self.planner:
             self.planner.close()
             self.planner = None
@@ -1126,6 +1146,12 @@ class CityState(object):
         handle = kwargs["draw_handle"]
         if self.node is None:  # a draw before onEnter
             return
+        if self.road_panel:
+            if self._mode()!="road" or self._rt()!="infrastructure":
+                self._hud()
+            elif self.road_panel.shown:
+                self.road_panel.layout()
+                self.road_panel.sync(self._m().lot_index(self.node.evalParm("city_root").rstrip("/")))
         if self.planner and self.planner.active:
             if self._mode() != "zone" or not self.hud or not self.hud.alive():
                 self._hud()
@@ -1169,6 +1195,36 @@ class CityState(object):
             return "%s %s" % (asset[0], asset[1])
         return "%s  %s %s  %s%s" % (info["id"], info["category"], info["type"], os.path.basename(info["model_file"]) or info["model"],
                                     "  (swapped)" if info["swapped"] else "")
+
+    def _open_infrastructure(self):
+        self._road_clear()
+        self.node.parm("ia_road_type").set("infrastructure")
+        self._hud()
+
+    def _road_workspace(self,mode):
+        on = mode=="road" and self.hud is not None
+        active = on and self._rt()=="infrastructure"
+        shown = not self.hud_hidden and not self.interrupted
+        if self.road_panel and not active:
+            self.road_panel.close()
+            self.road_panel = None
+            if self.hud:
+                self.hud.show(shown and section_of(mode)=="plan")
+        if on and not self.road_launcher:
+            self.road_launcher = QtWidgets.QPushButton("Infrastructure   ›",self.hud.parent)
+            self.road_launcher.setStyleSheet(ZCSS+"QPushButton { color:#ffcc73; background:#281e11; text-align:center; }")
+            self.road_launcher.clicked.connect(self._open_infrastructure)
+        if self.road_launcher:
+            self.road_launcher.setVisible(bool(on and not active and shown))
+            if on:
+                rail = self.hud.rail.geometry()
+                self.road_launcher.setGeometry(rail.left(),rail.bottom()+6,rail.width(),33)
+        if active:
+            if not self.road_panel:
+                self.road_panel = RoadHud(self)
+            self.road_panel.show(shown)
+            self.scene_viewer.setPromptMessage("Infrastructure  |  Click to draw   •   Shift-drag tangent   •   Enter apply   •   Esc cancel")
+        return active
 
     def _hud(self):
         mode = self._mode()
@@ -1214,7 +1270,7 @@ class CityState(object):
         if mode in POINTS:
             cls = self.node.parm("ia_road_class").evalAsString()
             rtype = self._rt()
-            what = {"connect": "Connect Roads", "road": "%s %g m" % (cls, self._m().ROAD_WIDTHS[cls]), "bridge": "bridge %g m up" % self.node.evalParm("ia_road_h"),
+            what = {"infrastructure":"Infrastructure", "connect": "Connect Roads", "road": "%s %g m" % (cls, self._m().ROAD_WIDTHS[cls]), "bridge": "bridge %g m up" % self.node.evalParm("ia_road_h"),
                     "rail": "railway %g m" % self.node.evalParm("ia_rail_w"),
                     "interchange": "%s interchange, %g m up" % (self.node.parm("ia_ikind").evalAsString(), self.node.evalParm("ia_road_h")),
                     "shore": "shore, beach %g m, sea %s" % (self.node.evalParm("ia_shore_beach"), "all round" if self.node.evalParm("ia_shore_island")
@@ -1276,6 +1332,8 @@ class CityState(object):
             self.planner = None
             if self.hud:
                 self.hud.show(not self.hud_hidden and section_of(mode)=="plan")
+        if self._road_workspace(mode):
+            return
         if mode == "zone" and self.hud:
             ix = self._index()
             if ix and "parcels" in ix:
@@ -1489,6 +1547,18 @@ class CityState(object):
         o, d = self._ray(ev)
         p = self._ground(o, d)
         mode = self._mode()
+        if mode=="road" and self._rt()=="infrastructure":
+            panel = self.road_panel
+            if not panel or not panel.shown or panel.view!=2 or p is None:
+                return False
+            if dev.isMiddleButton() or dev.isRightButton():
+                return False
+            phase = {R.Start:"start",R.Active:"drag",R.Changed:"end",R.Picked:"start"}.get(reason,"hover")
+            panel.mouse(phase,(float(p[0]),float(p[2])),QtCore.Qt.ShiftModifier if dev.isShiftKey() else 0,
+                        dev.mouseY(),(o,d))
+            if reason==R.Picked:
+                panel.drag = None
+            return True
         if mode == "zone" and self.planner:
             return self.planner.active and self.planner.native_mouse(reason, dev, p, o, d)
         if mode == "crowds" and p is not None:
@@ -2469,6 +2539,20 @@ class CityState(object):
         self._hud()
 
     def _dispatch_key(self, key, action, repeat):
+        panel = getattr(self,"road_panel",None)
+        if panel and panel.shown:
+            if key in ("Enter","Return"):
+                panel.commit()
+                return True
+            if key in ("BackSpace","Backspace"):
+                panel.pop()
+                return True
+            if key in ("Esc","Escape"):
+                if panel.preview or panel.controls or panel.ports[0]:
+                    panel.reset()
+                else:
+                    panel.leave()
+                return True
         if action == "toggle_edit":
             if not repeat:
                 self._toggle_edit()
@@ -2485,6 +2569,10 @@ class CityState(object):
         if action == "toggle_hud":
             if not repeat:
                 self.hud_hidden = not self.hud_hidden
+                if panel:
+                    panel.show(not self.hud_hidden)
+                if getattr(self,"road_launcher",None):
+                    self.road_launcher.hide()
                 if getattr(self,"planner",None):
                     self.planner.show(not self.hud_hidden)
                 if self.hud is None:

@@ -17,7 +17,16 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 *Lower and mid Manhattan, 21,263 buildings, rendered in Karma from one Solaris scene.*
 *Buildings: the KitBash3D Manhattan kit (not included). The streets, parks, districts and the 36 extra buildings are generated.*
 
-## What's new in 1.56
+## What's new in 1.57
+
+Open [Roadways v001](h22/metropolaris_roadways_v001.hip) in **Houdini 22**. Select `/stage/Roadways`, press **Enter** in Solaris and choose **Plan / Layout → Roads → Infrastructure**.
+
+- Draw highways, elevate viaducts and connect existing roads with ramps. Edit the profile, tangents, lanes and merge points before applying a change.
+- Place six [interchange presets or a custom junction](docs/REFERENCE.md#roads-and-infrastructure-in-city-157-houdini-22). Edit each spine or ramp after placement.
+- Build girder, arch, truss, suspension and cable-stayed bridges. Use **Default + Proxy** for placement and **Default + Render** for deck details.
+- City and Building ship together at 1.57. Building generation is unchanged. Existing nodes keep their saved versions.
+
+### Also available since 1.56
 
 - **Buildings respect the roads.** Deployed Library assets stay inside their lots, even when Footprint Cover stretches them. Lots that a road runs into shrink to clear it, or are left out.
 - **Partial kits work.** The Manhattan Live scene cooks with any of the three KitBash kits. A missing model draws the closest local model of the same type, never a procedural box.
@@ -25,7 +34,7 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 
 ### Also available since 1.55
 
-**[Plan / Layout](docs/REFERENCE.md#plan-155)** now has seven tools. Select City 1.55 in Solaris, press **Enter** over the viewport and click a tool. Press **F6** to use the keys below.
+**[Plan / Layout](docs/REFERENCE.md#plan-155)** now has seven tools. Select City 1.57 in Solaris, press **Enter** over the viewport and click a tool. Press **F6** to use the keys below.
 
 | Q | W | E | R | T | Y | U |
 |---|---|---|---|---|---|---|
@@ -76,7 +85,7 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 
 For the aerial shot, open [Manhattan Live v007](demos/Manhattan_Project/Public/README.md). For the street benchmark, [open v004](h22/metropolaris_manhattan_live_v004.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
 
-The existing v004 scene retains City 1.46. Create a 1.56 City to try the new features. The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. All six sections use the amber HUD. The City node generates the sidewalks. Use **Plan & Layout → Roads / Streets → Sidewalk Detail** to move the focus area or extend it to the whole city. Use **Proxy** in the viewport and **Render** in Karma for beveled paving, tactile panels and grates.
+The existing v004 scene retains City 1.46. Create a 1.57 City to try the new features. The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. All six sections use the amber HUD. The City node generates the sidewalks. Use **Plan & Layout → Roads / Streets → Sidewalk Detail** to move the focus area or extend it to the whole city. Use **Proxy** in the viewport and **Render** in Karma for beveled paving, tactile panels and grates.
 
 ## Earlier shortcuts in v1.50
 
@@ -105,10 +114,10 @@ The Battery to 120th Street, from OpenStreetMap, built with the city HDA and nat
 
 ## What is inside
 
-- **Metropolaris City** (`metropolaris::city::1.56`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
+- **Metropolaris City** (`metropolaris::city::1.57`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
   GeoJSON file or a Blueprint. Terrain, zoning, parcels, buildings, street dressing, utilities, lookdev, atmosphere, camera
   culling and level of detail, versioned publishes.
-- **Metropolaris Building** (`metropolaris::building::1.56`, SOP): a detailed building from native SOP nodes and one VEX
+- **Metropolaris Building** (`metropolaris::building::1.57`, SOP): a detailed building from native SOP nodes and one VEX
   wrangle, exported as a USD model for the city's Asset Library.
 
 Highlights of version 1.50

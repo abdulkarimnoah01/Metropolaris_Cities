@@ -329,7 +329,11 @@ def cook(lop):
             roads.extend(pts[idx[:,[0,1,3,2]]].reshape(-1,2,2,2).round(4).tolist())
     if not roads or (not originals and not imported):
         return
-    request = json.dumps(dict(roads=sorted(roads), width=width, bounds=bounds, imported=imported)).encode()
+    raw = stage.GetPrimAtPath(root).GetAttribute("metropolaris:roadExclusion").Get()
+    request = dict(roads=sorted(roads),width=width,bounds=bounds,imported=imported)
+    if raw:
+        request["exclusion"] = json.loads(raw)
+    request = json.dumps(request).encode()
     key = hashlib.sha256(request).hexdigest()
     module = city.hdaModule()
     saved = lop.cachedUserData('sidewalk_plan')

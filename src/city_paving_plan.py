@@ -25,7 +25,7 @@ def polygons(shape):
     return [p for p in geo.get_parts(shape) if p.geom_type == 'Polygon' and p.area > .001]
 
 
-def plan(roads, width, bounds=None, imported=False):
+def plan(roads, width, bounds=None, imported=False, exclusion=()):
     # Union the two actual edges of each Solaris ribbon. This also splits crossings
     # without shared centreline vertices and keeps island holes on closed paths.
     strips = []
@@ -57,6 +57,10 @@ def plan(roads, width, bounds=None, imported=False):
     joined = geo.union_all([asphalt, *caps], grid_size=.001) if caps else asphalt
     road = joined.buffer(radius, quad_segs=6).buffer(-radius, quad_segs=6).union(asphalt)
     pavement = road.buffer(width+.52, quad_segs=6).difference(road)
+    if exclusion:
+        mask = geo.union_all([geo.LineString([(x,z),(u,v)]).buffer(r+.2,quad_segs=3)
+                              for x,z,u,v,r in exclusion],grid_size=.001)
+        pavement = pavement.difference(mask)
     surround = geo.Polygon()
     if bounds:
         area = geo.box(*bounds)
@@ -137,6 +141,9 @@ def plan(roads, width, bounds=None, imported=False):
             pieces.append(['Median',0,[x-run/2+(j+.5)*run/count,z],[1,0],run/count,1])
     # Close the road surface under the rounded curb.
     apron = road.difference(asphalt)
+    if exclusion:
+        apron = apron.difference(mask)
+        pieces = [p for p in pieces if not mask.intersects(geo.Point(*p[2]))]
     if bounds and not imported:
         apron = apron.intersection(geo.box(*bounds))
     if bounds:

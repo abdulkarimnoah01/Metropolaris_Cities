@@ -32,6 +32,8 @@ with zipfile.ZipFile(archive) as z:
     for f in ("docs/HANDOFF.md", "docs/handoff/Manhattan_Live_143.md",
               "h22/metropolaris_manhattan_live_v004.hip", "tests/validate_midtown.py",
               "src/plan_actions.py", "tests/validate_plan.py",
+              "src/roadways.py", "src/roadway_hud.py", "tests/validate_roadways.py",
+              "tools/make_roadway_demo.py", "h22/metropolaris_roadways_v001.hip",
               "demos/Manhattan_Project/Public/README.md",
               "demos/Manhattan_Project/Public/metropolaris_manhattan_live_v007.hip",
               "src/crowd_agents.py", "tools/build_electra.py", "tests/validate_crowd_agents.py"):

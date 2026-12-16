@@ -312,3 +312,9 @@
 - 1.56: the Plinth Margin (bank_margin) shrinks the fitted footprint of bank models only; a deployed Library asset has no modelled ground, so its scale is capped at lot w / model w and lot d / model d (it overhung 1.19 to 1.26 times).
 - 1.56: lots under a ground road (imported OSM lots) shrink about their centre to clear width / 2 - 0.5 m, down to half size, else they are left out (`lots_off_roads`, after pins).
 - 1.56: a Deploy stand-in (portable row whose kit is missing) carries `stem`, the replaced file's stem; `asset_stem` prefers it, so overrides and palettes that name the missing model still resolve instead of falling back to a procedural box.
+
+### 1.57 · Roadways · 15 December 2026
+
+- Keep the original road, bridge and interchange tools. Infrastructure uses the same authored roads array. The nested `rw` object records controls, profile, group, optional replacement and directed station attachments. Generated samples remain readable by plan consumers. Apply writes one undo record.
+- Resolve attachments before terrain. Lane connections use explicit world-space sockets even when the visible ramp has shifted laterally. Ordinary streets retain their XYZ intersection rules. The optional sixth lane layout field is for infrastructure only.
+- Store deck render and proxy meshes plus shared box instancers under the owner tile's Transport/Roadways scope. Keep these subtrees outside the general static snapshot. Key the road cache by alignment, options, port openings and pier contact. Preserve unmodified v1.56 definitions and scenes.

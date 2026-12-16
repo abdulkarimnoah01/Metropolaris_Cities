@@ -1663,6 +1663,8 @@ def _road_parking(props):
 
 def road_lanes(g):
     """Backward and forward lane counts, travel-lane width, signed divider offset and parking width per curb."""
+    if g.get("rw"):
+        return rw_layout(g)
     p, width = g.get("props", {}), g["width"]
     direction = str(p.get("oneway", "")).lower()
     one = direction in ("yes", "true", "1", "-1") or width < 5.
@@ -2807,6 +2809,8 @@ def _looks(stage, root, top, P):
         mats.update({"style_%s_wall_%d" % (st, k): (c, .85, 0, None, None) for k, c in enumerate(RS.get("walls", ()))})
         mats["style_%s_trim" % st] = (RS.get("trim", MATS["stone"][0]), .75, 0, None, None)
         mats["style_%s_roof" % st] = (RS.get("roof", (.3, .32, .35)), .5, .6, None, None)
+    if any(r.get("rw") for r in A["roads"]):
+        mats.update(RW_MATS)
     for name, (col, rough, metal, ecol, esrc) in mats.items():
         if name == "road" and P["look"] != "clay":  # 1.35: textured asphalt with procedural paint
             _road_material(stage, "%s/Looks/road" % root, P)
@@ -3071,7 +3075,7 @@ def _road_spans(lines, sidewalk, cuts_out=None):
     """Stretches of ground street between intersections (vertices shared with another ground street), trimmed by
     the crossing streets' half width plus sidewalk. Returns (road, n, cumulative lengths, s0, s1, start is a
     junction, end is a junction). cuts_out (1.35): filled with {street id: the vertex indices the stretches run between}."""
-    roads = [g for g in lines if g["kind"] == "road" and not g["elevated"]]
+    roads = [g for g in lines if g["kind"] == "road" and not g["elevated"] and not g.get("rw")]
     junc = {}
     for g in roads:
         for k, q in enumerate(g["pts"]):
@@ -3854,8 +3858,8 @@ def park_walls(site, roads, P):
 
 def open_trees(site, roads, P):
     """1.22: trees of the parks and lake bands as (id, (x, 0, z), u, r), u and r in [0, 1) (model pick; size and turn).
-    Park trees in clumps (about one per 150 m²) and a row 3 m inside the wall every 8 m; band trees about one per
-    400 m². None in water, on a road (width / 2 + sidewalk) or within 2 m of a park wall."""
+    Park trees in clumps (about one per 150 mÂ²) and a row 3 m inside the wall every 8 m; band trees about one per
+    400 mÂ². None in water, on a road (width / 2 + sidewalk) or within 2 m of a park wall."""
     side, out = P["sidewalk"], []
     lakes = [r["pts"] for r in site.get("lakes", ())]
 
@@ -7308,6 +7312,10 @@ def authored_edit_road(a, rid, **changes):
     for r in a["roads"]:
         if r["id"] == rid:
             pts = None if pts is None else _road_pts(pts)  # checked before anything changes
+            if r.get("rw") and any(k in changes for k in ("level","kind","w","cls")):
+                raise ValueError("Use Roads > Infrastructure > Edit to adjust this roadway section")
+            if r.get("rw") and pts is not None:
+                raise ValueError("Use Roads > Infrastructure > Reshape to keep this roadway's profile")
             merge(r)
             if pts is not None:
                 r["pts"] = pts
@@ -7327,7 +7335,7 @@ def authored_edit_road(a, rid, **changes):
 
 def polygon_check(pts):
     """1.21: a polygon [(x, z), ...] rounded to cm, without repeated points or a closing duplicate. ValueError for fewer
-    than 3 points or an area under 1 m² (a double click)."""
+    than 3 points or an area under 1 mÂ² (a double click)."""
     q = [[round(float(x), 2), round(float(z), 2)] for x, z in pts]
     q = [p for i, p in enumerate(q) if i == 0 or p != q[i - 1]]
     if len(q) > 1 and q[0] == q[-1]:
@@ -7336,7 +7344,7 @@ def polygon_check(pts):
         raise ValueError("A polygon needs three different points")
     area = .5 * abs(sum(q[i - 1][0] * q[i][1] - q[i][0] * q[i - 1][1] for i in range(len(q))))
     if area < 1.0:
-        raise ValueError("The polygon has no area (%.2f m²)" % area)
+        raise ValueError("The polygon has no area (%.2f mÂ²)" % area)
     return q
 
 
@@ -7963,6 +7971,9 @@ def authored_remove_road(a, rid):
     road (ar_) that no longer exists raises ValueError: suppressing its id would hide the next road given that id."""
     before = len(a["roads"])
     a["roads"] = [r for r in a["roads"] if r["id"] != rid]
+    for row in a["roads"]:
+        if row.get("rw"):
+            row["rw"]["links"] = [None if port and port[0]==rid else port for port in row["rw"]["links"]]
     if len(a["roads"]) == before:
         if rid.startswith("ar_"):
             raise ValueError("Road %s no longer exists" % rid)
@@ -9288,7 +9299,8 @@ def build(stage, feats, P):
     AZ, AH, AL, acell = A["zones"], A["height"], A["locked"], A["cell"]
     skip = set(P["suppress_ids"].split()) | (set(A["demolished"]) - set(AL)) | set(A["roads_removed"])
     # 1.15 Road Draw; a road of a pending proposal is "proposal:" (built, but its id is not the artist's yet)
-    feats = list(feats) + [dict(id=r["id"], kind="rail" if r.get("kind") == "rail" else "road", props=_road_feat_props({"class": r["cls"]}, r),
+    converted = {r["rw"]["replace"] for r in A["roads"] if r.get("rw") and r["rw"].get("replace")}
+    feats = [f for f in feats if f["id"] not in converted] + [dict(id=r["id"], rw=r.get("rw"), kind="rail" if r.get("kind") == "rail" else "road", props=_road_feat_props({"class": r["cls"]}, r),
                                 src=("authored:" if r["id"] in drawn else "proposal:") + r["id"],
                                 pts=[(x, r["ys"][i] if r.get("ys") else None, z) for i, (x, z) in enumerate(r["pts"])])
                           for r in A["roads"]]  # 1.36: ys, the height of each point of a bridge or a ramp
@@ -9312,8 +9324,8 @@ def build(stage, feats, P):
     for f in F:  # widths first: a drawn road's end joins the road whose asphalt it touches (1.22)
         if f["kind"] in ("road", "rail", "walkway") and len(f["pts"]) > 1:
             f["width"], f["wsrc"] = _road_width(f, P["road_width"])
-    if A["roads"] or pedge:  # drawn roads join the ground streets: a shared vertex (a junction) wherever they cross or end on one
-        ground = [f for f in F if f["kind"] == "road" and len(f["pts"]) > 1 and max(q[1] for q in f["pts"]) <= .5]
+    if any(not r.get("rw") for r in A["roads"]) or pedge:  # drawn roads join the ground streets: a shared vertex (a junction) wherever they cross or end on one
+        ground = [f for f in F if f["kind"] == "road" and not f.get("rw") and len(f["pts"]) > 1 and max(q[1] for q in f["pts"]) <= .5]
         mine = {i for i, f in enumerate(ground) if str(f.get("src", "")).startswith(("authored:", "proposal:", "park:"))}
         join_road_ends(ground, mine)
         flat = _planarize([(f["id"], None, [(q[0], q[2]) for q in f["pts"]]) for f in ground], only=mine)
@@ -9330,6 +9342,17 @@ def build(stage, feats, P):
                     l = math.hypot(a[0] - b[0], a[2] - b[2]) or 1.0
                     foot = (a[0] + (a[0] - b[0]) / l * a[1] * 2.5, 0.0, a[2] + (a[2] - b[2]) / l * a[1] * 2.5)
                     f["pts"] = [foot] + f["pts"] if end == 0 else f["pts"] + [foot]
+    routes = [g for g in lines if g.get("rw")]
+    # A road finish changes only its own USD subtree, not city or traffic inputs.
+    layout_authored = P["authored"]
+    if routes:
+        layout_authored = rw_layout_key(layout_authored)
+    if routes:
+        rw_resolve(lines)
+    # Retain heights relative to terrain for editing, independently of the cooked world-space lines.
+    for g in lines:
+        if g["kind"]=="road":
+            g["profile_y"] = [p[1] for p in g["pts"]]
     # terrain: heights so far are above ground; ground lines are cut to 10 m pieces so they follow the hills
     GROUND[root] = _terrain(P)  # the generated terrain, which the viewer state's Terrain Sculpt starts from
     hfun = terrain_with(GROUND[root], A["ground"], acell)  # 1.19 Terrain Sculpt: plus the sculpted offsets
@@ -9344,7 +9367,14 @@ def build(stage, feats, P):
     if hfun:
         for f in lines:
             pts = f["pts"] if f["elevated"] else [(x, y, z) for x, y, z in _densify3(f["pts"], 10.0)]
+            if f["kind"]=="road":
+                f["profile_y"] = [p[1] for p in pts]
             f["pts"] = [(x, y + gy(x, z), z) for x, y, z in pts]
+    if routes:
+        by_road = {g["id"]:g for g in lines}
+        for g in routes:
+            g["socket_xyz"] = [min(by_road[port[0]]["pts"], key=lambda q:math.dist(q[::2],p)) if port else None
+                               for port,p in zip(g["ports"],g["sockets"])]
     polys = [f for f in F if f["kind"] in ("footprint", "water", "nobuild", "boundary", "zone") and len(f["pts"]) > 2]
     for f in polys:
         f["ring"] = [(x, z) for x, _, z in f["pts"]]
@@ -9388,7 +9418,7 @@ def build(stage, feats, P):
         k = float(np.max(np.exp(-(np.hypot(x - AN[:, 0], z - AN[:, 1]) / AN[:, 3]) ** 2) * AN[:, 2]))
         return minh + max(k, 0.0) * (.55 + .45 * _rand(P["seed_massing"], sid))
 
-    lots = flots if flots is not None else _place_lots(lines, bounds, blockers, P) if P["infill"] else []
+    lots = flots if flots is not None else _place_lots([g for g in lines if not g.get("rw")], bounds, blockers, P) if P["infill"] else []
     if flots is None and lots and (A["site"].get("lakes") or A["site"].get("parks")):  # 1.32 a converted city: lakes and parks drawn on it take their lots
         lots = [l for l, w in zip(lots, _open_hits(A["site"], [l["box"] for l in lots], P["sidewalk"])) if not w]
     zlots = lots  # 1.34: the lots that decide how the city is zoned: the frozen ones, as before the boundary grew or a cut
@@ -9447,7 +9477,7 @@ def build(stage, feats, P):
 
     blocks, bzone, bgrid, bbb = [], {}, {}, []
     if zoning:
-        ground_roads = [g for g in lines if g["kind"] == "road" and not g["elevated"]]
+        ground_roads = [g for g in lines if g["kind"] == "road" and not g["elevated"] and not g.get("rw")]
         blocks = _blocks(ground_roads) if ground_roads else []
         bbb = [(min(q[0] for q in b[1]), min(q[1] for q in b[1]), max(q[0] for q in b[1]), max(q[1] for q in b[1])) for b in blocks]
         for bi, (bid, ring, _) in enumerate(blocks):
@@ -9510,7 +9540,7 @@ def build(stage, feats, P):
                 for k,rule in plan_types(A).items()}
     background = authored_dump(dict(A, parcel_zones={}, zone_types={}, development={}, variations={}))
     base_key = (root, repr(sorted((k, v) for k, v in P.items() if k != "authored" and k not in LOOK_ONLY
-                                 and k not in OPTIMIZE_ONLY and not atmo_only(k))), background, bfp, repr(F))
+                                 and k not in OPTIMIZE_ONLY and not atmo_only(k))), background, bfp, repr([dict(f,rw=None) if f.get("rw") else f for f in F]))
     prior_mass = _LOT_CACHE.get("massing", {}) if _LOT_CACHE.get("plan_key") == base_key else {}
     next_mass, parcels, preview_rules = {}, {}, {}
     protected = edited_ids(A) | skip | {h["id"] for h in P["heroes"]}
@@ -9690,7 +9720,15 @@ def build(stage, feats, P):
                      if any(float(_line_dists(np.array([c[0]]), np.array([c[1]]), g["pts"])[0])
                             < g["width"] / 2 + min(p["w"], p["d"]) / 2 for g in gr)]
     global ROAD_TRIM
-    lots, *ROAD_TRIM = lots_off_roads(lots, _ground_roads(lines))  # 1.56: no lot under a street (trimmed, dropped kept for checks)
+    # No generated buildings through the structure. Keep pins, overrides and hero placements.
+    ordinary = [g for g in _ground_roads(lines) if not g.get("rw")]
+    lots, *ROAD_TRIM = lots_off_roads(lots, ordinary)  # 1.56: no lot under a street (trimmed, dropped kept for checks)
+    if routes:
+        free_lots = [l for l in lots if l["id"] not in protected]
+        clear, _, _ = lots_off_roads(free_lots,routes,slack=-.6)
+        by_id = {l["id"]:l for l in clear}
+        lots = [l if l["id"] in protected else by_id[l["id"]] for l in lots
+                if l["id"] in protected or l["id"] in by_id]
     if P["deploy"] == "refill" and zoning and P["bank"]:  # 1.27 Refill: street spans re-cut to the assets' footprints
         rpool = {}  # district -> [(bank index, model as it stands)]; no deeper than a lot row, so rows never overlap
         for j, mdl in enumerate(P["bank"]):
@@ -9768,6 +9806,8 @@ def build(stage, feats, P):
     fplots = footprint_lots(polys + gone_fp, lines, skyline, A["overrides"], AL, hfun, lambda c: AZ.get(akey(c)))  # 1.32: GIS footprints are buildings of the index too
     gwater = [f["ring"] for f in polys if f["kind"] == "water" and f.get("src") != "site:lake"]  # 1.32: the water of a map
     _lot_index(root, lots + fplots, skip, lines, A["site"], gwater)
+    LOTS[root]["road_profiles"] = {g["id"]:(g["profile_y"], g["pts"], g.get("handles"), road_lanes(g))
+                                  for g in lines if g["kind"]=="road" and "profile_y" in g}
     _LOT_CACHE.update(plan_key=base_key, massing=next_mass)
     LOTS[root].update(parcels=parcels, zoning=zoning, regenerated=changed_lots, preview_rules=preview_rules)
     FPLOTS = {l["id"]: l for l in fplots}
@@ -9989,7 +10029,7 @@ def build(stage, feats, P):
     specs.update({m["name"]: m for m in list(P["props_lib"]) + list(P["roof_lib"]) + [m for ms_ in P["street_lib"].values() for m in ms_]})
     layer_models, palettes = scatter_overrides(P, specs)
     _LOT_CACHE["model_files"] = {k_: s_["file"] for k_, s_ in specs.items() if isinstance(s_, dict) and s_.get("file")}  # 1.37 Inspect
-    skey = ("street", (urban[1], P["osm_industry"]) if urban else None,
+    skey = ("street", repr([(g["id"],rw_lane_key(g),g.get("ports")) for g in routes]), (urban[1], P["osm_industry"]) if urban else None,
             tuple(sorted(palettes.items())), tuple((g["id"], tuple(g["pts"]), g["width"], road_lanes(g) if g["kind"] == "road" else ())
                             for g in lines),
             tuple(P[k] for k in ("sidewalk", "seed_dressing", "lay_roads", "view_paint", "lay_lights", "lay_furniture", "lay_trees",
@@ -10008,6 +10048,8 @@ def build(stage, feats, P):
     else:
         street = _street_scatter(_road_spans(lines, P["sidewalk"]), P, zone_of if zoning else None, choice, gy,
                                  direct_trees=bool(palettes.get("trees")))
+        if routes:
+            rw_vehicles(street,routes,P,choice)
         if P["lay_promenade"]:  # 1.23 11 Dress
             street["promenade"] = _promenade([(f["id"], f["ring"]) for f in polys if f["kind"] == "water"], P, gy,
                                              _ground_roads(lines))
@@ -10021,6 +10063,9 @@ def build(stage, feats, P):
     KZ, kzmeta = _keyzones(P, A, lines, lots, choice, specs, gy, skey)  # 1.39 Key Zones: layers "kz:<zone>:<layer>", merged like the Plantings'
     if KZ:
         street = kz_overlap_filter(dict(street, **KZ), kzmeta["zones"], kzmeta["ring"])  # a zone set to Replace / Exclude takes the city's items out
+    if routes:
+        street = rw_filter(street,routes)
+        street["sidewalks"] = rw_walks(street["sidewalks"],routes,P["sidewalk"])
     report["kz_missing"], report["kz_stale"] = kzmeta["missing"], kzmeta["stale"]
     if kzmeta.get("warnings"):
         report.setdefault("warnings", []).extend(kzmeta["warnings"])
@@ -10096,7 +10141,7 @@ def build(stage, feats, P):
 
     # Tiles depend on everything but the look: a look-only edit copies the last tiles back (one C++ copy of the
     # specs) instead of authoring 100k+ instances again. Zone Plan differs (wall colours, property line purpose).
-    tile_key = (repr(sorted(((k, v) for k, v in P.items() if k not in LOOK_ONLY and k not in OPTIMIZE_ONLY and not atmo_only(k)), key=lambda kv: kv[0])), P["look"] == "plan",
+    tile_key = (repr(sorted(((k, layout_authored if k=="authored" else v) for k, v in P.items() if k not in LOOK_ONLY and k not in OPTIMIZE_ONLY and not atmo_only(k)), key=lambda kv: kv[0])), P["look"] == "plan",
                 tuple((g["id"], tuple(g["pts"]), g["width"]) for g in lines), repr([f for f in F if f["kind"] not in ("road", "rail", "walkway")]),
                 None if lod is None else tuple(lod), cam_eye, root)
     tiles_path = Sdf.Path(root + "/Tiles")
@@ -10222,6 +10267,8 @@ def build(stage, feats, P):
             n_ = max(8, int(size / 8))
             X, Z = np.meshgrid(np.linspace(x0, x1, n_ + 1), np.linspace(z0, z1, n_ + 1))
             Y = hfun(X, Z)
+            if routes:
+                rw_grade_ground(routes,X,Y,Z)
             for ring, lev in water_polys:  # lakes and rivers from the plan: carved below their surface
                 if min(q[0] for q in ring) < x1 and max(q[0] for q in ring) > x0 and min(q[1] for q in ring) < z0 and max(q[1] for q in ring) > z1:
                     m_ = _pip(X, Z, ring)
@@ -10324,6 +10371,8 @@ def build(stage, feats, P):
 
         supports, hero_bands, sleepers = [], ([], []), []
         for f in (() if static_hit else t.get("lines", [])):
+            if f.get("rw"):
+                continue
             scope = {"walkway": "Pedestrian", "rail": "Rail"}.get(f["kind"], "Elevated" if f["elevated"] else "Streets")
             thick = P["deck_thickness"] if f["elevated"] else 0.0
             path = "%s/Transport/%s/%s" % (tp, scope, f["id"])
@@ -10890,6 +10939,15 @@ def build(stage, feats, P):
         Sdf.CopySpec(lyr, tiles_path, cl, tiles_path)
         _TILE_CACHE.update(key=tile_key, local_key=local_key, records=records, layer=cl, picks=picks, atmo=(atmo_lots, atmo_roof), report=json.dumps({k: report[k] for k in ("tiles", "loaded", "buildings", "heroes", "fallbacks", "bank", "filled", "scatter")}))
 
+    # Keep the per-alignment USD cache outside the broader tile and static
+    # snapshots. A light, material or bridge-style edit reuses all city tiles.
+    if routes:
+        before_rw = RW_STATS.copy()
+        for f in routes:
+            name = ("T_%03d_%03d" % tile_of(f["pts"])).replace("-", "m")
+            if name in report["loaded"]:
+                rw_build(stage,"%s/Tiles/%s/Transport/Roadways/%s"%(root,name,f["id"]),f,root,lines,hfun)
+        LOTS[root]["road_cache"] = {k:v-before_rw[k] for k,v in RW_STATS.items()}
     if root in LOTS:
         LOTS[root]["pick"] = picks  # 1.23: what each building's asset is and why (explain_lot)
     author_atmo_sources(stage, top, atmo_sources(atmo_lots, atmo_roof, P))  # 1.28: cheap, depends on the city only
@@ -10930,13 +10988,19 @@ def build(stage, feats, P):
         blocks=len(blocks) if zoning and by_block else 0,
         bounds=Vt.DoubleArray(list(lo) + list(hi)),  # 1.28: for the atmosphere node (cook_atmosphere)
         scatterCounts=" ".join("%s=%d" % kv for kv in sorted(report.get("scatter", {}).items())), zoneCounts=" ".join("%s=%d" % kv for kv in sorted(zone_counts.items()))))
-    if P["lay_vehicles"]:
-        roads = [(g["id"], g["width"], road_lanes(g), g["pts"])
+    if routes:
+        exclusion = [[a[0],a[2],b[0],b[2],g["width"]*.5] for g in routes
+                     for a,b,ya,yb in zip(g["pts"],g["pts"][1:],g["profile_y"],g["profile_y"][1:])
+                     if min(ya,yb)<2.5]
+        stage.GetPrimAtPath(root).CreateAttribute("metropolaris:roadExclusion",Sdf.ValueTypeNames.String).Set(
+            json.dumps(exclusion,separators=(",",":")))
+    if P["lay_vehicles"] or routes:
+        roads = [(g["id"], g["width"], rw_traffic(g) if g.get("rw") else road_lanes(g), g["pts"])
                  for g in lines if g["kind"] == "road"]
         stage.GetPrimAtPath(root).CreateAttribute("metropolaris:trafficRoads", Sdf.ValueTypeNames.String).Set(
             json.dumps(roads, separators=(",", ":")))
     if P["lay_roads"] and P["sidewalk"] > 0:
-        ground = [(g["id"], g["width"], g["pts"], g.get("src", "")) for g in lines if g["kind"] == "road" and not g["elevated"]]
+        ground = [(g["id"], g["width"], g["pts"], g.get("src", "")) for g in lines if g["kind"] == "road" and not g["elevated"] and not g.get("rw")]
         stage.GetPrimAtPath(root).CreateAttribute("metropolaris:walkRoads", Sdf.ValueTypeNames.String).Set(json.dumps(ground, separators=(",", ":")))
         stage.GetPrimAtPath(root).CreateAttribute("metropolaris:walkDemand", Sdf.ValueTypeNames.String).Set(
             json.dumps(walk_demand(list(lots) + list(park_lots)), separators=(",", ":")))
@@ -13992,3 +14056,11 @@ def blueprint_start(node):
         node.parm("zone_mode").set("painted")
         node.parm("bp_stage").set("boundary")
         _bp_write(node, blueprint_load(""), authored_load(""))
+
+# Roadways are embedded in the City definition. The source API reads its sibling file.
+if "_ROADWAYS_SRC" in globals():
+    exec(compile(_ROADWAYS_SRC, "roadways.py", "exec"))
+else:
+    from pathlib import Path as _RWPath
+    exec(compile(_RWPath(__file__).with_name("roadways.py").read_text(encoding="utf8"), "roadways.py", "exec"))
+    exec(compile(_RWPath(__file__).with_name("traffic.py").read_text(encoding="utf8"), "traffic.py", "exec"))
