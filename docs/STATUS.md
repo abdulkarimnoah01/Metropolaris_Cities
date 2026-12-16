@@ -16,12 +16,10 @@ Keep this file under 60 lines. Update it when a version is released or work star
 - No active claims.
 
 ## Open items
-- After 1.58 is committed:
-  - bring master's 1.56-only work into this repo (`tools/build_manhattan_live_v009.py`, the full City and Building
-    suites); the v009 scene stays private (KitBash);
-  - move this checkout out of master and point master's `$HIP/otls` junctions at it;
-  - add `VERSION`, `tools/bump_version.py`, `tools/run_suites.py` and a guarded `tools/release.py`;
-  - move per-release logs from HANDOFF.md to `docs/RELEASES.md`.
+- Run `python tools/bump_version.py 1.59` before the first 1.59 change.
+- Bring the full City suite (`validate_metropolaris.py`, at 1.46 in the private master) up to date with 1.58:
+  with `METROPOLARIS_TEST_SLOW=2` it stops at line 472, "ground pad not colour coded" (regression or intended).
+- Move this checkout out of the private master folder (owner's go: Codex and Claude projects point at it).
 
 ## Known issues
-- Master's `tools/make_release.py` cannot build a release (its h22 layout differs); release from this checkout only.
+- Release only from this checkout (`tools/release.py`); the private master cannot build a package.

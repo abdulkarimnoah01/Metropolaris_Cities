@@ -38,8 +38,11 @@ PUBLIC_MANHATTAN = {
 
 
 def version():
+    ver = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     text = (ROOT / "tools" / "build_metropolaris.py").read_text(encoding="utf-8")
-    return re.search(r"metropolaris_city_(\d+\.\d+)\.hda", text).group(1)
+    built = re.search(r"metropolaris_city_(\d+\.\d+)\.hda", text).group(1)
+    assert ver == built, f"VERSION {ver} but build_metropolaris.py builds {built}: run tools/bump_version.py"
+    return ver
 
 
 def git(*args):

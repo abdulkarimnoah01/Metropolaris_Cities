@@ -7,12 +7,13 @@ Read [docs/STATUS.md](docs/STATUS.md) first (versions, who works where, open ite
 - This public checkout (repo `metropolaris-city`, branch `main`) is the only code trunk: `src/`, `otls/`, `tests/`,
   `tools/`, product docs and public demos change here and nowhere else.
 - The private master checkout holds only what cannot go public: private and production scenes, KitBash-dependent
-  demos, HDAs 1.0 to 1.32, old plans and caches. Never develop code there. Paths are in STATUS.md.
+  demos, HDAs 1.0 to 1.32, old plans and caches. Never develop code there. Keep workstation paths out of this repo.
 - Before starting, add a line under "In progress" in docs/STATUS.md: agent, files or area, version, date. Remove it
   when done. Never edit files another agent has claimed. Never release while another agent's work is uncommitted.
 
 ## Versions
 - Released HDAs and `*_v###.hip` files are immutable. After release N, every change goes into N+1 files.
+- The version in development is in `VERSION`; `python tools/bump_version.py --check` finds missed references.
 - Houdini 22.0.368 only until the owner says otherwise.
 
 ## Houdini
@@ -29,13 +30,12 @@ Read [docs/STATUS.md](docs/STATUS.md) first (versions, who works where, open ite
 - Keep docs, config and cleanup commits local; push only with the owner's go.
 
 ## Releases (owner's explicit go each time)
-1. Clean tree, every suite passing.
-2. Build the zip with `tools/make_release.py` from a clean detached worktree; `tests/validate_release.py` must pass.
+1. `python tools/run_suites.py`: every suite passes. Commit; the tree must be clean.
+2. `python tools/release.py build`: zip from a detached worktree of HEAD, then `tests/validate_release.py`.
 3. Show the owner the version, tag and notes; wait for the go.
-4. Tag `v<N>`, push, `gh release create --latest` with the zip and `version.json`.
-5. Download the published zip, check its SHA-256, run `install.ps1 -Quiet` here, then cook a grid city from the
-   installed copy in a fresh hython.
-6. Update STATUS.md, CHANGELOG and the handoff's release entry. The next change goes into N+1 files.
+4. `python tools/release.py publish`: tag `v<N>`, push, GitHub release (Latest), checksum of the published zip,
+   `install.ps1 -Quiet` here, smoke cook from the installed copy in a fresh hython.
+5. Update STATUS.md, CHANGELOG and docs/RELEASES.md, then `python tools/bump_version.py <N+1>` before the next change.
 
 ## Never
 - Licensed models, private paths, caches, local settings or private scenes in this repo.
