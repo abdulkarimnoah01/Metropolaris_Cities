@@ -28,3 +28,6 @@ backup/
 /h22/*/
 galleries/
 *.rat
+
+# Workstation-specific signal study. The public demo starts at v002.
+/h22/metropolaris_signals_v001.hip

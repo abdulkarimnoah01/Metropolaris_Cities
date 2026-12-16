@@ -2117,11 +2117,11 @@ def _street_scatter(spans, P, zone_at, choice, gy=None, direct_trees=False):
                         s += 30
         if P["lay_utilities"]:
             n_util = (len(out["signals"]), len(out["utilities"]))
-            if w >= 9 or main:  # traffic signals on the right curb where the street meets a junction
-                for end, d in ((j1, 1), (j0, -1)):
-                    if end:
-                        q, tg = at(s1 - .5 if d == 1 else s0 + .5, d * (w / 2 + .5), .2)
-                        out["signals"].append(("%s_sig%d" % (sid, d), "signal", q, math.atan2(-(-d * tg[0]), d * tg[1]), (1, 1, 1)))
+            # Include narrow streets where Standard drivers also obey the stop line.
+            for end, d, lanes in ((j1, 1, forward), (j0, -1, back)):
+                if end and lanes:
+                    q, tg = at(s1 - .5 if d == 1 else s0 + .5, d * (w / 2 + .5), .2)
+                    out["signals"].append(("%s_sig%d" % (sid, d), "signal", q, math.atan2(d * tg[0], d * tg[1]), (1, 1, 1)))
             for side in (1, -1):
                 rules = STREET[zone[side]]
                 if rules["boxes"] and L > 12:  # utility cabinets at the back of the sidewalk
@@ -10994,11 +10994,16 @@ def build(stage, feats, P):
                      if min(ya,yb)<2.5]
         stage.GetPrimAtPath(root).CreateAttribute("metropolaris:roadExclusion",Sdf.ValueTypeNames.String).Set(
             json.dumps(exclusion,separators=(",",":")))
-    if P["lay_vehicles"] or routes:
+    if P["lay_utilities"] or P["lay_vehicles"] or routes:
         roads = [(g["id"], g["width"], rw_traffic(g) if g.get("rw") else road_lanes(g), g["pts"])
                  for g in lines if g["kind"] == "road"]
         stage.GetPrimAtPath(root).CreateAttribute("metropolaris:trafficRoads", Sdf.ValueTypeNames.String).Set(
             json.dumps(roads, separators=(",", ":")))
+        # Keep sign metadata separate from the route cache and from authored road edits.
+        street_info = {g["id"]: [rnames[g["id"]], _seam_base(g) or "", g.get("elevated", False)]
+                       for g in lines if g["kind"] == "road"}
+        stage.GetPrimAtPath(root).CreateAttribute("metropolaris:streetInfo", Sdf.ValueTypeNames.String).Set(
+            json.dumps(street_info, separators=(",", ":")))
     if P["lay_roads"] and P["sidewalk"] > 0:
         ground = [(g["id"], g["width"], g["pts"], g.get("src", "")) for g in lines if g["kind"] == "road" and not g["elevated"] and not g.get("rw")]
         stage.GetPrimAtPath(root).CreateAttribute("metropolaris:walkRoads", Sdf.ValueTypeNames.String).Set(json.dumps(ground, separators=(",", ":")))
@@ -14064,3 +14069,4 @@ else:
     from pathlib import Path as _RWPath
     exec(compile(_RWPath(__file__).with_name("roadways.py").read_text(encoding="utf8"), "roadways.py", "exec"))
     exec(compile(_RWPath(__file__).with_name("traffic.py").read_text(encoding="utf8"), "traffic.py", "exec"))
+    exec(compile(_RWPath(__file__).with_name("signals.py").read_text(encoding="utf8"), "signals.py", "exec"))

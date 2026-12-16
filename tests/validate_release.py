@@ -2,11 +2,13 @@
 import hashlib
 import json
 import subprocess
+import sys
+import re
 import zipfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
-release = root / "release"
+release = Path(sys.argv[1]) if len(sys.argv)>1 else root / "release"
 info = json.loads((release / "version.json").read_text())
 archive = release / info["zip"]
 assert archive.stat().st_size == info["size"]
@@ -38,8 +40,21 @@ with zipfile.ZipFile(archive) as z:
               "demos/Manhattan_Project/Public/metropolaris_manhattan_live_v007.hip",
               "src/crowd_agents.py", "tools/build_electra.py", "tests/validate_crowd_agents.py"):
         assert payload + f in names
+    for path in ("assets/traffic/Traffic.usdc", "assets/traffic/Looks.usda", "src/signals.py",
+                 "Open Signals 1.58.cmd", "h22/metropolaris_signals_v002.hip", "tests/validate_signals.py"):
+        assert payload + path in names
+    maps = set(re.findall(r"Textures/[A-Za-z]+[.]png", z.read(payload+"assets/traffic/Looks.usda").decode()))
+    assert len(maps) == 16 and all(payload+"assets/traffic/"+path in names for path in maps)
+    assert payload + "demos/metropolaris_signals_v002.hip" in names
+    assert all(z.getinfo(payload+"assets/traffic/"+path).file_size > 0 for path in maps)
+    assert b"metropolaris_signals_v002.hip" in z.read(payload + "Open Signals 1.58.cmd")
+    scene = z.read(payload+"h22/metropolaris_signals_v002.hip")
+    assert b"$HIP/../otls/metropolaris_city_1.58.hda" in scene
+    assert not re.search(rb"(?i)(?:[a-z]:[/\\](?:users|assets|projects)[/\\]|PRISM_?JOB)", scene)
+    assert not any(name.endswith("metropolaris_signals_v001.hip") for name in names)
     doc = z.read(payload + "docs/HANDOFF.md")
-    assert z.read(top + "HANDOFF.md") == doc.replace(b"](handoff/", b"](payload/docs/handoff/")
+    assert z.read(top + "HANDOFF.md") == doc.replace(b"](handoff/", b"](payload/docs/handoff/").replace(
+        b"](../h22/", b"](payload/h22/").replace(b"](REFERENCE.md", b"](payload/docs/REFERENCE.md")
     assert not any({"cache", "backup", ".git", "__pycache__"} & set(f.split("/")) for f in names)
     assert not any(f.lower().endswith((".rat", ".pyc")) for f in names)
 print("Verified", len(tracked), "project files and", len(names), "ZIP entries")

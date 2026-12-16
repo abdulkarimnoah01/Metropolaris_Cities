@@ -1,0 +1,832 @@
+#usda 1.0
+
+over "Traffic"
+{
+    def Scope "_materials"
+    {
+        def Material "Nickel" (
+            prepend apiSchemas = ["ColorSpaceAPI"]
+        )
+        {
+            uniform token colorSpace:name = "lin_rec709_scene"
+            token outputs:mtlx:surface.connect = </Traffic/_materials/Nickel/Karma.outputs:out>
+            token outputs:surface.connect = </Traffic/_materials/Nickel/Principled_BSDF.outputs:surface>
+
+            def Shader "Principled_BSDF"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                float inputs:clearcoat = 0
+                float inputs:clearcoatRoughness = 0.03
+                color3f inputs:diffuseColor.connect = </Traffic/_materials/Nickel/Image_Texture.outputs:rgb>
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.88
+                normal3f inputs:normal.connect = </Traffic/_materials/Nickel/Image_Texture_002.outputs:rgb>
+                float inputs:opacity = 1
+                float inputs:roughness.connect = </Traffic/_materials/Nickel/Image_Texture_001.outputs:r>
+                float inputs:specular = 0.5
+                token outputs:surface
+            }
+
+            def Shader "Image_Texture" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "srgb_rec709_display"
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/Nickel.png@
+                token inputs:sourceColorSpace = "sRGB"
+                float2 inputs:st.connect = </Traffic/_materials/Nickel/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "uvmap"
+            {
+                uniform token info:id = "UsdPrimvarReader_float2"
+                string inputs:varname = "st"
+                float2 outputs:result
+            }
+
+            def Shader "Image_Texture_001" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "data"
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/NickelRough.png@
+                token inputs:sourceColorSpace = "raw"
+                float2 inputs:st.connect = </Traffic/_materials/Nickel/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float outputs:r
+            }
+
+            def Shader "Image_Texture_002" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "data"
+                uniform token info:id = "UsdUVTexture"
+                float4 inputs:bias = (-1, -1, -1, -1)
+                asset inputs:file = @Textures/NickelNormal.png@
+                float4 inputs:scale = (2, 2, 2, 2)
+                token inputs:sourceColorSpace = "raw"
+                float2 inputs:st.connect = </Traffic/_materials/Nickel/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "Karma"
+            {
+                uniform token info:id = "ND_standard_surface_surfaceshader"
+                float inputs:base = 1
+                color3f inputs:base_color.connect = </Traffic/_materials/Nickel/MapNickel.outputs:out>
+                float inputs:metalness = 0.88
+                vector3f inputs:normal.connect = </Traffic/_materials/Nickel/Normal.outputs:out>
+                float inputs:specular_roughness.connect = </Traffic/_materials/Nickel/MapNickelRough.outputs:out>
+                token outputs:out
+            }
+
+            def Shader "UV"
+            {
+                uniform token info:id = "ND_geompropvalue_vector2"
+                string inputs:geomprop = "st"
+                float2 outputs:out
+            }
+
+            def Shader "MapNickel"
+            {
+                uniform token info:id = "ND_image_color3"
+                asset inputs:file = @Textures/Nickel.png@ (
+                    colorSpace = "srgb_texture"
+                )
+                float2 inputs:texcoord.connect = </Traffic/_materials/Nickel/UV.outputs:out>
+                color3f outputs:out
+            }
+
+            def Shader "MapNickelRough"
+            {
+                uniform token info:id = "ND_image_float"
+                asset inputs:file = @Textures/NickelRough.png@
+                float2 inputs:texcoord.connect = </Traffic/_materials/Nickel/UV.outputs:out>
+                float outputs:out
+            }
+
+            def Shader "Normal"
+            {
+                uniform token info:id = "ND_normalmap_float"
+                vector3f inputs:in.connect = </Traffic/_materials/Nickel/MapNickelNormal.outputs:out>
+                vector3f outputs:out
+            }
+
+            def Shader "MapNickelNormal"
+            {
+                uniform token info:id = "ND_image_vector3"
+                asset inputs:file = @Textures/NickelNormal.png@
+                float2 inputs:texcoord.connect = </Traffic/_materials/Nickel/UV.outputs:out>
+                vector3f outputs:out
+            }
+        }
+
+        def Material "Iron" (
+            prepend apiSchemas = ["ColorSpaceAPI"]
+        )
+        {
+            uniform token colorSpace:name = "lin_rec709_scene"
+            token outputs:mtlx:surface.connect = </Traffic/_materials/Iron/Karma.outputs:out>
+            token outputs:surface.connect = </Traffic/_materials/Iron/Principled_BSDF.outputs:surface>
+
+            def Shader "Principled_BSDF"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                float inputs:clearcoat = 0
+                float inputs:clearcoatRoughness = 0.03
+                color3f inputs:diffuseColor.connect = </Traffic/_materials/Iron/Image_Texture.outputs:rgb>
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.48
+                normal3f inputs:normal.connect = </Traffic/_materials/Iron/Image_Texture_002.outputs:rgb>
+                float inputs:opacity = 1
+                float inputs:roughness.connect = </Traffic/_materials/Iron/Image_Texture_001.outputs:r>
+                float inputs:specular = 0.5
+                token outputs:surface
+            }
+
+            def Shader "Image_Texture" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "srgb_rec709_display"
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/Iron.png@
+                token inputs:sourceColorSpace = "sRGB"
+                float2 inputs:st.connect = </Traffic/_materials/Iron/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "uvmap"
+            {
+                uniform token info:id = "UsdPrimvarReader_float2"
+                string inputs:varname = "st"
+                float2 outputs:result
+            }
+
+            def Shader "Image_Texture_001" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "data"
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/IronRough.png@
+                token inputs:sourceColorSpace = "raw"
+                float2 inputs:st.connect = </Traffic/_materials/Iron/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float outputs:r
+            }
+
+            def Shader "Image_Texture_002" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "data"
+                uniform token info:id = "UsdUVTexture"
+                float4 inputs:bias = (-1, -1, -1, -1)
+                asset inputs:file = @Textures/IronNormal.png@
+                float4 inputs:scale = (2, 2, 2, 2)
+                token inputs:sourceColorSpace = "raw"
+                float2 inputs:st.connect = </Traffic/_materials/Iron/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "Karma"
+            {
+                uniform token info:id = "ND_standard_surface_surfaceshader"
+                float inputs:base = 1
+                color3f inputs:base_color.connect = </Traffic/_materials/Iron/MapIron.outputs:out>
+                float inputs:metalness = 0.48
+                vector3f inputs:normal.connect = </Traffic/_materials/Iron/Normal.outputs:out>
+                float inputs:specular_roughness.connect = </Traffic/_materials/Iron/MapIronRough.outputs:out>
+                token outputs:out
+            }
+
+            def Shader "UV"
+            {
+                uniform token info:id = "ND_geompropvalue_vector2"
+                string inputs:geomprop = "st"
+                float2 outputs:out
+            }
+
+            def Shader "MapIron"
+            {
+                uniform token info:id = "ND_image_color3"
+                asset inputs:file = @Textures/Iron.png@ (
+                    colorSpace = "srgb_texture"
+                )
+                float2 inputs:texcoord.connect = </Traffic/_materials/Iron/UV.outputs:out>
+                color3f outputs:out
+            }
+
+            def Shader "MapIronRough"
+            {
+                uniform token info:id = "ND_image_float"
+                asset inputs:file = @Textures/IronRough.png@
+                float2 inputs:texcoord.connect = </Traffic/_materials/Iron/UV.outputs:out>
+                float outputs:out
+            }
+
+            def Shader "Normal"
+            {
+                uniform token info:id = "ND_normalmap_float"
+                vector3f inputs:in.connect = </Traffic/_materials/Iron/MapIronNormal.outputs:out>
+                vector3f outputs:out
+            }
+
+            def Shader "MapIronNormal"
+            {
+                uniform token info:id = "ND_image_vector3"
+                asset inputs:file = @Textures/IronNormal.png@
+                float2 inputs:texcoord.connect = </Traffic/_materials/Iron/UV.outputs:out>
+                vector3f outputs:out
+            }
+        }
+
+        def Material "Zinc" (
+            prepend apiSchemas = ["ColorSpaceAPI"]
+        )
+        {
+            uniform token colorSpace:name = "lin_rec709_scene"
+            token outputs:mtlx:surface.connect = </Traffic/_materials/Zinc/Karma.outputs:out>
+            token outputs:surface.connect = </Traffic/_materials/Zinc/Principled_BSDF.outputs:surface>
+
+            def Shader "Principled_BSDF"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                float inputs:clearcoat = 0
+                float inputs:clearcoatRoughness = 0.03
+                color3f inputs:diffuseColor.connect = </Traffic/_materials/Zinc/Image_Texture.outputs:rgb>
+                float inputs:ior = 1.5
+                float inputs:metallic = 0.76
+                normal3f inputs:normal.connect = </Traffic/_materials/Zinc/Image_Texture_002.outputs:rgb>
+                float inputs:opacity = 1
+                float inputs:roughness.connect = </Traffic/_materials/Zinc/Image_Texture_001.outputs:r>
+                float inputs:specular = 0.5
+                token outputs:surface
+            }
+
+            def Shader "Image_Texture" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "srgb_rec709_display"
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/Zinc.png@
+                token inputs:sourceColorSpace = "sRGB"
+                float2 inputs:st.connect = </Traffic/_materials/Zinc/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "uvmap"
+            {
+                uniform token info:id = "UsdPrimvarReader_float2"
+                string inputs:varname = "st"
+                float2 outputs:result
+            }
+
+            def Shader "Image_Texture_001" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "data"
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/ZincRough.png@
+                token inputs:sourceColorSpace = "raw"
+                float2 inputs:st.connect = </Traffic/_materials/Zinc/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float outputs:r
+            }
+
+            def Shader "Image_Texture_002" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "data"
+                uniform token info:id = "UsdUVTexture"
+                float4 inputs:bias = (-1, -1, -1, -1)
+                asset inputs:file = @Textures/ZincNormal.png@
+                float4 inputs:scale = (2, 2, 2, 2)
+                token inputs:sourceColorSpace = "raw"
+                float2 inputs:st.connect = </Traffic/_materials/Zinc/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "Karma"
+            {
+                uniform token info:id = "ND_standard_surface_surfaceshader"
+                float inputs:base = 1
+                color3f inputs:base_color.connect = </Traffic/_materials/Zinc/MapZinc.outputs:out>
+                float inputs:metalness = 0.76
+                vector3f inputs:normal.connect = </Traffic/_materials/Zinc/Normal.outputs:out>
+                float inputs:specular_roughness.connect = </Traffic/_materials/Zinc/MapZincRough.outputs:out>
+                token outputs:out
+            }
+
+            def Shader "UV"
+            {
+                uniform token info:id = "ND_geompropvalue_vector2"
+                string inputs:geomprop = "st"
+                float2 outputs:out
+            }
+
+            def Shader "MapZinc"
+            {
+                uniform token info:id = "ND_image_color3"
+                asset inputs:file = @Textures/Zinc.png@ (
+                    colorSpace = "srgb_texture"
+                )
+                float2 inputs:texcoord.connect = </Traffic/_materials/Zinc/UV.outputs:out>
+                color3f outputs:out
+            }
+
+            def Shader "MapZincRough"
+            {
+                uniform token info:id = "ND_image_float"
+                asset inputs:file = @Textures/ZincRough.png@
+                float2 inputs:texcoord.connect = </Traffic/_materials/Zinc/UV.outputs:out>
+                float outputs:out
+            }
+
+            def Shader "Normal"
+            {
+                uniform token info:id = "ND_normalmap_float"
+                vector3f inputs:in.connect = </Traffic/_materials/Zinc/MapZincNormal.outputs:out>
+                vector3f outputs:out
+            }
+
+            def Shader "MapZincNormal"
+            {
+                uniform token info:id = "ND_image_vector3"
+                asset inputs:file = @Textures/ZincNormal.png@
+                float2 inputs:texcoord.connect = </Traffic/_materials/Zinc/UV.outputs:out>
+                vector3f outputs:out
+            }
+        }
+
+        def Material "Green" (
+            prepend apiSchemas = ["ColorSpaceAPI"]
+        )
+        {
+            uniform token colorSpace:name = "lin_rec709_scene"
+            token outputs:mtlx:surface.connect = </Traffic/_materials/Green/Karma.outputs:out>
+            token outputs:surface.connect = </Traffic/_materials/Green/Principled_BSDF.outputs:surface>
+
+            def Shader "Principled_BSDF"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                float inputs:clearcoat = 0.42
+                float inputs:clearcoatRoughness = 0.03
+                color3f inputs:diffuseColor.connect = </Traffic/_materials/Green/Image_Texture.outputs:rgb>
+                color3f inputs:emissiveColor.connect = </Traffic/_materials/Green/Emission.outputs:rgb>
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                normal3f inputs:normal.connect = </Traffic/_materials/Green/Image_Texture_001.outputs:rgb>
+                float inputs:opacity = 1
+                float inputs:roughness = 0.2
+                float inputs:specular = 0.5
+                token outputs:surface
+            }
+
+            def Shader "Image_Texture" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "srgb_rec709_display"
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/Green.png@
+                float4 inputs:scale = (0.22, 0.22, 0.22, 1)
+                token inputs:sourceColorSpace = "sRGB"
+                float2 inputs:st.connect = </Traffic/_materials/Green/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "uvmap"
+            {
+                uniform token info:id = "UsdPrimvarReader_float2"
+                string inputs:varname = "st"
+                float2 outputs:result
+            }
+
+            def Shader "Image_Texture_001" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "data"
+                uniform token info:id = "UsdUVTexture"
+                float4 inputs:bias = (-1, -1, -1, -1)
+                asset inputs:file = @Textures/GlassNormal.png@
+                float4 inputs:scale = (2, 2, 2, 2)
+                token inputs:sourceColorSpace = "raw"
+                float2 inputs:st.connect = </Traffic/_materials/Green/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "Karma"
+            {
+                uniform token info:id = "ND_standard_surface_surfaceshader"
+                float inputs:base = 0.22
+                color3f inputs:base_color.connect = </Traffic/_materials/Green/MapGreen.outputs:out>
+                float inputs:coat = 0.4
+                color3f inputs:emission_color.connect = </Traffic/_materials/Green/MapGreenLit.outputs:out>
+                float inputs:metalness = 0
+                vector3f inputs:normal.connect = </Traffic/_materials/Green/Normal.outputs:out>
+                float inputs:specular_roughness = 0.19
+                token outputs:out
+            }
+
+            def Shader "UV"
+            {
+                uniform token info:id = "ND_geompropvalue_vector2"
+                string inputs:geomprop = "st"
+                float2 outputs:out
+            }
+
+            def Shader "MapGreen"
+            {
+                uniform token info:id = "ND_image_color3"
+                asset inputs:file = @Textures/Green.png@ (
+                    colorSpace = "srgb_texture"
+                )
+                float2 inputs:texcoord.connect = </Traffic/_materials/Green/UV.outputs:out>
+                color3f outputs:out
+            }
+
+            def Shader "Normal"
+            {
+                uniform token info:id = "ND_normalmap_float"
+                vector3f inputs:in.connect = </Traffic/_materials/Green/MapGlassNormal.outputs:out>
+                vector3f outputs:out
+            }
+
+            def Shader "MapGlassNormal"
+            {
+                uniform token info:id = "ND_image_vector3"
+                asset inputs:file = @Textures/GlassNormal.png@
+                float2 inputs:texcoord.connect = </Traffic/_materials/Green/UV.outputs:out>
+                vector3f outputs:out
+            }
+
+            def Shader "MapGreenLit"
+            {
+                uniform token info:id = "ND_image_color3"
+                asset inputs:file = @Textures/GreenLit.png@ (
+                    colorSpace = "srgb_texture"
+                )
+                float2 inputs:texcoord.connect = </Traffic/_materials/Green/UV.outputs:out>
+                color3f outputs:out
+            }
+
+            def Shader "Emission"
+            {
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/GreenLit.png@
+                token inputs:sourceColorSpace = "sRGB"
+                float2 inputs:st.connect = </Traffic/_materials/Green/uvmap.outputs:result>
+                float3 outputs:rgb
+            }
+        }
+
+        def Material "Rubber" (
+            prepend apiSchemas = ["ColorSpaceAPI"]
+        )
+        {
+            uniform token colorSpace:name = "lin_rec709_scene"
+            token outputs:mtlx:surface.connect = </Traffic/_materials/Rubber/Karma.outputs:out>
+            token outputs:surface.connect = </Traffic/_materials/Rubber/Principled_BSDF.outputs:surface>
+
+            def Shader "Principled_BSDF"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                float inputs:clearcoat = 0
+                float inputs:clearcoatRoughness = 0.03
+                color3f inputs:diffuseColor = (0.009, 0.008, 0.007)
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                float inputs:opacity = 1
+                float inputs:roughness = 0.76
+                float inputs:specular = 0.5
+                token outputs:surface
+            }
+
+            def Shader "Karma"
+            {
+                uniform token info:id = "ND_standard_surface_surfaceshader"
+                float inputs:base = 1
+                color3f inputs:base_color = (0.008, 0.008, 0.008)
+                float inputs:metalness = 0
+                float inputs:specular_roughness = 0.48
+                token outputs:out
+            }
+        }
+
+        def Material "Sign"
+        {
+            token outputs:mtlx:surface.connect = </Traffic/_materials/Sign/Karma.outputs:out>
+            token outputs:surface.connect = </Traffic/_materials/Sign/Preview.outputs:surface>
+            def Shader "Karma"
+            {
+                uniform token info:id = "ND_standard_surface_surfaceshader"
+                color3f inputs:base_color = (0.006, 0.095, 0.054)
+                float inputs:specular_roughness = 0.42
+                token outputs:out
+            }
+            def Shader "Preview"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                color3f inputs:diffuseColor = (0.006, 0.095, 0.054)
+                token outputs:surface
+            }
+        }
+
+        def Material "Amber" (
+            prepend apiSchemas = ["ColorSpaceAPI"]
+        )
+        {
+            uniform token colorSpace:name = "lin_rec709_scene"
+            token outputs:mtlx:surface.connect = </Traffic/_materials/Amber/Karma.outputs:out>
+            token outputs:surface.connect = </Traffic/_materials/Amber/Principled_BSDF.outputs:surface>
+
+            def Shader "Principled_BSDF"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                float inputs:clearcoat = 0.42
+                float inputs:clearcoatRoughness = 0.03
+                color3f inputs:diffuseColor.connect = </Traffic/_materials/Amber/Image_Texture.outputs:rgb>
+                color3f inputs:emissiveColor.connect = </Traffic/_materials/Amber/Emission.outputs:rgb>
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                normal3f inputs:normal.connect = </Traffic/_materials/Amber/Image_Texture_001.outputs:rgb>
+                float inputs:opacity = 1
+                float inputs:roughness = 0.2
+                float inputs:specular = 0.5
+                token outputs:surface
+            }
+
+            def Shader "Image_Texture" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "srgb_rec709_display"
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/Amber.png@
+                float4 inputs:scale = (0.22, 0.22, 0.22, 1)
+                token inputs:sourceColorSpace = "sRGB"
+                float2 inputs:st.connect = </Traffic/_materials/Amber/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "uvmap"
+            {
+                uniform token info:id = "UsdPrimvarReader_float2"
+                string inputs:varname = "st"
+                float2 outputs:result
+            }
+
+            def Shader "Image_Texture_001" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "data"
+                uniform token info:id = "UsdUVTexture"
+                float4 inputs:bias = (-1, -1, -1, -1)
+                asset inputs:file = @Textures/GlassNormal.png@
+                float4 inputs:scale = (2, 2, 2, 2)
+                token inputs:sourceColorSpace = "raw"
+                float2 inputs:st.connect = </Traffic/_materials/Amber/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "Karma"
+            {
+                uniform token info:id = "ND_standard_surface_surfaceshader"
+                float inputs:base = 0.22
+                color3f inputs:base_color.connect = </Traffic/_materials/Amber/MapAmber.outputs:out>
+                float inputs:coat = 0.4
+                color3f inputs:emission_color.connect = </Traffic/_materials/Amber/MapAmberLit.outputs:out>
+                float inputs:metalness = 0
+                vector3f inputs:normal.connect = </Traffic/_materials/Amber/Normal.outputs:out>
+                float inputs:specular_roughness = 0.19
+                token outputs:out
+            }
+
+            def Shader "UV"
+            {
+                uniform token info:id = "ND_geompropvalue_vector2"
+                string inputs:geomprop = "st"
+                float2 outputs:out
+            }
+
+            def Shader "MapAmber"
+            {
+                uniform token info:id = "ND_image_color3"
+                asset inputs:file = @Textures/Amber.png@ (
+                    colorSpace = "srgb_texture"
+                )
+                float2 inputs:texcoord.connect = </Traffic/_materials/Amber/UV.outputs:out>
+                color3f outputs:out
+            }
+
+            def Shader "Normal"
+            {
+                uniform token info:id = "ND_normalmap_float"
+                vector3f inputs:in.connect = </Traffic/_materials/Amber/MapGlassNormal.outputs:out>
+                vector3f outputs:out
+            }
+
+            def Shader "MapGlassNormal"
+            {
+                uniform token info:id = "ND_image_vector3"
+                asset inputs:file = @Textures/GlassNormal.png@
+                float2 inputs:texcoord.connect = </Traffic/_materials/Amber/UV.outputs:out>
+                vector3f outputs:out
+            }
+
+            def Shader "MapAmberLit"
+            {
+                uniform token info:id = "ND_image_color3"
+                asset inputs:file = @Textures/AmberLit.png@ (
+                    colorSpace = "srgb_texture"
+                )
+                float2 inputs:texcoord.connect = </Traffic/_materials/Amber/UV.outputs:out>
+                color3f outputs:out
+            }
+
+            def Shader "Emission"
+            {
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/AmberLit.png@
+                token inputs:sourceColorSpace = "sRGB"
+                float2 inputs:st.connect = </Traffic/_materials/Amber/uvmap.outputs:result>
+                float3 outputs:rgb
+            }
+        }
+
+        def Material "Red" (
+            prepend apiSchemas = ["ColorSpaceAPI"]
+        )
+        {
+            uniform token colorSpace:name = "lin_rec709_scene"
+            token outputs:mtlx:surface.connect = </Traffic/_materials/Red/Karma.outputs:out>
+            token outputs:surface.connect = </Traffic/_materials/Red/Principled_BSDF.outputs:surface>
+
+            def Shader "Principled_BSDF"
+            {
+                uniform token info:id = "UsdPreviewSurface"
+                float inputs:clearcoat = 0.42
+                float inputs:clearcoatRoughness = 0.03
+                color3f inputs:diffuseColor.connect = </Traffic/_materials/Red/Image_Texture.outputs:rgb>
+                color3f inputs:emissiveColor.connect = </Traffic/_materials/Red/Emission.outputs:rgb>
+                float inputs:ior = 1.5
+                float inputs:metallic = 0
+                normal3f inputs:normal.connect = </Traffic/_materials/Red/Image_Texture_001.outputs:rgb>
+                float inputs:opacity = 1
+                float inputs:roughness = 0.2
+                float inputs:specular = 0.5
+                token outputs:surface
+            }
+
+            def Shader "Image_Texture" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "srgb_rec709_display"
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/Red.png@
+                float4 inputs:scale = (0.22, 0.22, 0.22, 1)
+                token inputs:sourceColorSpace = "sRGB"
+                float2 inputs:st.connect = </Traffic/_materials/Red/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "uvmap"
+            {
+                uniform token info:id = "UsdPrimvarReader_float2"
+                string inputs:varname = "st"
+                float2 outputs:result
+            }
+
+            def Shader "Image_Texture_001" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "data"
+                uniform token info:id = "UsdUVTexture"
+                float4 inputs:bias = (-1, -1, -1, -1)
+                asset inputs:file = @Textures/GlassNormal.png@
+                float4 inputs:scale = (2, 2, 2, 2)
+                token inputs:sourceColorSpace = "raw"
+                float2 inputs:st.connect = </Traffic/_materials/Red/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "Image_Texture_002" (
+                prepend apiSchemas = ["ColorSpaceAPI"]
+            )
+            {
+                uniform token colorSpace:name = "srgb_rec709_display"
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/RedLit.png@
+                token inputs:sourceColorSpace = "sRGB"
+                float2 inputs:st.connect = </Traffic/_materials/Red/uvmap.outputs:result>
+                token inputs:wrapS = "repeat"
+                token inputs:wrapT = "repeat"
+                float3 outputs:rgb
+            }
+
+            def Shader "Karma"
+            {
+                uniform token info:id = "ND_standard_surface_surfaceshader"
+                float inputs:base = 0.22
+                color3f inputs:base_color.connect = </Traffic/_materials/Red/MapRed.outputs:out>
+                float inputs:coat = 0.4
+                color3f inputs:emission_color.connect = </Traffic/_materials/Red/MapRedLit.outputs:out>
+                float inputs:metalness = 0
+                vector3f inputs:normal.connect = </Traffic/_materials/Red/Normal.outputs:out>
+                float inputs:specular_roughness = 0.19
+                token outputs:out
+            }
+
+            def Shader "UV"
+            {
+                uniform token info:id = "ND_geompropvalue_vector2"
+                string inputs:geomprop = "st"
+                float2 outputs:out
+            }
+
+            def Shader "MapRed"
+            {
+                uniform token info:id = "ND_image_color3"
+                asset inputs:file = @Textures/Red.png@ (
+                    colorSpace = "srgb_texture"
+                )
+                float2 inputs:texcoord.connect = </Traffic/_materials/Red/UV.outputs:out>
+                color3f outputs:out
+            }
+
+            def Shader "Normal"
+            {
+                uniform token info:id = "ND_normalmap_float"
+                vector3f inputs:in.connect = </Traffic/_materials/Red/MapGlassNormal.outputs:out>
+                vector3f outputs:out
+            }
+
+            def Shader "MapGlassNormal"
+            {
+                uniform token info:id = "ND_image_vector3"
+                asset inputs:file = @Textures/GlassNormal.png@
+                float2 inputs:texcoord.connect = </Traffic/_materials/Red/UV.outputs:out>
+                vector3f outputs:out
+            }
+
+            def Shader "MapRedLit"
+            {
+                uniform token info:id = "ND_image_color3"
+                asset inputs:file = @Textures/RedLit.png@ (
+                    colorSpace = "srgb_texture"
+                )
+                float2 inputs:texcoord.connect = </Traffic/_materials/Red/UV.outputs:out>
+                color3f outputs:out
+            }
+
+            def Shader "Emission"
+            {
+                uniform token info:id = "UsdUVTexture"
+                asset inputs:file = @Textures/RedLit.png@
+                token inputs:sourceColorSpace = "sRGB"
+                float2 inputs:st.connect = </Traffic/_materials/Red/uvmap.outputs:result>
+                float3 outputs:rgb
+            }
+        }
+    }
+}

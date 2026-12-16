@@ -1,4 +1,4 @@
-"""Build otls/metropolaris_city_1.57.hda from src/, plus the demo HIP and published USD. Run with hython.
+"""Build otls/metropolaris_city_1.58.hda from src/, plus the demo HIP and published USD. Run with hython.
 
     hython tools/build_metropolaris.py
 """
@@ -20,8 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\",
 # otls/ beside the HIP: Houdini scans $HIP/otls on load, so the project folder can move
 # METROPOLARIS_OTLS_DIR builds into another folder (e.g. otls/h20.5 with an older Houdini) and skips the demo files
 OTLS = os.environ.get("METROPOLARIS_OTLS_DIR", "").replace("\\", "/") or ROOT + "/otls"
-HDA = OTLS + "/metropolaris_city_1.57.hda"
-ATMO_LAYER = "metropolaris::atmolayer::1.57"  # stored in HDA beside the city
+HDA = OTLS + "/metropolaris_city_1.58.hda"
+ATMO_LAYER = "metropolaris::atmolayer::1.58"  # stored in HDA beside the city
 HIP = ROOT + "/metropolaris_demo_v003.hip"
 PY = hou.scriptLanguage.Python
 
@@ -788,7 +788,6 @@ def _variation():
 
 
 TABS = (  # 1.38: the tabs in build order; the three sections below sort them (Vegetation is a section of its own)
-    BLUEPRINT,
     folder("Plan",
            hou.MenuParmTemplate("plan_source", "Plan", ("demo", "sop", "none", "grid", "blueprint"),
                                 ("Built-in Demo Plan", "SOP Curves", "None", "Street Grid", "Blueprint"), default_value=3,
@@ -874,9 +873,9 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
            flt("detail_x0", "Detail West", 0, -1e6, 1e6, "West edge (metres, x east) of the Detail Area; the Map window sets it."),
            flt("detail_z0", "Detail North", 0, -1e6, 1e6, "North edge (metres, z = -north) of the Detail Area; the Map window sets it."),
            flt("detail_x1", "Detail East", 0, -1e6, 1e6, "East edge (metres) of the Detail Area; the Map window sets it."),
-           flt("detail_z1", "Detail South", 0, -1e6, 1e6, "South edge (metres) of the Detail Area; the Map window sets it.")),
-    ASSETS,
-    folder("Terrain",
+           flt("detail_z1", "Detail South", 0, -1e6, 1e6, "South edge (metres) of the Detail Area; the Map window sets it."),
+    group("g_blueprint_workflow", "Blueprint", *BLUEPRINT.parmTemplates(), collapsed=True),
+    group("g_ground", "Ground & Water",
            flt("terrain_relief", "Relief", 0, 0, 300, "Metres from the lowest to the highest ground. 0 = flat. Streets, "
                "sidewalks and street life follow the ground; buildings stand on the lowest corner of their lot."),
            flt("terrain_scale", "Hill Size", 900, 100, 10000, "Metres across the largest hills."),
@@ -885,7 +884,7 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
                                   help="Flood the ground below Water Level: lakes and coasts form in the valleys (and in "
                                        "sculpted basins), no building stands in water, streets cross as causeways 1.2 m "
                                        "above it."),
-           flt("water_level", "Level", 8, -100, 300, "Metres above y = 0, the lowest generated ground. Below 0 it fills only sculpted basins."),
+           hide_when(flt("water_level", "Level", 8, -100, 300, "Metres above y = 0, the lowest generated ground. Below 0 it fills only sculpted basins."), "{ lay_water == 0 }"),
            hidden(group("g_sculpt", "Terrain Sculpt",  # 1.26: no Terrain Sculpt tool; sculpted ground keeps building
                  menu("ia_sculpt_op", "Sculpt", m.SCULPT_OPS, tuple(o.title() for o in m.SCULPT_OPS),
                       "Terrain Sculpt (T; 1 - 5 in the viewport): Raise and Lower move the ground by Sculpt Amount in the middle "
@@ -893,20 +892,21 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
                       "it into steps of Terrace Step. Ctrl swaps Raise and Lower, Shift resets to the generated terrain."),
                  flt("ia_sculpt_amount", "Sculpt Amount", 5, .1, 100, "Metres a Raise or Lower stroke moves the ground in the middle "
                      "of the brush (each cell once per stroke; Ctrl + mousewheel)."),
-                 flt("ia_sculpt_step", "Terrace Step", 6, .5, 50, "Metres between the levels Terrace cuts.")))),
-    folder("Roads / Streets",
+                 flt("ia_sculpt_step", "Terrace Step", 6, .5, 50, "Metres between the levels Terrace cuts."))), collapsed=True),
+    group("g_street_defaults", "Street Defaults & Paving",
            flt("road_width", "Default Road Width", 11, 2, 40, "Metres. Used when a road has no width or class."),
            flt("sidewalk", "Sidewalk", 3, 0, 10, "Metres between road edge and lots."),
            menu("paving_mode", "Sidewalk Detail", ("auto", "full", "focus", "basic"),
                 ("Automatic", "Full City", "Focus Area", "Basic"),
                 "Rounded curbs, slabs and hardware on level roads. Automatic details the entire GIS import. For other plans above 1050 m it details the central 600 m. Focus Area limits stonework to a rectangle. Basic keeps the original ribbons."),
-           flt("paving_x", "Paving Center X", 0, -5000, 5000, "East coordinate of the detailed area in metres."),
-           flt("paving_z", "Paving Center Z", 0, -5000, 5000, "South coordinate of the detailed area in metres."),
-           flt("paving_width", "Paving Width", 600, 20, 2000, "Focus area width in metres."),
-           flt("paving_depth", "Paving Depth", 600, 20, 2000, "Focus area depth in metres."),
+           hide_when(flt("paving_x", "Paving Center X", 0, -5000, 5000, "East coordinate of the detailed area in metres."), "{ paving_mode != focus }"),
+           hide_when(flt("paving_z", "Paving Center Z", 0, -5000, 5000, "South coordinate of the detailed area in metres."), "{ paving_mode != focus }"),
+           hide_when(flt("paving_width", "Paving Width", 600, 20, 2000, "Focus area width in metres."), "{ paving_mode != focus }"),
+           hide_when(flt("paving_depth", "Paving Depth", 600, 20, 2000, "Focus area depth in metres."), "{ paving_mode != focus }"),
            flt("level_height", "Level Height", 8, 3, 40, "Metres per level for features with a level but no elevation."),
            flt("deck_thickness", "Deck Thickness", 1, .1, 5, "Metres. Slab thickness of elevated roads and walkways."),
-           flt("support_spacing", "Support Spacing", 30, 5, 100, "Metres between pillars under elevated features.")),
+           flt("support_spacing", "Support Spacing", 30, 5, 100, "Metres between pillars under elevated features."), collapsed=True)),
+    ASSETS,
     folder("Districts",
            hou.MenuParmTemplate("zone_mode", "Zoning", ("auto", "painted", "off"),
                                 ("Automatic + Painted Areas", "Painted Areas Only", "Off"),
@@ -1293,6 +1293,12 @@ ptg = hou.ParmTemplateGroup((
                  "Off keeps the static street dressing. Lite follows lanes. Standard adds queues, signals and merging."),
             flt("traffic_speed", "Cruise Speed (km/h)", 35, 1, 130, "Desired free-flow speed before following and signal constraints."),
             flt("traffic_phase", "Signal Phase (s)", 12, 5, 90, "Length of each approach phase including amber and all-red clearance."),
+            group("g_signal_looks", "Signals & Street Names",
+                  flt("traffic_glow", "Lens Emission", 6., 0, 25, "Multiplier for the textured active optic. Zero disables emission and light spill."),
+                  flt("traffic_spill", "Light Spill", 1., 0, 5, "Directional illumination from nearby active lenses in Standard. Zero leaves only material emission."),
+                  num("traffic_light_limit", "Max Direct Lights", 24, 0, 128, "Limit direct lights to the closest signals to the selected camera, Street camera or city center. All active lenses remain emissive."),
+                  num("traffic_name_seed", "Street Name Seed", 1, 0, 9999, "Rename unnamed streets without changing mapped names, routes or scattering."),
+                  collapsed=True),
             num("traffic_seed", "Route Seed", 1, 0, 9999, "Changes route choices and cruise speeds."),
             num("traffic_start", "First Frame", 1, -1000, 2400, "First sample of the traffic shot."),
             num("traffic_end", "Last Frame", 120, 1, 2400, "Last sample. Outside the shot, cars hold their endpoint poses."),
@@ -1449,7 +1455,10 @@ crowds.parm("python").set("hou.pwd().parent().hdaModule().cook_crowds(hou.pwd())
 crowd_view = sub.createNode("pythonscript", "crowd_preview")
 crowd_view.setInput(0, crowds)
 crowd_view.parm("python").set("hou.pwd().parent().hdaModule().cook_crowd_preview(hou.pwd())")
-over.setInput(0, crowd_view)
+signals = sub.createNode("pythonscript", "traffic_signals")
+signals.setInput(0, crowd_view)
+signals.parm("python").set("hou.pwd().parent().hdaModule().cook_signals(hou.pwd())")
+over.setInput(0, signals)
 over.parm("filepath1").setExpression('chs("../override_layer")')
 over.parm("enable1").setExpression('strlen(chs("../override_layer")) > 0')
 print("handlemissingfiles options:", over.parm("handlemissingfiles").menuItems())
@@ -1458,7 +1467,7 @@ out = sub.node("output0") or sub.createNode("output", "output0")
 out.setInput(0, over)
 sub.layoutChildren()
 
-node = sub.createDigitalAsset(name="metropolaris::city::1.57", hda_file_name=HDA, description="Metropolaris",
+node = sub.createDigitalAsset(name="metropolaris::city::1.58", hda_file_name=HDA, description="Metropolaris",
                               min_num_inputs=0, max_num_inputs=1, ignore_external_references=True, create_backup=False)
 d = node.type().definition()
 d.setParmTemplateGroup(ptg)
@@ -1466,7 +1475,7 @@ with open(ROOT + "/src/metropolaris.py", encoding="utf-8") as fh, open(ROOT + "/
     # 1.27: the Library module rides along as a string; metropolaris.library_module() makes it its own module
     with open(ROOT + "/src/osm_import.py", encoding="utf-8") as fo:  # 1.35: the tiled-map reader (the cook and the Map window share it)
         with open(ROOT + "/src/traffic.py", encoding="utf-8") as ft, open(ROOT + "/src/crowds.py", encoding="utf-8") as fc:
-            d.addSection("PythonModule", "_ROADWAYS_SRC = %r\n" % Path(ROOT, "src/roadways.py").read_text(encoding="utf8") + "_LIBRARY_SRC = %r\n_OSM_SRC = %r\n" % (fa.read(), fo.read()) + fh.read() + "\n" + ft.read() + "\n" + fc.read())
+            d.addSection("PythonModule", "_ROADWAYS_SRC = %r\n" % Path(ROOT, "src/roadways.py").read_text(encoding="utf8") + "_LIBRARY_SRC = %r\n_OSM_SRC = %r\n" % (fa.read(), fo.read()) + fh.read() + "\n" + ft.read() + "\n" + fc.read() + "\n" + Path(ROOT, "src/signals.py").read_text(encoding="utf8"))
 d.setExtraFileOption("PythonModule/IsPython", True)
 abi = "cp%d%d" % sys.version_info[:2]
 wheel = Path(ROOT, "vendor", "shapely-2.1.2-%s-%s-win_amd64.whl" % (abi, abi)).read_bytes()

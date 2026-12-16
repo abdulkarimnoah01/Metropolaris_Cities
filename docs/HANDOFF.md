@@ -1,4 +1,13 @@
-# Metropolaris 1.57 · public handoff
+# Metropolaris 1.58 · Signals · Houdini 22 · 16 December 2026
+
+Open **Open Signals 1.58.cmd** from the folder containing otls. The launcher sets the Houdini search path for this process only. [Signals v002](../h22/metropolaris_signals_v002.hip) includes 86 drivers, 80 pedestrians and 36 heads. Display Review_Cameras and choose /World/Cameras/Sign or /World/Cameras/Head. Frames 1, 73, 121 and 289 show green, amber, red and green again. See the [controls and Plan changes](REFERENCE.md#signals-and-street-names).
+
+- The 1.58 release includes City and Building, the Signals demo, the launcher and the complete runtime signal asset. Building generation is unchanged. The original working file and its geometry layer are unnecessary at runtime.
+- `tools/prepare_signals.py` takes the original asset folder in hython. It builds four reusable parts, a look layer and 16 maps in assets/traffic. Keep these with the HDAs. Build the City from tools/build_metropolaris.py and use tools/make_signal_demo.py with an unused HIP path and the checkout on HOUDINI_PATH. Manual library installs can record an absolute path in the HIP.
+- `src/traffic.py` maps the painted span to the lane, reserves a crossing and uses the shared phase clock. `src/signals.py` is embedded in City and runs after crowd_preview. The older signal instances are masked. Built-in signal hardware follows the visible approach list. Street name and light changes leave the traffic cache intact.
+- **STATIC** Use git diff --check, compile src, tests and tools, then run tests/validate_release.py with the path to the prepared archive folder.
+- **HYTHON** Run `hython tests/validate_signals.py` and the 13 H22 regression scripts with METROPOLARIS_CITY_VERSION=1.58. The signal test covers queues, amber decisions, 25 fps timing from frame 1001, direct light colors, naming, merge modes and Plan tabs. The rebuilt Midtown v004 test passed with 19,121 buildings, 718 drivers, 920 pedestrians, 202 heads and 57 sidewalk modules. Generator and sidewalks cooked once across six scrub frames. The portable v002 demo opened directly in fresh hython. Both USD layers and all 16 referenced maps resolved locally.
+- **KARMA CPU** Rendered green with Reed Ave lettering and checked amber and red close-ups. **GUI** Houdini 22.0.368 opened the v001 study with the Sign camera showing the green lens at frame 1. No stage node errors or warnings. XPU was not tested.
 
 ## Release 1.57 · Roads and infrastructure · Houdini 22 only · 16 December 2026
 
@@ -637,7 +646,7 @@ workspace. Run both full suites there before commits when available. Record any 
 ### The network inside the HDA
 
 ```
-generate (Python LOP: cook)  ->  sidewalks  ->  optimize (Python LOP: cook_optimize)  ->  atmo_merge  ->  atmosphere (Python LOP: cook_atmosphere)  ->  traffic  ->  crowds  ->  overrides  ->  output0
+generate (Python LOP: cook)  ->  sidewalks  ->  optimize (Python LOP: cook_optimize)  ->  atmo_merge  ->  atmosphere (Python LOP: cook_atmosphere)  ->  traffic  ->  crowds  ->  crowd_preview  ->  traffic_signals  ->  overrides  ->  output0
                                                                           ^         ^
                                          atmo_import (SOP Import, no input)         atmo_looks (Material Library: Pyro shaders)
                                                  ^

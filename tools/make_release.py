@@ -29,7 +29,7 @@ UPDATE_SOURCE = "https://github.com/abdulkarimnoah01/metropolaris-city/releases/
 HOUDINI = {"min": "22.0", "max_exclusive": "23.0", "builds": {"22": ""}}
 PAYLOAD_DIRS = ("otls", "h22", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures",
                 "tools", "tests", "installer", "vendor")
-PAYLOAD_ROOT = {"README.md", "AGENTS.md", "LICENSE", ".gitignore", ".gitattributes"}
+PAYLOAD_ROOT = {"Open Signals 1.58.cmd", "README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", ".gitignore", ".gitattributes"}
 # The parent directory also contains private production scenes on artist machines.
 PUBLIC_MANHATTAN = {
     "demos/Manhattan_Project/Public/README.md",
@@ -53,6 +53,10 @@ def payload_files():
 
 
 def notes():
+    if version() == "1.58":
+        return ["Standard traffic follows emissive three-aspect signals with amber and all-red clearance.",
+                "Street plates use mapped or procedural names. Plan groups street and terrain controls.",
+                "Includes the Signals demo, launcher, model, look layer and all 16 runtime texture maps."]
     try:
         previous = git("describe", "--tags", "--abbrev=0", "HEAD~1").strip()
         return [s for s in git("log", "--format=%s", previous + "..HEAD").splitlines() if s][:20]
@@ -72,6 +76,13 @@ def build(out, allow_dirty=False, ver=None):
                      "tests/validate_industrial.py", "tests/validate_planting_traffic.py"})
     required.update({"src/hud_overlay.py", "src/section_hud_overlay.py", "src/city_state.py", "tests/validate_shortcuts.py"})
     required.update(PUBLIC_MANHATTAN)
+    required.update({"src/signals.py", "tests/validate_signals.py", "tools/prepare_signals.py",
+                     "tools/portable_signals.py", "tools/make_signal_demo.py", "Open Signals 1.58.cmd", "h22/metropolaris_signals_v002.hip",
+                     "assets/traffic/Traffic.usdc", "assets/traffic/Looks.usda"})
+    required.update(f"assets/traffic/Textures/{name}.png" for name in
+                    ("Red", "RedLit", "Amber", "AmberLit", "Green", "GreenLit", "GlassNormal",
+                     "Iron", "IronNormal", "IronRough", "Nickel", "NickelNormal", "NickelRough",
+                     "Zinc", "ZincNormal", "ZincRough"))
     required.update({"src/roadways.py", "src/roadway_hud.py", "tests/validate_roadways.py",
                      "tools/make_roadway_demo.py", "h22/metropolaris_roadways_v001.hip"})
     required.update({"src/plan_actions.py", "tests/validate_plan.py", "tests/validate_road_fit.py"})
@@ -99,7 +110,8 @@ def build(out, allow_dirty=False, ver=None):
         # Installed projects keep the old demo paths without tracking duplicate HIPs.
         shutil.copytree(payload / "h22", payload / "demos", dirs_exist_ok=True)
         handoff = (payload / "docs/HANDOFF.md").read_bytes()
-        (top / "HANDOFF.md").write_bytes(handoff.replace(b"](handoff/", b"](payload/docs/handoff/"))
+        (top / "HANDOFF.md").write_bytes(handoff.replace(b"](handoff/", b"](payload/docs/handoff/").replace(
+            b"](../h22/", b"](payload/h22/").replace(b"](REFERENCE.md", b"](payload/docs/REFERENCE.md"))
         shutil.copy2(ROOT / "installer" / "MainMenuCommon.xml", payload)
         for sub in filter(None, HOUDINI["builds"].values()):  # each build folder is its own Houdini path entry
             (payload / sub).mkdir(parents=True, exist_ok=True)

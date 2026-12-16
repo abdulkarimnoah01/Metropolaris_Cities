@@ -17,7 +17,15 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 *Lower and mid Manhattan, 21,263 buildings, rendered in Karma from one Solaris scene.*
 *Buildings: the KitBash3D Manhattan kit (not included). The streets, parks, districts and the 36 extra buildings are generated.*
 
-## What's new in 1.57
+## What's new in 1.58 for Houdini 22
+
+In **Standard**, the same clock controls drivers, pedestrian crossing checks and red, amber and green lenses. Active signals emit light in Karma. Limit direct lights for wide shots and switch to Proxy for a lighter viewport. The ZIP includes the signal model, materials and all 16 runtime textures.
+
+Use **Open Signals 1.58.cmd** beside the otls folder or open [Signals v002](h22/metropolaris_signals_v002.hip) with City 1.58 loaded. Display **Review_Cameras** and pick **/World/Cameras/Sign**. Compare frames **1**, **73** and **121**. Use **Head** for the lens detail.
+
+[Traffic → Signals & Street Names](docs/REFERENCE.md#signals-and-street-names) controls the light output and name seed. The Plan tab now groups Blueprint, Ground & Water and Street Defaults & Paving. Use **F6 → E** to draw roads.
+
+## Roads and infrastructure in 1.57
 
 Open [Roadways v001](h22/metropolaris_roadways_v001.hip) in **Houdini 22**. Select `/stage/Roadways`, press **Enter** in Solaris and choose **Plan / Layout → Roads → Infrastructure**.
 
@@ -34,7 +42,7 @@ Open [Roadways v001](h22/metropolaris_roadways_v001.hip) in **Houdini 22**. Sele
 
 ### Also available since 1.55
 
-**[Plan / Layout](docs/REFERENCE.md#plan-155)** now has seven tools. Select City 1.57 in Solaris, press **Enter** over the viewport and click a tool. Press **F6** to use the keys below.
+**[Plan / Layout](docs/REFERENCE.md#plan-155)** now has seven tools. Select City 1.58 in Solaris, press **Enter** over the viewport and click a tool. Press **F6** to use the keys below.
 
 | Q | W | E | R | T | Y | U |
 |---|---|---|---|---|---|---|
@@ -85,7 +93,7 @@ Open [Roadways v001](h22/metropolaris_roadways_v001.hip) in **Houdini 22**. Sele
 
 For the aerial shot, open [Manhattan Live v007](demos/Manhattan_Project/Public/README.md). For the street benchmark, [open v004](h22/metropolaris_manhattan_live_v004.hip) after installing the release. Choose **/World/Cameras/Fifth_34th** in Solaris and play frames **1–240**. For a view from the curb, switch to **/World/Cameras/Crosswalk**. [Shot setup and performance](docs/MANHATTAN.md)
 
-The existing v004 scene retains City 1.46. Create a 1.57 City to try the new features. The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. All six sections use the amber HUD. The City node generates the sidewalks. Use **Plan & Layout → Roads / Streets → Sidewalk Detail** to move the focus area or extend it to the whole city. Use **Proxy** in the viewport and **Render** in Karma for beveled paving, tactile panels and grates.
+The existing v004 scene retains City 1.46. Create a 1.58 City to try the new features. The scene uses 19,165 buildings, 718 drivers and 920 pedestrians. All six sections use the amber HUD. The City node generates the sidewalks. Use **Plan & Layout → Roads / Streets → Sidewalk Detail** to move the focus area or extend it to the whole city. Use **Proxy** in the viewport and **Render** in Karma for beveled paving, tactile panels and grates.
 
 ## Earlier shortcuts in v1.50
 
@@ -114,10 +122,10 @@ The Battery to 120th Street, from OpenStreetMap, built with the city HDA and nat
 
 ## What is inside
 
-- **Metropolaris City** (`metropolaris::city::1.57`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
+- **Metropolaris City** (`metropolaris::city::1.58`, Solaris LOP): a tiled USD city from a street pattern, drawn curves, a
   GeoJSON file or a Blueprint. Terrain, zoning, parcels, buildings, street dressing, utilities, lookdev, atmosphere, camera
   culling and level of detail, versioned publishes.
-- **Metropolaris Building** (`metropolaris::building::1.57`, SOP): a detailed building from native SOP nodes and one VEX
+- **Metropolaris Building** (`metropolaris::building::1.58`, SOP): a detailed building from native SOP nodes and one VEX
   wrangle, exported as a USD model for the city's Asset Library.
 
 Highlights of version 1.50
@@ -126,7 +134,7 @@ Highlights of version 1.50
 - Open the [Houdini 22 crowd demo](h22/metropolaris_crowds_v003.hip) for 320 pedestrians and Standard traffic. The scene uses animated proxies. The [Crowds guide](docs/CROWDS.md) explains how to build a local Electra library and retarget your own FBX clips.
 - **Edit Mode** enables single-key viewport tools while active. Press F6 to toggle it or use the HUD button. Existing scenes retain their saved asset version.
 - **Street surfaces** add lane-aware tyre tracks, cracked paint, oil stains and reflective puddles. Use Dressing to adjust the finish or supply a scanned asphalt folder. Parallel parking marks follow the 6.5 m vehicle spacing.
-- **Detailed sidewalks** in the [Houdini 22 streets demo](h22/metropolaris_streets_v003.hip) add beveled slabs, segmented curbs, tactile panels, covers and grates. Every new City includes the planner and procedural materials. Choose Sidewalk Detail under Plan & Layout → Roads / Streets. [Street controls and layout changes](docs/REFERENCE.md#streets-in-141)
+- **Detailed sidewalks** in the [Houdini 22 streets demo](h22/metropolaris_streets_v003.hip) add beveled slabs, segmented curbs, tactile panels, covers and grates. Every new City includes the planner and procedural materials. In 1.58 choose Plan & Layout → Plan → Street Defaults & Paving → Sidewalk Detail. Earlier releases use Roads / Streets. [Street controls and layout changes](docs/REFERENCE.md#streets-in-141)
 
 - **Traffic** adds native Off, Lite and Standard modes. Open Traffic in the parameter pane or press J in Edit Mode. Lite follows connected lanes. Standard adds following distances, queues at red lights, acceleration, braking and merge reservations. Existing vehicle placements supply the IDs and Library prototypes. Parked cars stay at the curb.
 - **Street dimensions** follow the travel and parking lanes. A default residential street is 11 m wide, with two 3.25 m moving lanes and a 2.25 m parking strip on either side. A primary street is 13 m wide with four moving lanes. Explicit widths take precedence. Wider streets affect setbacks when an old plan is regenerated with 1.40.

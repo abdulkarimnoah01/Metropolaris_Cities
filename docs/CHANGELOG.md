@@ -1,6 +1,10 @@
 # Version history
 
-What each release added. The current version is 1.56. Releases are tagged `v<version>`.
+What each release added. The current version is 1.58. Releases are tagged `v<version>`.
+
+**Version 1.58** adds [traffic signals and street names](REFERENCE.md#signals-and-street-names). Standard drivers queue at stop lines and respond to the same phase clock as the emissive lenses. The package includes the model, look layer, 16 maps and [Signals v002](../h22/metropolaris_signals_v002.hip). Plan now groups Blueprint, Ground & Water and Street Defaults & Paving. City and Building require Houdini 22.
+
+**Version 1.57** adds [Roads and Infrastructure](REFERENCE.md#roads-and-infrastructure-in-city-157-houdini-22) for Houdini 22, including editable highways, ramps, interchanges, bridges and elevated decks.
 
 **Version 1.56** keeps deployed buildings on their lots in Houdini 22. The Plinth Margin no longer widens a deployed Library asset past its lot; Footprint Cover can still stretch it to the lot. Lots that a ground road runs into shrink about their centre until they clear the carriageway, or are left out. The portable Manhattan Live scene accepts a KitBash Root with only some of the kits: a missing model draws the local model of the same type closest in size and keeps its name, so overrides no longer fall back to procedural boxes. Building 1.56 keeps the previous generation logic.
 

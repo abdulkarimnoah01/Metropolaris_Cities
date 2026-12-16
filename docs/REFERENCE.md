@@ -3,6 +3,16 @@
 Every feature, tab and tool of the two assets. Start with the [README](../README.md); the Manhattan case study is in [MANHATTAN_CASE_STUDY.md](MANHATTAN_CASE_STUDY.md).
 
 
+## Signals and street names
+
+In City 1.58 enable **Dressing → Utilities** for the physical assemblies. Keep **Vehicles** on to see drivers and **Road Details** on for the painted stops. Choose **Traffic → Standard**. Off and Lite leave the lenses dark. The demo runs 360 frames at 24 fps with a shortened six-second phase. Production defaults to 12 seconds per approach, including two seconds of amber and a second of all-red clearance. Vehicles already committed can finish crossing. Intelligent pedestrians check the signal and vehicle trajectories.
+
+Under **Traffic → Signals & Street Names**, set **Lens Emission** for the active optic. **Light Spill** adjusts the directional light independently. At zero spill the lens still glows. **Max Direct Lights** defaults to 24 and caps at 128. The nearest heads are selected at the first shot frame using the selected camera, the Street camera or the signal centroid. The selection stays fixed during playback. Use Default + Proxy in the viewport and Default + Render for textured Karma geometry. Custom signal replacements retain their own looks.
+
+The green plates identify the intersecting road. Mapped names take priority. **Street Name Seed** varies generated avenue and road names. Numbered grid streets stay fixed. Common English suffixes shorten on the plates and the lettering uses up to 48 characters from the Houdini font. Full names are in the City attribute `metropolaris:streetNames`. Keep `assets/traffic` beside `otls` when moving the project.
+
+In **Plan & Layout → Plan**, expand **Blueprint**, **Ground & Water** or **Street Defaults & Paving** for project settings. Road drawing and infrastructure are in **F6 → E**. Use **F6 → W** for interactive zoning. **Districts** still controls automatic rings, colors and park distribution. Focus bounds appear when Sidewalk Detail is Focus Area. Sloped terrain uses basic walks.
+
 ## Roads and Infrastructure in City 1.57 (Houdini 22)
 
 Open [the roadways demo](../h22/metropolaris_roadways_v001.hip). Select **/stage/Roadways** and press **Enter** over the Solaris viewer. On another City 1.57 node choose **Plan / Layout → Roads → Infrastructure**. The keyboard route to Roads is **F6**, then **E**. **Streets** returns to the existing street, shore and railway tools. The Interactive tab also lists Infrastructure in the Draw menu.

@@ -50,7 +50,7 @@ class TrafficLane:
         return best
 
 
-def traffic_graph(roads, sidewalk=3.):
+def traffic_graph(roads, sidewalk=3., street_info=None):
     """Split polylines at shared XYZ vertices, then connect matching directional lanes."""
     meta = {r:layout[5] for r,_,layout,_ in roads if len(layout)>5}
     layouts = {r:layout for r,_,layout,_ in roads}
@@ -70,6 +70,19 @@ def traffic_graph(roads, sidewalk=3.):
     by_road = collections.defaultdict(list)
     lanes = []
     widths = {road: width for road, width, _, _ in roads}
+    # Match the zebra and stop paint even on oblique streets of unequal width.
+    spans = {}
+    cuts_by_road = {}
+    ground = []
+    for r, w, layout, pts in roads:
+        _, seam, elevated = (street_info or {}).get(r, ("", "", False))
+        if r not in meta and not elevated:
+            ground.append(dict(id=r, width=w, pts=pts, kind="road", elevated=False,
+                               src=seam + "@" if seam else ""))
+    for g,n,cum,s0,s1,j0,j1 in _road_spans(ground,sidewalk,cuts_by_road):
+        i,j = cuts_by_road[g["id"]][n:n+2]
+        for d,k,trim in ((1,j,cum[j]-s1),(-1,i,s0-cum[i])):
+            spans[g["id"], d, k] = (n,trim)
     for road, width, layout, pts in roads:
         back, forward, pitch, split, parking = layout[:5]
         spec = meta.get(road,{})
@@ -107,6 +120,7 @@ def traffic_graph(roads, sidewalk=3.):
                     if len(points)<2:
                         continue
                     lane = TrafficLane(points, end, road, direction, number)
+                    lane.span, lane.trim = spans.get((road,direction,last if direction==1 else first), (None,None))
                     lane.start = start
                     lane.entry = spec.get("ports",[None,None])[0 if direction==1 else 1] if entry else None
                     lane.exit = spec.get("ports",[None,None])[1 if direction==1 else 0] if exit_port else None
@@ -136,15 +150,17 @@ def traffic_graph(roads, sidewalk=3.):
         options = [min(group, key=lambda t:abs(t.number-lane.number)) for group in groups.values()]
         # Opposite direction of the same road is a U-turn, allowed only at a dead end.
         lane.next = [t for t in options if (t.road, t.direction)!=(lane.road, -lane.direction)] or options
-        if (lane.road not in meta or meta[lane.road].get("converted")) and lane.end not in ports and (len(groups)>=3 or len(arms[lane.end]) >= 4):
+        if (lane.road not in meta or meta[lane.road].get("converted")) and lane.end not in ports and (len(groups)>=3 or len(arms[lane.end]) >= 3):
             lane.crossing = True
             _, yaw = lane.pose(lane.length)
             lane.signal = int(abs(math.sin(yaw)) > abs(math.cos(yaw)))
             # Keep the front bumper behind the painted bar and the crossing.
-            curb = max(widths[t.road] for t in options) / 2
+            curb = max((widths[t.road] for t in options), default=widths[lane.road]) / 2
             end = lane.points[-1]
             inset = abs((end[0] - lane.end[0]) * math.cos(yaw) - (end[2] - lane.end[2]) * math.sin(yaw))
-            lane.stop_margin = min(lane.length * .4, max(.1, curb + sidewalk + 3.5 - inset))
+            trim = lane.trim if lane.trim is not None else curb + sidewalk
+            # 1.2 m to the stripe center, .2 m half-stripe, 2.35 m half-car and .45 m buffer.
+            lane.stop_margin = min(lane.length * .85, max(.1, trim + 4.2 - inset))
     return by_road
 
 
@@ -178,6 +194,7 @@ class TrafficDriver:
         self.speed = self.cruise
         self.target = None
         self.turning = False
+        self.committed = False
 
 
 def traffic_step(drivers, dt, seconds, standard, phase, turns):
@@ -186,9 +203,9 @@ def traffic_step(drivers, dt, seconds, standard, phase, turns):
     merging = set()
     for car in drivers:
         queues[car.lane].append(car)
-        if car.turning:
+        if car.turning or car.committed:
             busy.add(car.lane.end)
-            merging.add(car.lane.next[0])
+            merging.add(car.lane.next[0] if car.turning else car.target)
     gaps = {}
     entrance = {}
     for queue in queues.values():
@@ -203,19 +220,29 @@ def traffic_step(drivers, dt, seconds, standard, phase, turns):
         left = lane.length-car.s
         gap = gaps.get(car, float("inf")) if standard else float("inf")
         blocked = car.target is None
-        if standard and not car.turning and car.target:
-            red = lane.signal is not None and traffic_light(lane.signal, seconds, phase)!=2
-            blocked = (red or car.target in merging or (lane.crossing and lane.end in busy)
-                       or entrance.get(car.target, float("inf")) < 7)
+        if standard and not car.turning and car.target and not car.committed:
+            state = 2 if lane.signal is None else traffic_light(lane.signal, seconds, phase)
+            room = left - lane.stop_margin
+            # Decide once at amber. A driver unable to brake comfortably clears the junction.
+            dilemma = (state == 1 and car.speed > 1. and room < .45*car.speed + car.speed**2/7.
+                       and room < 1.8*car.speed)
+            blocked = (state == 0 or (state == 1 and not dilemma) or car.target in merging
+                       or (lane.crossing and lane.end in busy) or entrance.get(car.target, float("inf")) < 7)
+            if lane.crossing and not blocked and (dilemma or room <= min(gap, car.speed*dt + 2*dt*dt)):
+                car.committed = True
+                busy.add(lane.end)
+                merging.add(car.target)
         if blocked:
             gap = min(gap, max(0., left-lane.stop_margin))
         desired = min(car.cruise, math.sqrt(5.*gap), gap/1.1)
+        if blocked and gap < .08:
+            desired = 0.
         car.speed = max(car.speed-4.*dt, min(car.speed+2.*dt, desired))
         step = min(gap, car.speed*dt)
         if step < car.speed*dt:
             car.speed = step/dt
         car.s += step
-        if car.s >= lane.length and car.target:
+        if car.s >= lane.length and car.target and not blocked:
             target = car.target
             if car.turning:
                 car.lane = target
@@ -229,28 +256,8 @@ def traffic_step(drivers, dt, seconds, standard, phase, turns):
                 merging.add(target)
             car.s = min(car.lane.length, car.s-lane.length)
             car.turning = not car.turning
+            car.committed = False
             car.target = None
-
-def _traffic_heads(stage, root, signals):
-    """All visible lamps share a single instancer and three colored prototypes."""
-    path = root + "/Traffic/Lamps"
-    pi = UsdGeom.PointInstancer.Define(stage, path)
-    protos = []
-    for name, color in (("Red", (1, .015, .005)), ("Amber", (1, .45, .005)), ("Green", (.01, .95, .08))):
-        sphere = UsdGeom.Sphere.Define(stage, path+"/Prototypes/"+name)
-        sphere.CreateRadiusAttr(.18)
-        sphere.CreateDisplayColorAttr([color])
-        material = UsdShade.Material.Define(stage, path+"/Looks/"+name)
-        shader = UsdShade.Shader.Define(stage, str(material.GetPath())+"/Surface")
-        shader.CreateIdAttr("UsdPreviewSurface")
-        shader.CreateInput("emissiveColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*color))
-        material.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), "surface")
-        UsdShade.MaterialBindingAPI.Apply(sphere.GetPrim()).Bind(material)
-        protos.append(sphere.GetPath())
-    pi.CreatePrototypesRel().SetTargets(protos)
-    pi.CreatePositionsAttr([p for p, _ in signals])
-    return pi.CreateProtoIndicesAttr()
-
 
 def traffic_pick_positions(node, frame):
     """Displayed positions for ray tests. Author edits against the stable scatter positions."""
@@ -306,7 +313,9 @@ def cook_traffic(lop):
     # Hash only lane and placement inputs. A lighting or building edit can reuse the shot.
     cache_dir = node.evalParm("traffic_cache").strip()
     sidewalk = node.evalParm("sidewalk")
-    signature = hashlib.sha256(repr((7, root, mode, start, end, speed, phase, seed, stride, fps, sidewalk)).encode())
+    info = json.loads(city.GetAttribute("metropolaris:streetInfo").Get() or "{}")
+    geometry = sorted((k, seam, elev) for k, (_, seam, elev) in info.items() if seam or elev)
+    signature = hashlib.sha256(repr((9, geometry, root, mode, start, end, speed, phase, seed, stride, fps, sidewalk)).encode())
     signature.update(data.encode())
     sources = []
     tiles = city.GetChild("Tiles")
@@ -317,22 +326,21 @@ def cook_traffic(lop):
     for parent in parents:
         if not parent or not parent.IsActive():
             continue
-        for kind in ("Vehicles", "Signals"):
-            prim = parent.GetChild(kind)
-            if not prim or not prim.IsActive() or not prim.IsA(UsdGeom.PointInstancer):
-                continue
-            if UsdGeom.Imageable(prim).ComputeVisibility() == "invisible":
-                continue
-            pi = UsdGeom.PointInstancer(prim)
-            xf = xforms.GetLocalToWorldTransform(prim)
-            names = list(prim.GetAttribute("metropolaris:instanceIds").Get() or ())
-            signature.update(repr((str(prim.GetPath()), names, xf)).encode())
-            for attr in (pi.GetPositionsAttr(), pi.GetOrientationsAttr(), pi.GetScalesAttr(),
-                         pi.GetIdsAttr(), pi.GetInvisibleIdsAttr()):
-                value = attr.Get()
-                if value:
-                    signature.update(np.asarray(value).tobytes())
-            sources.append((prim, pi, kind, names, xf))
+        prim = parent.GetChild("Vehicles")
+        if not prim or not prim.IsActive() or not prim.IsA(UsdGeom.PointInstancer):
+            continue
+        if UsdGeom.Imageable(prim).ComputeVisibility() == "invisible":
+            continue
+        pi = UsdGeom.PointInstancer(prim)
+        xf = xforms.GetLocalToWorldTransform(prim)
+        names = list(prim.GetAttribute("metropolaris:instanceIds").Get() or ())
+        signature.update(repr((str(prim.GetPath()), names, xf)).encode())
+        for attr in (pi.GetPositionsAttr(), pi.GetOrientationsAttr(), pi.GetScalesAttr(),
+                     pi.GetIdsAttr(), pi.GetInvisibleIdsAttr()):
+            value = attr.Get()
+            if value:
+                signature.update(np.asarray(value).tobytes())
+        sources.append((prim, pi, names, xf))
     key = signature.hexdigest()
     filename = os.path.join(cache_dir, "traffic_"+key+".usdc") if cache_dir else None
     if filename and os.path.isfile(filename):
@@ -344,13 +352,13 @@ def cook_traffic(lop):
     if not filename and cached and cached[0] == key:
         lop.addSubLayer(cached[1].identifier)
         return
-    graph = traffic_graph(json.loads(data), sidewalk)
+    graph = traffic_graph(json.loads(data), sidewalk, info)
     layer = loputils.createPythonLayer(lop)
     shot = Usd.Stage.Open(layer)
     # Otherwise USD rescales frame numbers from the default 24 fps on composition.
     shot.SetTimeCodesPerSecond(fps)
-    batches, drivers, signals = [], [], []
-    for prim, pi, kind, names, xf in sources:
+    batches, drivers = [], []
+    for prim, pi, names, xf in sources:
         positions = pi.GetPositionsAttr().Get()
         rotations = pi.GetOrientationsAttr().Get()
         hidden = set(pi.GetInvisibleIdsAttr().Get() or ())
@@ -360,21 +368,14 @@ def cook_traffic(lop):
         for i, name in enumerate(names):
             if hidden and ids[i] in hidden:
                 continue
-            match = re.fullmatch(r"(.+)_\d+_v(-?1)_(\d+)_\d+", name) if kind=="Vehicles" else re.fullmatch(r"(.+)_\d+_sig(-?1)", name)
+            match = re.fullmatch(r"(.+)_\d+_v(-?1)_(\d+)_\d+", name)
             if not match:
                 continue
             rid, direction = match.group(1), int(match.group(2))
-            lanes = graph.get((rid, direction, int(match.group(3)) if kind=="Vehicles" else 0))
+            lanes = graph.get((rid, direction, int(match.group(3))))
             if not lanes:
                 continue
             world = xf.Transform(Gf.Vec3d(positions[i]))
-            if kind=="Signals":
-                if mode=="standard":
-                    lane = min(lanes, key=lambda l: math.dist(world, l.points[-1]))
-                    if lane.signal is not None:
-                        head = rotations[i].Transform(Gf.Vec3h(3.57, 5.4, .24))
-                        signals.append((xf.Transform(Gf.Vec3d(positions[i])+Gf.Vec3d(head)), lane.signal))
-                continue
             _, distance, lane = min(((*l.project(world), l) for l in lanes), key=lambda r:r[0])
             car = TrafficDriver(name, lane, distance, speed, seed)
             yaw = lane.pose(distance)[1]
@@ -384,16 +385,17 @@ def cook_traffic(lop):
             pad = Gf.Vec3f(10.*max((max(v) for v in pi.GetScalesAttr().Get()), default=1.))
             animated = UsdGeom.PointInstancer(shot.OverridePrim(prim.GetPath()))
             batches.append((animated, positions, rotations, inv, entries, pad))
-    if not drivers:
-        return
-    lamps = _traffic_heads(shot, root, signals) if signals else None
     shot.OverridePrim(root).SetCustomDataByKey("metropolaris:traffic",
         dict(mode=mode, first=start, last=end, drivers=len(drivers), sampleEvery=stride))
+    # The last LOP reads this compact table. Model and sign changes never resimulate the shot.
+    if mode == "standard":
+        shot.OverridePrim(root).CreateAttribute("metropolaris:approaches", Sdf.ValueTypeNames.String).Set(
+            json.dumps(signal_approaches(graph),separators=(",",":")))
     drivers.sort(key=lambda c:c.name)
     turns = {}
     tick = 0
     previous = {}
-    for frame in list(range(start, end, stride))+[end]:
+    for frame in (list(range(start, end, stride))+[end] if drivers else []):
         seconds = (frame-start)/fps
         sample_tick = seconds * 12.
         target_tick = math.ceil(sample_tick - 1e-9)
@@ -402,8 +404,6 @@ def cook_traffic(lop):
                 previous = {car: car.lane.pose(car.s) for car in drivers}
             traffic_step(drivers, 1./12, tick/12., mode == "standard", phase, turns)
             tick += 1
-        if lamps:
-            lamps.Set([traffic_light(group, seconds, phase) for _, group in signals], frame)
         for pi, positions, rotations, inv, entries, pad in batches:
             for i, car, initial, orient in entries:
                 pos, yaw = car.lane.pose(car.s)

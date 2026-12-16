@@ -1,5 +1,8 @@
 # Decisions
 
+- City 1.58 uses the same approach IDs and phase function for vehicle decisions and visible optics. USD holds integer indices between transitions. The optional direct lights hold their last position and hue until just before each change. Sign and light edits happen after crowd simulation. Only arm tubes scale with road width.
+- Plan retains the unique global street and ground controls in collapsed groups. Keep saved parameter names and viewport bindings stable when simplifying the folder layout.
+
 - Baseline Houdini 22.0.368. Generator is one pure-pxr module (`src/metropolaris.py`) embedded as the HDA PythonModule and called from a Python LOP; no SOP network or Labs nodes, so the 20.5 vs 22 Labs lot-subdivision difference does not apply.
 - Karma: a `DistantLight` needs `inputs:normalize = 1`; unnormalized with a 1 degree angle it renders black.
 - HDA lives in `otls/` beside the HIP because Houdini scans `$HIP/otls` on load; installing with a `$HIP/..` path or uninstalling the absolute path dropped the node to an Embedded stub.
