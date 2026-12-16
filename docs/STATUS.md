@@ -19,7 +19,6 @@ Keep this file under 60 lines. Update it when a version is released or work star
 - Run `python tools/bump_version.py 1.59` before the first 1.59 change.
 - Bring the full City suite (`validate_metropolaris.py`, at 1.46 in the private master) up to date with 1.58:
   with `METROPOLARIS_TEST_SLOW=2` it stops at line 472, "ground pad not colour coded" (regression or intended).
-- Move this checkout out of the private master folder (owner's go: Codex and Claude projects point at it).
 
 ## Known issues
 - Release only from this checkout (`tools/release.py`); the private master cannot build a package.
