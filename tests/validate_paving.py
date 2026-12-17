@@ -4,7 +4,7 @@ import os, hou, time
 from pxr import Usd, UsdGeom, UsdShade
 root = Path(__file__).resolve().parents[1]
 otls = Path(os.getenv("METROPOLARIS_OTLS_DIR", root/"otls"))
-version = os.getenv("METROPOLARIS_CITY_VERSION", "1.58")
+version = os.getenv("METROPOLARIS_CITY_VERSION", "1.59")
 hou.hda.installFile(str(otls/f"metropolaris_city_{version}.hda"), change_oplibraries_file=False, force_use_assets=True)
 city = hou.node("/stage").createNode(f"metropolaris::city::{version}")
 city.setParms(dict(plan_source="grid", street_pattern="grid", grid_sizex=230, grid_sizey=230,

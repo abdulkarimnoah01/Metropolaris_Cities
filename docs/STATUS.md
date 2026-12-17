@@ -13,7 +13,8 @@ Keep this file under 60 lines. Update it when a version is released or work star
   Keep workstation paths in local notes.
 
 ## In progress
-- No active claims.
+- Claude - 1.59 street and traffic lighting (src/lighting.py, Lookdev > Lighting, the Lookdev HUD, tests/validate_lighting.py), plan docs/superpowers/plans/2026-12-17-street-signal-lighting-1.59.md - 2026-12-17.
+  the private Manhattan Live v009 - 2026-12-16.
 
 ## Open items
 - Run `python tools/bump_version.py 1.59` before the first 1.59 change.

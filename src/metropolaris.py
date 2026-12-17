@@ -13146,7 +13146,7 @@ def cook(lop):
          for p in hda.parms() if not isinstance(p.parmTemplate(), (hou.ButtonParmTemplate, hou.SeparatorParmTemplate, hou.LabelParmTemplate,
                                                                     hou.FolderSetParmTemplate))
          and p.name() not in OPTIMIZE_ONLY and p.name() not in UI_ONLY and not atmo_only(p.name())
-         and not p.name().startswith(("traffic_", "crowd_", "paving_"))}
+         and not p.name().startswith(("traffic_", "crowd_", "paving_", "lamp_", "sig_"))}
     # 1.12: the camera, LOD, display and viewport-proxy parameters are read by the next node (cook_optimize), so editing them
     # or scrubbing the frame never re-cooks the city
     P["optimize_later"] = 1

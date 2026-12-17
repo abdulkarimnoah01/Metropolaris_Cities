@@ -1,4 +1,4 @@
-"""Build otls/metropolaris_city_1.58.hda from src/, plus the demo HIP and published USD. Run with hython.
+"""Build otls/metropolaris_city_1.59.hda from src/, plus the demo HIP and published USD. Run with hython.
 
     hython tools/build_metropolaris.py
 """
@@ -20,8 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\",
 # otls/ beside the HIP: Houdini scans $HIP/otls on load, so the project folder can move
 # METROPOLARIS_OTLS_DIR builds into another folder (e.g. otls/h20.5 with an older Houdini) and skips the demo files
 OTLS = os.environ.get("METROPOLARIS_OTLS_DIR", "").replace("\\", "/") or ROOT + "/otls"
-HDA = OTLS + "/metropolaris_city_1.58.hda"
-ATMO_LAYER = "metropolaris::atmolayer::1.58"  # stored in HDA beside the city
+HDA = OTLS + "/metropolaris_city_1.59.hda"
+ATMO_LAYER = "metropolaris::atmolayer::1.59"  # stored in HDA beside the city
 HIP = ROOT + "/metropolaris_demo_v003.hip"
 PY = hou.scriptLanguage.Python
 
@@ -352,6 +352,55 @@ _ia_info.setConditional(hou.parmCondType.DisableWhen, "{ tile_size >= 0 }")  # a
 m_IA_MODES = ("inspect", "zone", "height", "demolish", "lock", "road", "density", "district", "regen", "stamp",
               "override", "edit", "emitter", "rail", "veg", "kz", "traffic", "crowds")  # src/city_state.py MODES without RETIRED (1.26: style, sculpt); 1.39 kz last
 KZ = _keyzones()  # 1.39 Key Zones: (zones, master, files, templates, rules, the Interactive tab's tool settings)
+def _lighting():
+    """1.59 Lookdev > Lighting: one city-wide set for the street lamps and one for the signals. Read only by the lighting node
+    (m.light_parms); cook() skips the lamp_ and sig_ prefixes, so a lighting edit never rebuilds the city."""
+    lamp_off, sig_off = "{ lamp_on == 0 }", "{ sig_on == 0 }"
+    color = hou.FloatParmTemplate("lamp_color", "Colour", 3, default_value=(1., 1., 1.), min=0., max=1.,
+                                  look=hou.parmLook.ColorSquare, naming_scheme=hou.parmNamingScheme.RGBA,
+                                  help="Tint of the lamp light and bulb, multiplied with the temperature colour.")
+    lamps = group("g_lamps", "Street Lamps",
+                  hou.ToggleParmTemplate("lamp_on", "Enabled", default_value=True,
+                                         help="A light and a glowing bulb in every street lamp (Karma CPU and XPU)."),
+                  off_unless(menu("lamp_when", "Lit", ("auto", "always", "never"), ("Night and Dusk", "Always", "Never"),
+                                  "Night and Dusk: on when the Light menu is Dusk or Night and Lookdev is on. Always or Never "
+                                  "force it."), lamp_off),
+                  off_unless(flt("lamp_intensity", "Intensity", 1., 0, 10, "Multiplier of the lamp light's intensity."), lamp_off),
+                  off_unless(flt("lamp_exposure", "Exposure", 0., -5, 10, "Exposure of the lamp light in stops."), lamp_off),
+                  off_unless(color, lamp_off),
+                  off_unless(hou.ToggleParmTemplate("lamp_temp_on", "Use Temperature", default_value=True,
+                                                    help="Colour the lamps by a black-body temperature."), lamp_off),
+                  off_unless(flt("lamp_temp", "Temperature (K)", 3200., 1500, 10000, "Colour temperature: 2000 K sodium, "
+                                 "3200 K warm white, 5000 K and up cool LED."), "{ lamp_on == 0 } { lamp_temp_on == 0 }"),
+                  off_unless(flt("lamp_spread", "Spread", 110., 10, 180, "Full cone angle of the lamp light in degrees."), lamp_off),
+                  off_unless(flt("lamp_softness", "Softness", .4, 0, 1, "Softness of the cone edge."), lamp_off),
+                  off_unless(flt("lamp_bulb", "Bulb Glow", 1., 0, 10, "Emission of the bulb material: the lamps read as lit "
+                                 "in the viewport and in the distance."), lamp_off),
+                  off_unless(hou.ToggleParmTemplate("lamp_view", "Preview Lights in Viewport", default_value=False,
+                                                    help="Plain copies of the lamp lights nearest the shot camera, purpose "
+                                                         "proxy: the GL and VK viewport lights the street with them; Karma "
+                                                         "renders the instanced lamp lights only."), lamp_off),
+                  off_unless(num("lamp_view_limit", "Viewport Lights", 32, 0, 256, "How many preview lights."),
+                             "{ lamp_on == 0 } { lamp_view == 0 }"))
+    return group("f_lighting", "Lighting", lamps, group("g_signal_light", "Traffic Signals",
+                 hou.ToggleParmTemplate("sig_on", "Enabled", default_value=True,
+                                        help="Lens emission and light spill of the traffic signals."),
+                 *[off_unless(t, sig_off) for t in SIGNAL_LOOK[:2]],
+                 off_unless(flt("sig_exposure", "Spill Exposure", 0., -5, 10, "Exposure of the spill lights in stops."), sig_off),
+                 off_unless(flt("sig_red", "Red Gain", 1., 0, 5, "Red lens emission and spill."), sig_off),
+                 off_unless(flt("sig_amber", "Amber Gain", 1., 0, 5, "Amber lens emission and spill."), sig_off),
+                 off_unless(flt("sig_green", "Green Gain", 1., 0, 5, "Green lens emission and spill."), sig_off),
+                 off_unless(flt("sig_spread", "Spill Spread", 106., 10, 180, "Full cone angle of the spill lights in degrees."), sig_off),
+                 off_unless(flt("sig_softness", "Spill Softness", .6, 0, 1, "Softness of the spill cone edge."), sig_off),
+                 off_unless(SIGNAL_LOOK[2], sig_off)))
+
+
+# 1.59: moved from Traffic > Signals & Street Names to Lookdev > Lighting, names and defaults unchanged
+SIGNAL_LOOK = (flt("traffic_glow", "Lens Emission", 6., 0, 25, "Multiplier for the textured active optic. Zero disables emission and light spill."),
+               flt("traffic_spill", "Light Spill", 1., 0, 5, "Directional illumination from nearby active lenses in Standard. Zero leaves only material emission."),
+               num("traffic_light_limit", "Max Direct Lights", 24, 0, 128, "Limit direct lights to the closest signals to the selected camera, Street camera or city center. All active lenses remain emissive."))
+LIGHTING = _lighting()
+
 ED_APPLY = "hou.phm().edit_apply(kwargs['node'])"  # 1.26 Edit Building: a field changed
 _rules_loaded = txt("rules_loaded", "Loaded", "", "Read only. The preset or rules file applied last, and its version.")
 _rules_loaded.setConditional(hou.parmCondType.DisableWhen, "{ tile_size >= 0 }")  # always: read only
@@ -996,7 +1045,8 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
                            "Haze: hazy low sun. Clay: grey materials. Zone Plan: the district colour code. Changing it never "
                            "rebuilds the tiles."), "{ look_on == 0 }"),
            off_unless(flt("window_occupancy", "Window Occupancy", .5, 0, 1, "Share of windows lit at night (Facades on), or of "
-                          "window bands present (Facades off)."), "{ look_on == 0 }")),
+                          "window bands present (Facades off)."), "{ look_on == 0 }"),
+           LIGHTING),
     folder("Atmosphere", *ATMOSPHERE),  # 1.28: read by the atmosphere node only (m.atmo_only), never by generate
     hidden(folder("Rules",  # 1.18 rule presets; 1.36: retired (the tab is hidden; the parameters stay for old scenes and tools)
            menu("rules_preset", "Preset", tuple(m.RULE_PRESETS), tuple(n.replace("_", " ").title() for n in m.RULE_PRESETS),
@@ -1293,10 +1343,7 @@ ptg = hou.ParmTemplateGroup((
                  "Off keeps the static street dressing. Lite follows lanes. Standard adds queues, signals and merging."),
             flt("traffic_speed", "Cruise Speed (km/h)", 35, 1, 130, "Desired free-flow speed before following and signal constraints."),
             flt("traffic_phase", "Signal Phase (s)", 12, 5, 90, "Length of each approach phase including amber and all-red clearance."),
-            group("g_signal_looks", "Signals & Street Names",
-                  flt("traffic_glow", "Lens Emission", 6., 0, 25, "Multiplier for the textured active optic. Zero disables emission and light spill."),
-                  flt("traffic_spill", "Light Spill", 1., 0, 5, "Directional illumination from nearby active lenses in Standard. Zero leaves only material emission."),
-                  num("traffic_light_limit", "Max Direct Lights", 24, 0, 128, "Limit direct lights to the closest signals to the selected camera, Street camera or city center. All active lenses remain emissive."),
+            group("g_signal_looks", "Street Names",
                   num("traffic_name_seed", "Street Name Seed", 1, 0, 9999, "Rename unnamed streets without changing mapped names, routes or scattering."),
                   collapsed=True),
             num("traffic_seed", "Route Seed", 1, 0, 9999, "Changes route choices and cruise speeds."),
@@ -1467,7 +1514,7 @@ out = sub.node("output0") or sub.createNode("output", "output0")
 out.setInput(0, over)
 sub.layoutChildren()
 
-node = sub.createDigitalAsset(name="metropolaris::city::1.58", hda_file_name=HDA, description="Metropolaris",
+node = sub.createDigitalAsset(name="metropolaris::city::1.59", hda_file_name=HDA, description="Metropolaris",
                               min_num_inputs=0, max_num_inputs=1, ignore_external_references=True, create_backup=False)
 d = node.type().definition()
 d.setParmTemplateGroup(ptg)
