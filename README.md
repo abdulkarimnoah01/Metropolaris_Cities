@@ -196,8 +196,8 @@ Requires Houdini 22. Tested with Houdini 22.0.368. The installer and updater tar
 **From a clone** (the Update button then pulls with git):
 
 ```powershell
-git clone https://github.com/abdulkarimnoah01/metropolaris-city.git
-cd metropolaris-city
+git clone https://github.com/abdulkarimnoah01/Metropolaris_Cities.git
+cd Metropolaris_Cities
 $p = "$env:USERPROFILE\Documents\houdini22.0\packages"; New-Item -Force -ItemType Directory $p | Out-Null
 '{"hpath": "' + ((Get-Location).Path -replace '\\','/') + '"}' | Set-Content "$p\metropolaris.json"
 ```

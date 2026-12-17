@@ -9,7 +9,7 @@ Keep this file under 60 lines. Update it when a version is released or work star
 - Next development version is 1.60. Leave the 1.59 HDAs and versioned HIPs intact.
 
 ## Paths
-- Code trunk is the root of the `metropolaris-city` checkout on `main`. Find it with `git rev-parse --show-toplevel`.
+- Code trunk is the root of this checkout on `main` (repo `Metropolaris_Cities`; the owner's folder is still `metropolaris-city`). Find it with `git rev-parse --show-toplevel`.
 - Private master is the separate Metropolaris workspace for production scenes, licensed demos and old HDAs.
   Keep workstation paths in local notes.
 

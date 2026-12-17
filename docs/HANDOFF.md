@@ -25,8 +25,8 @@ Older release and development notes: [RELEASES.md](RELEASES.md).
 For development, clone the public repository into a separate folder on each PC.
 
 ```powershell
-git clone https://github.com/abdulkarimnoah01/metropolaris-city.git
-cd metropolaris-city
+git clone https://github.com/abdulkarimnoah01/Metropolaris_Cities.git
+cd Metropolaris_Cities
 git remote -v
 git status --short
 git pull --ff-only origin main
@@ -164,7 +164,7 @@ The sidewalks LOP caches the layout and render mesh by road geometry, focus area
 ### Update and releases
 
 `src/hda_update.py`: an installed copy (VERSION.json) updates from
-`https://github.com/abdulkarimnoah01/metropolaris-city/releases/latest/download/` (`version.json` + zip, checksum checked);
+`https://github.com/abdulkarimnoah01/Metropolaris_Cities/releases/latest/download/` (1.58 and older: the archived `metropolaris-city`) (`version.json` + zip, checksum checked);
 a git checkout pulls fast-forward only, reloads and installs new HDA files. Then it moves scene nodes to the newest
 version. `installer/install.ps1` installs to `%LOCALAPPDATA%\Metropolaris\versions\<ver>` and writes
 `packages/metropolaris.json` for each Houdini 22 / 20.5 prefs folder.

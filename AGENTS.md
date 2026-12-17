@@ -18,7 +18,8 @@ Read [docs/STATUS.md](docs/STATUS.md) first (versions, who works where, open ite
 7. **Nothing private goes public:** no licensed models, workstation paths, caches, local settings or private scenes.
 
 ## Where to work
-- This public checkout (repo `metropolaris-city`, branch `main`) is the only code trunk: `src/`, `otls/`, `tests/`,
+- This public checkout (repo `abdulkarimnoah01/Metropolaris_Cities`, branch `main`; the archived `metropolaris-city` repo
+  is its predecessor and the owner's local folder keeps that name) is the only code trunk: `src/`, `otls/`, `tests/`,
   `tools/`, product docs and public demos change here and nowhere else.
 - The private master checkout holds only what cannot go public: private and production scenes, KitBash-dependent
   demos, HDAs 1.0 to 1.32, old plans and caches. Never develop code there. Keep workstation paths out of this repo.
