@@ -2,13 +2,11 @@
 import re
 from pathlib import Path
 
-LIB = b"$HIP/../otls/metropolaris_city_1.58.hda"
-TYPES = (b"metropolaris::Sop/atmolayer::1.58", b"metropolaris::Lop/city::1.58")
-PREFS = b"".join(kind + b" " + LIB + b"\n" for kind in TYPES)
-
-
-def write_public_demo(source, destination):
-    """Edit metadata records of a Houdini ASCII-header CPIO archive into an unused HIP."""
+def write_public_demo(source, destination, version="1.58", node="Signals"):
+    """Edit metadata records of a Houdini ASCII-header CPIO archive into an unused HIP. 1.59: any City version and demo node."""
+    LIB = b"$HIP/../otls/metropolaris_city_%s.hda" % version.encode("ascii")
+    TYPES = tuple(b"metropolaris::%s::%s" % (kind, version.encode("ascii")) for kind in (b"Sop/atmolayer", b"Lop/city"))
+    PREFS = b"".join(kind + b" " + LIB + b"\n" for kind in TYPES)
     dest = Path(destination)
     raw = Path(source).read_bytes()
     offset = 0
@@ -42,8 +40,8 @@ def write_public_demo(source, destination):
             value = re.sub(rb"(?m)^  author [^\r\n]+", b"  author Metropolaris", value)
         result.extend(header[:65] + (b"%011o" % len(value)) + raw[offset+76:start] + value)
         offset = start+size
-    required = {b".variables", b".OPlibraries", b".OPpreferences", b".OPfallbacks", b"stage/Signals.def"}
+    required = {b".variables", b".OPlibraries", b".OPpreferences", b".OPfallbacks", b"stage/%s.def" % node.encode("ascii")}
     if not required <= seen or re.search(rb"(?i)[A-Z]:[/\\](?:Users|Projects|Assets)[/\\]", result):
-        raise ValueError("Incomplete or nonportable Signals HIP")
+        raise ValueError("Incomplete or nonportable %s HIP" % node)
     with dest.open("xb") as out:
         out.write(result)

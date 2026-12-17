@@ -17,6 +17,14 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 *Lower and mid Manhattan, 21,263 buildings, rendered in Karma from one Solaris scene.*
 *Buildings: the KitBash3D Manhattan kit (not included). The streets, parks, districts and the 36 extra buildings are generated.*
 
+## What's new in 1.59 for Houdini 22
+
+Every street lamp now lights the street in Karma CPU and XPU, through one light inside each lamp model, so a Manhattan-size city stays light. [Lookdev → Lighting](docs/REFERENCE.md#street-and-traffic-lighting-159) holds one city-wide set for the lamps (intensity, exposure, colour and temperature, spread, softness, bulb glow, when they are lit) and one for the signals (lens emission, light spill, red, amber and green gains, spill exposure, spread and softness). A lighting edit never rebuilds the city.
+
+The same controls are in the viewport: Interactive Mode, **F6 → L** opens the **Lookdev** HUD with the Light menu on its bar. **Viewport Lights** previews the nearest lamps as real lights in the GL / VK viewport; turn it off before rendering.
+
+Use **launchers/Open Lighting Demo.cmd** or open [Lighting v001](h22/metropolaris_lighting_v001.hip) with City 1.59 loaded and render the Street camera.
+
 ## What's new in 1.58 for Houdini 22
 
 In **Standard**, the same clock controls drivers, pedestrian crossing checks and red, amber and green lenses. Active signals emit light in Karma. Limit direct lights for wide shots and switch to Proxy for a lighter viewport. The ZIP includes the signal model, materials and all 16 runtime textures.

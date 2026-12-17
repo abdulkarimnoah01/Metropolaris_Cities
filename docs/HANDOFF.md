@@ -1,4 +1,13 @@
-# Metropolaris 1.58 · Signals · Houdini 22 · 16 December 2026
+# Metropolaris 1.59 · Street and traffic lighting · Houdini 22 · 17 December 2026
+
+Open **launchers/Open Lighting Demo.cmd**. [Lighting v001](../h22/metropolaris_lighting_v001.hip) is the grid city at Night with Standard traffic; render the Street camera with Karma. See the [controls](REFERENCE.md#street-and-traffic-lighting-159).
+
+- `src/lighting.py` is embedded in City after `signals.py` and runs in the `lighting` node after `traffic_signals`. It reads only `lamp_*`, `sig_*`, the Light menu and `look_on`; `cook()` skips those prefixes. One SphereLight per StreetLights prototype lights every lamp of that model (Karma CPU and XPU, docs/DECISIONS.md); the bulb glow is `<root>/Looks/lamp`. `cook_signals` still reads Lens Emission and Light Spill; `lighting` applies the colour gains and the spill cone on top.
+- The Lookdev Section HUD (`lookdev_hud_state`, `lookdev_do` in `src/section_huds.py`, `_build_lookdev` in `src/section_hud_overlay.py`) writes only Lookdev > Lighting and the Light menu.
+- Build the demo with `tools/make_lighting_demo.py` in fresh hython with the checkout on HOUDINI_PATH and an unused HIP path. `tests/validate_lighting.py` covers parameters, lamps, signals, the viewport preview and the HUD.
+
+## 1.58 · Signals
+
 
 Open **launchers/Open Signals Demo.cmd** (it opens the demo from the folder above it). The launcher sets the Houdini search path for this process only. [Signals v002](../h22/metropolaris_signals_v002.hip) includes 86 drivers, 80 pedestrians and 36 heads. Display Review_Cameras and choose /World/Cameras/Sign or /World/Cameras/Head. Frames 1, 73, 121 and 289 show green, amber, red and green again. See the [controls and Plan changes](REFERENCE.md#signals-and-street-names).
 

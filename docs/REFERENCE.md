@@ -3,11 +3,34 @@
 Every feature, tab and tool of the two assets. Start with the [README](../README.md); the Manhattan case study is in [MANHATTAN_CASE_STUDY.md](MANHATTAN_CASE_STUDY.md).
 
 
+## Street and traffic lighting (1.59)
+
+**Lookdev → Lighting** sets every street lamp and every traffic signal of the city at once. The `lighting` node after the signals reads only these controls, the Light menu and the Lookdev master, so an edit there never rebuilds the city.
+
+| Street Lamps | Does |
+| --- | --- |
+| Enabled | A light and a glowing bulb in every street lamp. |
+| Lit | Night and Dusk (the Light menu is Dusk or Night and Lookdev is on), Always or Never. |
+| Intensity, Exposure | Light output: a multiplier and stops. |
+| Colour, Use Temperature, Temperature (K) | Tint, and a black-body colour (2000 K sodium, 3200 K warm white, 5000 K and up LED). |
+| Spread, Softness | The full cone angle and its edge. |
+| Bulb Glow | Emission of the lamp material; lamps read as lit in the viewport and far away. |
+| Preview Lights in Viewport, Viewport Lights | Plain copies of the lamp lights nearest the shot camera for the GL / VK viewport. Karma renders them too: turn off before rendering. |
+
+| Traffic Signals | Does |
+| --- | --- |
+| Enabled | Lens emission and light spill. |
+| Lens Emission, Light Spill, Max Direct Lights | As in 1.58 (moved here from Traffic, same names). |
+| Red, Amber, Green Gain | Per colour, on the lens and the spill. |
+| Spill Exposure, Spill Spread, Spill Softness | The spill lights' exposure and cone. |
+
+Each lamp model gets one SphereLight inside its PointInstancer prototype (per tile or merged), so one light prim lights every lamp of that model in Karma CPU and XPU. Kit lamps work too: a mesh named or shaded like `lamp`, `bulb` or `glass` places the bulb, else the top of the model. Lights carry `mp:role` (`street`, `signal`) and `mp:fixture` for the later light map. In the viewport, **F6 → L** opens the Lookdev HUD: the Light menu on the bar, the same controls in the panel (a value commits on Enter or when you leave the box).
+
 ## Signals and street names
 
 In City 1.58 enable **Dressing → Utilities** for the physical assemblies. Keep **Vehicles** on to see drivers and **Road Details** on for the painted stops. Choose **Traffic → Standard**. Off and Lite leave the lenses dark. The demo runs 360 frames at 24 fps with a shortened six-second phase. Production defaults to 12 seconds per approach, including two seconds of amber and a second of all-red clearance. Vehicles already committed can finish crossing. Intelligent pedestrians check the signal and vehicle trajectories.
 
-Under **Traffic → Signals & Street Names**, set **Lens Emission** for the active optic. **Light Spill** adjusts the directional light independently. At zero spill the lens still glows. **Max Direct Lights** defaults to 24 and caps at 128. The nearest heads are selected at the first shot frame using the selected camera, the Street camera or the signal centroid. The selection stays fixed during playback. Use Default + Proxy in the viewport and Default + Render for textured Karma geometry. Custom signal replacements retain their own looks.
+Under **Lookdev → Lighting → Traffic Signals** (Traffic → Signals & Street Names before 1.59), set **Lens Emission** for the active optic. **Light Spill** adjusts the directional light independently. At zero spill the lens still glows. **Max Direct Lights** defaults to 24 and caps at 128. The nearest heads are selected at the first shot frame using the selected camera, the Street camera or the signal centroid. The selection stays fixed during playback. Use Default + Proxy in the viewport and Default + Render for textured Karma geometry. Custom signal replacements retain their own looks.
 
 The green plates identify the intersecting road. Mapped names take priority. **Street Name Seed** varies generated avenue and road names. Numbered grid streets stay fixed. Common English suffixes shorten on the plates and the lettering uses up to 48 characters from the Houdini font. Full names are in the City attribute `metropolaris:streetNames`. Keep `assets/traffic` beside `otls` when moving the project.
 

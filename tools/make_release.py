@@ -22,7 +22,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-UPDATE_SOURCE = "https://github.com/abdulkarimnoah01/metropolaris-city/releases/latest/download/"
+UPDATE_SOURCE = "https://github.com/abdulkarimnoah01/Metropolaris_Cities/releases/latest/download/"  # 1.59: the successor repository
 # builds: Houdini version (major.minor, or major) -> payload folder whose otls/ holds that build ("" = the top level).
 # 1.51 and later: Houdini 22 only (otls/, built and tested with 22.0.368). The published 20.5 builds stay in h20.5/otls
 # for older scenes, but the installer and updater no longer offer them (releases up to 1.50 keep their own manifests).
@@ -56,6 +56,10 @@ def payload_files():
 
 
 def notes():
+    if version() == "1.59":
+        return ["Every street lamp lights the street in Karma through one light inside each lamp model.",
+                "Lookdev > Lighting sets lamps and signals city-wide; the Lookdev viewport HUD (F6 > L) shows the same controls.",
+                "Includes the Lighting demo and its launcher. Releases now come from Metropolaris_Cities."]
     if version() == "1.58":
         return ["Standard traffic follows emissive three-aspect signals with amber and all-red clearance.",
                 "Street plates use mapped or procedural names. Plan groups street and terrain controls.",
@@ -82,6 +86,8 @@ def build(out, allow_dirty=False, ver=None):
     required.update({"src/signals.py", "tests/validate_signals.py", "tools/prepare_signals.py",
                      "tools/portable_signals.py", "tools/make_signal_demo.py", "launchers/Open Signals Demo.cmd", "h22/metropolaris_signals_v002.hip",
                      "assets/traffic/Traffic.usdc", "assets/traffic/Looks.usda"})
+    required.update({"src/lighting.py", "tests/validate_lighting.py", "tools/make_lighting_demo.py",
+                     "launchers/Open Lighting Demo.cmd", "h22/metropolaris_lighting_v001.hip"})
     required.update(f"assets/traffic/Textures/{name}.png" for name in
                     ("Red", "RedLit", "Amber", "AmberLit", "Green", "GreenLit", "GlassNormal",
                      "Iron", "IronNormal", "IronRough", "Nickel", "NickelNormal", "NickelRough",

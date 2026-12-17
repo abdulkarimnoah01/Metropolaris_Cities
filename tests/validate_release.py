@@ -52,6 +52,13 @@ with zipfile.ZipFile(archive) as z:
     assert b"$HIP/../otls/metropolaris_city_1.58.hda" in scene
     assert not re.search(rb"(?i)(?:[a-z]:[/\\](?:users|assets|projects)[/\\]|PRISM_?JOB)", scene)
     assert not any(name.endswith("metropolaris_signals_v001.hip") for name in names)
+    for path in ("src/lighting.py", "tests/validate_lighting.py", "tools/make_lighting_demo.py",
+                 "launchers/Open Lighting Demo.cmd", "h22/metropolaris_lighting_v001.hip"):
+        assert payload + path in names, path
+    assert b"metropolaris_lighting_v001.hip" in z.read(payload + "launchers/Open Lighting Demo.cmd")
+    lit = z.read(payload + "h22/metropolaris_lighting_v001.hip")
+    assert b"$HIP/../otls/metropolaris_city_1.59.hda" in lit
+    assert not re.search(rb"(?i)(?:[a-z]:[/\\](?:users|assets|projects)[/\\]|PRISM_?JOB)", lit)
     doc = z.read(payload + "docs/HANDOFF.md")
     assert z.read(top + "HANDOFF.md") == doc.replace(b"](handoff/", b"](payload/docs/handoff/").replace(
         b"](../h22/", b"](payload/h22/").replace(b"](REFERENCE.md", b"](payload/docs/REFERENCE.md")

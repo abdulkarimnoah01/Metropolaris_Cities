@@ -16,7 +16,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO = "abdulkarimnoah01/metropolaris-city"
+REPO = "abdulkarimnoah01/Metropolaris_Cities"  # 1.59: the successor of metropolaris-city
 sys.path.insert(0, str(ROOT / "tools"))
 import run_suites  # noqa: E402  (shares the hython path)
 
