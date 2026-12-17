@@ -41,13 +41,13 @@ with zipfile.ZipFile(archive) as z:
               "src/crowd_agents.py", "tools/build_electra.py", "tests/validate_crowd_agents.py"):
         assert payload + f in names
     for path in ("assets/traffic/Traffic.usdc", "assets/traffic/Looks.usda", "src/signals.py",
-                 "Open Signals 1.58.cmd", "h22/metropolaris_signals_v002.hip", "tests/validate_signals.py"):
+                 "launchers/Open Signals Demo.cmd", "h22/metropolaris_signals_v002.hip", "tests/validate_signals.py"):
         assert payload + path in names
     maps = set(re.findall(r"Textures/[A-Za-z]+[.]png", z.read(payload+"assets/traffic/Looks.usda").decode()))
     assert len(maps) == 16 and all(payload+"assets/traffic/"+path in names for path in maps)
     assert payload + "demos/metropolaris_signals_v002.hip" in names
     assert all(z.getinfo(payload+"assets/traffic/"+path).file_size > 0 for path in maps)
-    assert b"metropolaris_signals_v002.hip" in z.read(payload + "Open Signals 1.58.cmd")
+    assert b"metropolaris_signals_v002.hip" in z.read(payload + "launchers/Open Signals Demo.cmd")
     scene = z.read(payload+"h22/metropolaris_signals_v002.hip")
     assert b"$HIP/../otls/metropolaris_city_1.58.hda" in scene
     assert not re.search(rb"(?i)(?:[a-z]:[/\\](?:users|assets|projects)[/\\]|PRISM_?JOB)", scene)

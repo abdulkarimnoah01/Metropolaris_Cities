@@ -3,6 +3,20 @@
 Read [docs/STATUS.md](docs/STATUS.md) first (versions, who works where, open items), then the
 [handoff](docs/HANDOFF.md), [README](README.md) and [decisions](docs/DECISIONS.md) as the task needs.
 
+## Core rules (every agent, every task)
+1. **The owner (GitHub `abdulkarimnoah01`) is the sole contributor.** Commit only with the owner's identity set in
+   this repo's config. No co-author, `Generated with` or `Signed-off-by` trailers, no bot or agent accounts, no
+   agent names in commits, tags, release notes, README, CHANGELOG, LICENSE or package metadata.
+2. **Ask the owner before anything leaves this PC:** push, tag, release, new repositories, issues or comments.
+3. **Released files are immutable.** Released HDAs and `*_v###.hip` files are never rebuilt or overwritten; after
+   release N every change goes into N+1 files.
+4. **One trunk.** Code changes happen in this checkout only; claim your work in docs/STATUS.md first and never edit
+   files another agent has claimed.
+5. **Edit `src/` and the builders, then rebuild.** Never hand-edit an HDA.
+6. **Validate before every commit** and report STATIC, HYTHON, GUI and KARMA evidence separately ("not run" when
+   nothing ran).
+7. **Nothing private goes public:** no licensed models, workstation paths, caches, local settings or private scenes.
+
 ## Where to work
 - This public checkout (repo `metropolaris-city`, branch `main`) is the only code trunk: `src/`, `otls/`, `tests/`,
   `tools/`, product docs and public demos change here and nowhere else.

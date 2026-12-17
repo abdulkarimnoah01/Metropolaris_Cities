@@ -21,7 +21,7 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 
 In **Standard**, the same clock controls drivers, pedestrian crossing checks and red, amber and green lenses. Active signals emit light in Karma. Limit direct lights for wide shots and switch to Proxy for a lighter viewport. The ZIP includes the signal model, materials and all 16 runtime textures.
 
-Use **Open Signals 1.58.cmd** beside the otls folder or open [Signals v002](h22/metropolaris_signals_v002.hip) with City 1.58 loaded. Display **Review_Cameras** and pick **/World/Cameras/Sign**. Compare frames **1**, **73** and **121**. Use **Head** for the lens detail.
+Use **launchers/Open Signals Demo.cmd** or open [Signals v002](h22/metropolaris_signals_v002.hip) with City 1.58 loaded. Display **Review_Cameras** and pick **/World/Cameras/Sign**. Compare frames **1**, **73** and **121**. Use **Head** for the lens detail.
 
 [Traffic → Signals & Street Names](docs/REFERENCE.md#signals-and-street-names) controls the light output and name seed. The Plan tab now groups Blueprint, Ground & Water and Street Defaults & Paving. Use **F6 → E** to draw roads.
 
@@ -218,19 +218,26 @@ The scenes are listed in [h22/README.md](h22/README.md).
 ## Repository layout
 
 ```
-otls/            Houdini 22 City and Building HDAs, including earlier releases
-h22/             Houdini 22 scenes (the installer also includes demos/ for older paths)
-tests/           crowd, Midtown and release checks
+otls/            Houdini 22 City and Building HDAs, every released version (released files never change)
+h22/             Houdini 22 demo scenes; they find the HDAs through $HIP/../otls
+launchers/       double-click launchers that open a demo with this folder on HOUDINI_PATH
+demos/           the portable Manhattan Live project
+src/             the generator, the panels, the viewport state and the updater (embedded in the HDA when built)
+tools/           HDA builders and the release tools (bump_version, run_suites, release, make_release)
+tests/           the Houdini 22 suites (tools/run_suites.py) and the package check
+buildings/       generated USD buildings used by the demos
+assets/          tagged demo assets, the traffic signal model and its maps
 textures/        street and grass textures
-src/             the generator (metropolaris.py), the Library and Map panels, the viewport state, the updater
-tools/           build scripts for the HDAs and the release, the Manhattan tools
-buildings/       generated USD buildings used by the demos (manhattan, houses, industry)
-assets/          tagged demo assets and CSV files
 fixtures/        plans as GeoJSON (Manhattan, Dotonbori, a district fixture)
 rules/           a rule preset
-docs/            reference, Manhattan, plan schema, design decisions, version history
 installer/       the release installer and the Metropolaris menu
+vendor/          shapely wheels and their licences
+h20.5/           the last Houdini 20.5 builds (1.50 and earlier), kept for old scenes; not in new releases
+docs/            STATUS, handoff, reference, decisions, changelog, release log, proposals
+VERSION          the version in development
 ```
+
+Generated output (`release/`, `cache/`, `usd/`, `renders/`, `backup/`) stays local and is ignored by Git.
 
 ## Build from source
 

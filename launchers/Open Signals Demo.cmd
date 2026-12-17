@@ -1,6 +1,6 @@
 @echo off
 setlocal
-pushd "%~dp0" || exit /b 1
+pushd "%~dp0.." || exit /b 1
 set "METROPOLARIS=%CD%"
 set "HOUDINI_PATH=%CD%;%HOUDINI_PATH%;&"
 set "APP=%ProgramFiles%\Side Effects Software\Houdini 22.0.368\bin\houdini.exe"

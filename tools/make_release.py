@@ -27,9 +27,9 @@ UPDATE_SOURCE = "https://github.com/abdulkarimnoah01/metropolaris-city/releases/
 # 1.51 and later: Houdini 22 only (otls/, built and tested with 22.0.368). The published 20.5 builds stay in h20.5/otls
 # for older scenes, but the installer and updater no longer offer them (releases up to 1.50 keep their own manifests).
 HOUDINI = {"min": "22.0", "max_exclusive": "23.0", "builds": {"22": ""}}
-PAYLOAD_DIRS = ("otls", "h22", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures",
+PAYLOAD_DIRS = ("otls", "h22", "launchers", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures",
                 "tools", "tests", "installer", "vendor")
-PAYLOAD_ROOT = {"Open Signals 1.58.cmd", "README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", ".gitignore", ".gitattributes"}
+PAYLOAD_ROOT = {"README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", ".gitignore", ".gitattributes"}
 # The parent directory also contains private production scenes on artist machines.
 PUBLIC_MANHATTAN = {
     "demos/Manhattan_Project/Public/README.md",
@@ -80,7 +80,7 @@ def build(out, allow_dirty=False, ver=None):
     required.update({"src/hud_overlay.py", "src/section_hud_overlay.py", "src/city_state.py", "tests/validate_shortcuts.py"})
     required.update(PUBLIC_MANHATTAN)
     required.update({"src/signals.py", "tests/validate_signals.py", "tools/prepare_signals.py",
-                     "tools/portable_signals.py", "tools/make_signal_demo.py", "Open Signals 1.58.cmd", "h22/metropolaris_signals_v002.hip",
+                     "tools/portable_signals.py", "tools/make_signal_demo.py", "launchers/Open Signals Demo.cmd", "h22/metropolaris_signals_v002.hip",
                      "assets/traffic/Traffic.usdc", "assets/traffic/Looks.usda"})
     required.update(f"assets/traffic/Textures/{name}.png" for name in
                     ("Red", "RedLit", "Amber", "AmberLit", "Green", "GreenLit", "GlassNormal",
