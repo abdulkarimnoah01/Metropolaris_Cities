@@ -5,7 +5,7 @@ import sys
 import hou
 
 root = Path(__file__).resolve().parents[1]
-output = Path(sys.argv[1]) if len(sys.argv)>1 else root/"h22/metropolaris_signals_v002.hip"
+output = Path(sys.argv[1]) if len(sys.argv)>1 else root/"h22/Traffic_Crowds/metropolaris_signals_v002.hip"
 if hou.isUIAvailable() or output.exists():
     raise RuntimeError("Use fresh hython and an unused HIP path.")
 # Start hython with the checkout in HOUDINI_PATH. A manual install records

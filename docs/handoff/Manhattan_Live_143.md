@@ -1,6 +1,6 @@
 # Manhattan Live 1.43 · 13 December 2026
 
-Open [the portable scene](../../h22/metropolaris_manhattan_live_v002.hip) in Houdini FX 22.0.368.
+Open [the portable scene](../../h22/Manhattan/Live/metropolaris_manhattan_live_v002.hip) in Houdini FX 22.0.368.
 Start at frame 97 through `/World/Cameras/Fifth_34th`, then try `/World/Cameras/Crosswalk` and frames 1–240.
 Inspect `/stage/Metropolaris`, `/stage/Midtown_Paving` and `/stage/karmarendersettings`.
 The public scene uses generated buildings, procedural paving and animated proxies. Detailed paving covers

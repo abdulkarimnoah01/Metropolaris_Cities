@@ -7,7 +7,7 @@ release here as one short entry: commit, tag, suites, package counts and GUI or 
 
 First release of `Metropolaris_Cities`, the successor repository (full history). Lookdev → Lighting sets every street
 lamp and signal city-wide; one SphereLight per StreetLights prototype, the bulb glow on the lamp heads only. Lookdev HUD
-on F6 → L. Demo: [Lighting v001](../h22/metropolaris_lighting_v001.hip). HYTHON: 16/16 suites. KARMA: CPU and XPU lamp
+on F6 → L. Demo: [Lighting v001](../h22/Look_Publish/metropolaris_lighting_v001.hip). HYTHON: 16/16 suites. KARMA: CPU and XPU lamp
 calibration (pool centre 0.19), Manhattan Live v010 cooks in 111 s, a lamp edit in 0.01 s without a city recook. GUI:
 the HUD and the GL/VK lit look not yet checked.
 
@@ -15,7 +15,7 @@ the HUD and the GL/VK lit look not yet checked.
 
 City 1.57 embeds the roadway generator and HUD.
 Building 1.57 follows the City version with unchanged building logic. Existing releases and scenes are preserved.
-Start with [the demo](../h22/metropolaris_roadways_v001.hip) and the [Roads guide](REFERENCE.md#roads-and-infrastructure-in-city-157-houdini-22).
+Start with [the demo](../h22/Streets/metropolaris_roadways_v001.hip) and the [Roads guide](REFERENCE.md#roads-and-infrastructure-in-city-157-houdini-22).
 Select `/stage/Roadways`, press Enter over Solaris and choose Plan / Layout → Roads → Infrastructure.
 Display Review_Cameras for the Interchange, Merge, River and Overview views. Play frames 1–120.
 Use `tools/make_roadway_demo.py` in a fresh H22 hython session with an unused output path to build another demo.
@@ -110,7 +110,7 @@ The standalone City includes the multi-tile palette fix and public v007 library 
 
 ## Manhattan Live v007 · public project · 15 December 2026
 
-Open [the project guide](../demos/Manhattan_Project/Public/README.md) for
+Open [the project guide](../h22/Manhattan/Aerial/README.md) for
 Midtown Aerial in Houdini 22. At initial publication the standalone
 release was 1.54. The public HIP embeds a scene-specific
 City 1.55 development definition, including the multi-tile palette fix.
@@ -510,12 +510,12 @@ controls tactile panels, grates and covers. Disable Sidewalks & Markings to remo
 When upgrading older scenes with a separate paving node, bypass that old pass to avoid double paving.
 Use Basic if retaining a custom external paving pass.
 
-Open `h22/metropolaris_manhattan_live_v004.hip` in the public checkout or installed package.
+Open `h22/Manhattan/Live/metropolaris_manhattan_live_v004.hip` in the public checkout or installed package.
 Use Fifth_34th at frame 97. Test the City in isolation with `hython tests/validate_paving.py`.
 The default grid should keep 501 buildings and the scene should retain 718 drivers and 920 pedestrians.
 
 Updated 13 December 2026. For historical context see [Manhattan Live 1.43](handoff/Manhattan_Live_143.md).
-For the previous release open `h22/metropolaris_manhattan_live_v002.hip` at frame 97 in Houdini 22.0.368.
+For the previous release open `h22/Manhattan/Live/metropolaris_manhattan_live_v002.hip` at frame 97 in Houdini 22.0.368.
 The earlier development benchmark still needs GUI profiling.
 
 ### 1.46 validation · 13 December 2026

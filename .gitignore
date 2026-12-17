@@ -11,10 +11,6 @@ demos/publish/
 demos/maps/
 # Private Manhattan work scenes, local catalogs and licensed references
 /demos/Manhattan_Project/*
-!/demos/Manhattan_Project/Public/
-/demos/Manhattan_Project/Public/*
-!/demos/Manhattan_Project/Public/README.md
-!/demos/Manhattan_Project/Public/metropolaris_manhattan_live_v007.hip
 # release output
 release/
 *.zip
@@ -25,11 +21,20 @@ __pycache__/
 backup/
 *_bak*
 
-/h22/*/
+# Optional junctions made by tools/link_h22.ps1 (the topic folders of h22/ are tracked)
+/h22/**/assets/
+/h22/**/buildings/
+/h22/**/fixtures/
+/h22/**/otls/
+/h22/**/rules/
+/h22/**/textures/
+# Scene output next to the scenes
+/h22/**/render/
+/h22/**/templates/
 galleries/
 *.rat
 
 # Workstation-specific signal study. The public demo starts at v002.
-/h22/metropolaris_signals_v001.hip
+/h22/**/metropolaris_signals_v001.hip
 # Scratch scene tools/build_metropolaris.py writes on every build.
 /metropolaris_demo_v003.hip

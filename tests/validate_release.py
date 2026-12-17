@@ -32,32 +32,32 @@ with zipfile.ZipFile(archive) as z:
         if f.startswith("h22/"):
             assert z.read(payload + "demos/" + f[4:]) == z.read(payload + f), f
     for f in ("docs/HANDOFF.md", "docs/handoff/Manhattan_Live_143.md",
-              "h22/metropolaris_manhattan_live_v004.hip", "tests/validate_midtown.py",
+              "h22/Manhattan/Live/metropolaris_manhattan_live_v004.hip", "tests/validate_midtown.py",
               "src/plan_actions.py", "tests/validate_plan.py",
               "src/roadways.py", "src/roadway_hud.py", "tests/validate_roadways.py",
-              "tools/make_roadway_demo.py", "h22/metropolaris_roadways_v001.hip",
-              "demos/Manhattan_Project/Public/README.md",
-              "demos/Manhattan_Project/Public/metropolaris_manhattan_live_v007.hip",
+              "tools/make_roadway_demo.py", "h22/Streets/metropolaris_roadways_v001.hip",
+              "h22/Manhattan/Aerial/README.md",
+              "h22/Manhattan/Aerial/metropolaris_manhattan_live_v007.hip",
               "src/crowd_agents.py", "tools/build_electra.py", "tests/validate_crowd_agents.py"):
         assert payload + f in names
     for path in ("assets/traffic/Traffic.usdc", "assets/traffic/Looks.usda", "src/signals.py",
-                 "launchers/Open Signals Demo.cmd", "h22/metropolaris_signals_v002.hip", "tests/validate_signals.py"):
+                 "launchers/Open Signals Demo.cmd", "h22/Traffic_Crowds/metropolaris_signals_v002.hip", "tests/validate_signals.py"):
         assert payload + path in names
     maps = set(re.findall(r"Textures/[A-Za-z]+[.]png", z.read(payload+"assets/traffic/Looks.usda").decode()))
     assert len(maps) == 16 and all(payload+"assets/traffic/"+path in names for path in maps)
-    assert payload + "demos/metropolaris_signals_v002.hip" in names
+    assert payload + "demos/Traffic_Crowds/metropolaris_signals_v002.hip" in names
     assert all(z.getinfo(payload+"assets/traffic/"+path).file_size > 0 for path in maps)
     assert b"metropolaris_signals_v002.hip" in z.read(payload + "launchers/Open Signals Demo.cmd")
-    scene = z.read(payload+"h22/metropolaris_signals_v002.hip")
-    assert b"$HIP/../otls/metropolaris_city_1.58.hda" in scene
+    scene = z.read(payload+"h22/Traffic_Crowds/metropolaris_signals_v002.hip")
+    assert b"$HIP/../../otls/metropolaris_city_1.58.hda" in scene
     assert not re.search(rb"(?i)(?:[a-z]:[/\\](?:users|assets|projects)[/\\]|PRISM_?JOB)", scene)
     assert not any(name.endswith("metropolaris_signals_v001.hip") for name in names)
     for path in ("src/lighting.py", "tests/validate_lighting.py", "tools/make_lighting_demo.py",
-                 "launchers/Open Lighting Demo.cmd", "h22/metropolaris_lighting_v001.hip"):
+                 "launchers/Open Lighting Demo.cmd", "h22/Look_Publish/metropolaris_lighting_v001.hip"):
         assert payload + path in names, path
     assert b"metropolaris_lighting_v001.hip" in z.read(payload + "launchers/Open Lighting Demo.cmd")
-    lit = z.read(payload + "h22/metropolaris_lighting_v001.hip")
-    assert b"$HIP/../otls/metropolaris_city_1.59.hda" in lit
+    lit = z.read(payload + "h22/Look_Publish/metropolaris_lighting_v001.hip")
+    assert b"$HIP/../../otls/metropolaris_city_1.59.hda" in lit
     assert not re.search(rb"(?i)(?:[a-z]:[/\\](?:users|assets|projects)[/\\]|PRISM_?JOB)", lit)
     doc = z.read(payload + "docs/HANDOFF.md")
     assert z.read(top + "HANDOFF.md") == doc.replace(b"](handoff/", b"](payload/docs/handoff/").replace(

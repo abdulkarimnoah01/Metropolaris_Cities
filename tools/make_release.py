@@ -30,11 +30,6 @@ HOUDINI = {"min": "22.0", "max_exclusive": "23.0", "builds": {"22": ""}}
 PAYLOAD_DIRS = ("otls", "h22", "launchers", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures",
                 "tools", "tests", "installer", "vendor")
 PAYLOAD_ROOT = {"VERSION", "README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", ".gitignore", ".gitattributes"}
-# The parent directory also contains private production scenes on artist machines.
-PUBLIC_MANHATTAN = {
-    "demos/Manhattan_Project/Public/README.md",
-    "demos/Manhattan_Project/Public/metropolaris_manhattan_live_v007.hip",
-}
 
 
 def version():
@@ -52,7 +47,7 @@ def git(*args):
 def payload_files():
     """Tracked files that go into payload/: the folders above, plus project metadata."""
     tracked = git("ls-files", "--cached").splitlines()
-    return [f for f in tracked if f.split("/")[0] in PAYLOAD_DIRS or f in PAYLOAD_ROOT or f in PUBLIC_MANHATTAN]
+    return [f for f in tracked if f.split("/")[0] in PAYLOAD_DIRS or f in PAYLOAD_ROOT]
 
 
 def notes():
@@ -77,23 +72,24 @@ def build(out, allow_dirty=False, ver=None):
     files = payload_files()
     required = {"src/city_paving.py", "src/city_paving_plan.py", "tests/validate_paving.py",
                 "vendor/LICENSE.txt", "vendor/LICENSE_GEOS", "vendor/LICENSE_win32",
-                "h22/metropolaris_manhattan_live_v004.hip", "docs/HANDOFF.md"}
-    required.update(f"h22/metropolaris_{name}_v003.hip" for name in ("traffic", "crowds", "streets"))
+                "h22/Manhattan/Live/metropolaris_manhattan_live_v004.hip", "docs/HANDOFF.md"}
+    required.update(f"h22/{folder}/metropolaris_{name}_v003.hip" for folder, name in
+                    (("Traffic_Crowds", "traffic"), ("Traffic_Crowds", "crowds"), ("Streets", "streets")))
     required.update({"src/osm_adapt.py", "tests/validate_osm_adapt.py", "tests/validate_pull_assets.py",
                      "tests/validate_industrial.py", "tests/validate_planting_traffic.py"})
     required.update({"src/hud_overlay.py", "src/section_hud_overlay.py", "src/city_state.py", "tests/validate_shortcuts.py"})
-    required.update(PUBLIC_MANHATTAN)
+    required.update({"h22/Manhattan/Aerial/README.md", "h22/Manhattan/Aerial/metropolaris_manhattan_live_v007.hip"})
     required.update({"src/signals.py", "tests/validate_signals.py", "tools/prepare_signals.py",
-                     "tools/portable_signals.py", "tools/make_signal_demo.py", "launchers/Open Signals Demo.cmd", "h22/metropolaris_signals_v002.hip",
+                     "tools/portable_signals.py", "tools/make_signal_demo.py", "launchers/Open Signals Demo.cmd", "h22/Traffic_Crowds/metropolaris_signals_v002.hip",
                      "assets/traffic/Traffic.usdc", "assets/traffic/Looks.usda"})
     required.update({"src/lighting.py", "tests/validate_lighting.py", "tools/make_lighting_demo.py",
-                     "launchers/Open Lighting Demo.cmd", "h22/metropolaris_lighting_v001.hip"})
+                     "launchers/Open Lighting Demo.cmd", "h22/Look_Publish/metropolaris_lighting_v001.hip"})
     required.update(f"assets/traffic/Textures/{name}.png" for name in
                     ("Red", "RedLit", "Amber", "AmberLit", "Green", "GreenLit", "GlassNormal",
                      "Iron", "IronNormal", "IronRough", "Nickel", "NickelNormal", "NickelRough",
                      "Zinc", "ZincNormal", "ZincRough"))
     required.update({"src/roadways.py", "src/roadway_hud.py", "tests/validate_roadways.py",
-                     "tools/make_roadway_demo.py", "h22/metropolaris_roadways_v001.hip"})
+                     "tools/make_roadway_demo.py", "h22/Streets/metropolaris_roadways_v001.hip"})
     required.update({"src/plan_actions.py", "tests/validate_plan.py", "tests/validate_road_fit.py"})
     required.update({"src/zoning_hud.py", "tests/validate_zoning.py"})
     required.update({"src/crowd_agents.py", "src/crowds.py", "tools/build_electra.py",

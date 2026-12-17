@@ -11,7 +11,7 @@ from portable_signals import write_public_demo
 
 VERSION = "1.59"
 root = Path(__file__).resolve().parents[1]
-output = Path(sys.argv[1]) if len(sys.argv) > 1 else root/"h22/metropolaris_lighting_v001.hip"
+output = Path(sys.argv[1]) if len(sys.argv) > 1 else root/"h22/Look_Publish/metropolaris_lighting_v001.hip"
 if hou.isUIAvailable() or output.exists():
     raise RuntimeError("Use fresh hython and an unused HIP path.")
 kind = hou.lopNodeTypeCategory().nodeTypes().get("metropolaris::city::" + VERSION)

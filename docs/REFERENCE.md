@@ -38,7 +38,7 @@ In **Plan & Layout → Plan**, expand **Blueprint**, **Ground & Water** or **Str
 
 ## Roads and Infrastructure in City 1.57 (Houdini 22)
 
-Open [the roadways demo](../h22/metropolaris_roadways_v001.hip). Select **/stage/Roadways** and press **Enter** over the Solaris viewer. On another City 1.57 node choose **Plan / Layout → Roads → Infrastructure**. The keyboard route to Roads is **F6**, then **E**. **Streets** returns to the existing street, shore and railway tools. The Interactive tab also lists Infrastructure in the Draw menu.
+Open [the roadways demo](../h22/Streets/metropolaris_roadways_v001.hip). Select **/stage/Roadways** and press **Enter** over the Solaris viewer. On another City 1.57 node choose **Plan / Layout → Roads → Infrastructure**. The keyboard route to Roads is **F6**, then **E**. **Streets** returns to the existing street, shore and railway tools. The Interactive tab also lists Infrastructure in the Draw menu.
 
 For the demo camera views, display **Review_Cameras** and choose **/World/Cameras/Interchange**, **Merge**, **River** or **Overview**. Use Default + Proxy for interactive placement. Switch to Default + Render to inspect lane paint, rails, signs, lights and the full deck. Play frames 1–120 to review the Standard traffic pass.
 
@@ -183,7 +183,7 @@ On the City node, open **Dressing** and enable **Sidewalks & Markings**. Use Kar
 
 Parallel parking limits sit halfway between the 6.5 m vehicle positions. Paint uses the street lane profile. Asphalt and water use world coordinates so adjacent ribbons share the same pattern.
 
-Open `h22/metropolaris_streets_v003.hip` in Houdini 22 or create a new City. Under **Plan & Layout → Roads / Streets → Sidewalk Detail**, In 1.48, Automatic generates full detailed paving across level GIS imports, including distant road tiles. Large stonework is split into render-only spatial meshes. On other level plans above 1050 m, Automatic uses a centered 600 m square. Choose Full City for unrestricted detail, Focus Area for an art-directed rectangle, or Basic for original ribbons. Sloped layouts and terrain relief use basic walks.
+Open `h22/Streets/metropolaris_streets_v003.hip` in Houdini 22 or create a new City. Under **Plan & Layout → Roads / Streets → Sidewalk Detail**, In 1.48, Automatic generates full detailed paving across level GIS imports, including distant road tiles. Large stonework is split into render-only spatial meshes. On other level plans above 1050 m, Automatic uses a centered 600 m square. Choose Full City for unrestricted detail, Focus Area for an art-directed rectangle, or Basic for original ribbons. Sloped layouts and terrain relief use basic walks.
 
 Use proxy purpose in the viewport and render purpose in Karma. Road Details adds tactile studs, covers and grates. After a street edit the embedded planner updates the geometry. On migration bypass legacy external sidewalk nodes to prevent duplicate geometry.
 
@@ -208,13 +208,13 @@ The shot starts with the city's existing driving placements and stock or deploye
 
 ## Use it
 
-1. Open `h22/metropolaris_city.hip` (the HDA loads from `otls/` beside it, or from the installed copy), or drop
+1. Open `h22/Plan/metropolaris_city.hip` (the HDA loads from `otls/` beside it, or from the installed copy), or drop
    **Metropolaris** in `/stage`.
 2. **Plan**: a new node uses *Street Grid*; grow the city with *City Size* and *Block Size*. Taller or wider
-   skyline: *Architecture > Max Height* and *Skyline Radius*. *Performance > Tile Size* (demo: `h22/metropolaris_tiles.hip`, the same city at 250, 500 and 1000 m tiles with each tile
+   skyline: *Architecture > Max Height* and *Skyline Radius*. *Performance > Tile Size* (demo: `h22/Plan/metropolaris_tiles.hip`, the same city at 250, 500 and 1000 m tiles with each tile
    outlined; the node comments give tiles, prims and cook times) only changes how the city is cut into
    loadable tiles, not its extent. For your own layout set *Plan* to *SOP Curves* and point *Plan Curves* at your drawn
-   curves, or wire a *SOP Create* LOP holding them into the node's input (example: `h22/metropolaris_sopplan.hip`). Add a GeoJSON in *GIS File* to merge real footprints and streets, or press *Get Map From OpenStreetMap...* (1.31): search a place, drag a rectangle over the part you want and press *Download And Use This Area* (no code; up to 25 km a side since 1.35, downloaded in 2 km tiles into a folder in `maps/` beside the scene, with a Detail Area for the big ones; about 1 to 2 km needs no Detail Area). Schema: [SCHEMA.md](SCHEMA.md).
+   curves, or wire a *SOP Create* LOP holding them into the node's input (example: `h22/Plan/metropolaris_sopplan.hip`). Add a GeoJSON in *GIS File* to merge real footprints and streets, or press *Get Map From OpenStreetMap...* (1.31): search a place, drag a rectangle over the part you want and press *Download And Use This Area* (no code; up to 25 km a side since 1.35, downloaded in 2 km tiles into a folder in `maps/` beside the scene, with a Detail Area for the big ones; about 1 to 2 km needs no Detail Area). Schema: [SCHEMA.md](SCHEMA.md).
    **Convert To Blueprint** (1.32, Plan tab): a city laid out from a grid, curves or a GeoJSON file becomes a Blueprint.
    The plan's streets, footprints and zone areas are frozen into the node (`authored["site"]["plan"]`) and Plan
    switches to *Blueprint*: every building and street keeps its id, position, height and zone, old locks and edits
@@ -223,7 +223,7 @@ The shot starts with the city's existing driving placements and stock or deploye
    Districts, Roads, Lakes & Parks, Buildings, Cameras, Assets, Dress, Lookdev and Publish work. The source file is not
    read again. Plan back to Street Grid / GIS File brings the original layout back (Blueprint edits made since, such as roads, lakes and building edits, stay in the node and keep applying).
    One undo step. A lake or park added afterwards removes the buildings it overlaps, as a drawn road does. Demo:
-   `h22/metropolaris_convert.hip`.
+   `h22/Dotonbori/metropolaris_convert.hip`.
 2b. **Districts** (zoning, on by default for new nodes): every ground cell becomes one area type, colour-coded on
    the ground and on placeholder buildings. Automatic rings run skyscraper core > commercial > residential >
    suburban > farm, broken up by *Irregularity*, with scattered parks and clustered industry. Tune *Skyscraper
@@ -508,7 +508,7 @@ what they painted keeps building, and `authored_paint_style` / `authored_sculpt`
   record (`model` + `fit: keep`), so Edit Building's move, turn and scale still apply on top, Reset clears it, and
   Deploy Match and Refill never overwrite it. A file that is gone keeps the box (the prompt says so). Works on any
   plan, in the perspective viewport (the drag starts the Interactive Mode if it is not on). Demo:
-  `h22/metropolaris_direct.hip`.
+  `h22/Library/metropolaris_direct.hip`.
   GIS / GeoJSON footprints are buildings like any other: the Blueprint map draws them and every tool reaches them.
 - **A Architecture Paint** (1.17): drag to paint an architectural style, one of the *Region* presets (*Paint Style*,
   1 - 5 chooses it); Ctrl + drag erases back to the node's *Region*. A building whose lot centre is painted takes that
@@ -571,7 +571,7 @@ dict(authored=text))`, with `authored_paint_zone`, `authored_paint_height`, `aut
   scale bar are gone.
 
 ## HUD, big maps and textured streets (1.35)
-Demo `h22/metropolaris_markings.hip`.
+Demo `h22/Streets/metropolaris_markings.hip`.
 
 - **Interactive HUD.** One overlay replaces the old text block: a rail of the thirteen tools (the active one lit), the active
   tool's name, a card with its settings and one-line hint, the edit counter, and an *i* button that folds the key hints. Shift+F9
@@ -592,7 +592,7 @@ Demo `h22/metropolaris_markings.hip`.
   cracks it. The viewport uses lightweight proxy stripes. Karma shades the detailed paint.
 
 ## Key Zones (1.39)
-Demo `h22/metropolaris_keyzones.hip`. A Key Zone is a place you dress at high detail: you pick the area, give it dressing layers of Library
+Demo `h22/Dressing/metropolaris_keyzones.hip`. A Key Zone is a place you dress at high detail: you pick the area, give it dressing layers of Library
 assets (and ground decals), and the zone keeps them apart from the city's own street dressing.
 
 - **Section Key Zones** (before Vegetation & Parks): **Zones** (Add Zone, the list of zones, each with On, Type, Detail, Overlap, Priority,
@@ -694,7 +694,7 @@ assets (and ground decals), and the zone keeps them apart from the city's own st
 - **Ads, Signs & Panels** (Dressing tab): the share of shop and facade signs kept, 0 to 1. A lower value only removes signs.
 - **Asset Library.** An asset has one category (a district name, Street Dressing or Other) and one type. Each row has dropdown cells for
   both; choose one and it applies to every selected row. New category... / New type... add a label to this Library. The Move menu is gone.
-- Demo: `h22/metropolaris_variation.hip`.
+- Demo: `h22/Plan/metropolaris_variation.hip`.
 
 ## Rule presets
 
@@ -822,7 +822,7 @@ one to select it, drag to move, **X** to remove. **Karma**: every layer's volume
 `atmo_<layer>` (Global Atmosphere `atmo_global`), and the render settings get AOVs `atmosphere` (all of it) and one per
 layer (`atmo_smoke`, ...), on Karma CPU and XPU; Animate writes `vel` and turns velocity blur on. A **shot publish**
 (Blueprint 13 Publish) copies the shot's cached `.vdb` files into the version and asks to save stale or unsaved
-layers first; city and district publishes leave the layers out. Demo: `h22/metropolaris_atmosphere.hip`
+layers first; city and district publishes leave the layers out. Demo: `h22/Look_Publish/metropolaris_atmosphere.hip`
 .
 
 Headless 3 km central plan, parcels and facades: flat 2.5 s cold / 1.3 s look edit; 45 m relief with water 2.8 s / 2.0 s.
@@ -924,7 +924,7 @@ Asset Library* off and use a shared *Tagged Folder Or CSV* for the same city eve
 the panel saves the library. Pure API: `load_tagged(tagged_entries(library_json, path))` returns the bank entries
 and `street_lib` for `build()`.
 
-Demo: `h22/metropolaris_tags.hip`: a 1.6 km zoned city with no Bank rows, *From The
+Demo: `h22/Library/metropolaris_tags.hip`: a 1.6 km zoned city with no Bank rows, *From The
 Asset Library* off and *Tagged Folder Or CSV* = `$HIP/assets/tagged/index.csv`. The CSV lists stylised street assets
 made by the script in `assets/tagged/` (Trees/, Vehicles/, People/, Street/, Props/: empty tags, so the folder and
 file names decide) and the repo's buildings with explicit tags (skyscraper, office, commercial, residential, house,
@@ -962,7 +962,7 @@ With zoning off, only *Any*-district rows serve, by placeholder family (Tower, S
 LOD system like library models. Suburban, industrial and farm districts, which never take Model Library buildings, take
 bank models.
 
-Demo: `h22/metropolaris_bank.hip`. It exports houses and sheds with the Building
+Demo: `h22/Library/metropolaris_bank.hip`. It exports houses and sheds with the Building
 HDA into `buildings/houses` and `buildings/industry`, then gives each district its own rows. Of 546 buildings, 447 come
 from the bank; farms keep placeholder barns. Pure API: `m.load_bank([dict(file=..., zone="suburban", type="house",
 weight=1)])`, passed to `build()` as `P["bank"]`.
@@ -1027,7 +1027,7 @@ The Performance read-out ends with
 
 ![Hero, LOD 1 (50%), LOD 2 (20%), stacked-box proxy](images/lod_levels.jpg)
 
-Demo: `h22/metropolaris_lod.hip`. Library buildings switch level by distance from
+Demo: `h22/Library/metropolaris_lod.hip`. Library buildings switch level by distance from
 the Street camera: LOD 1 at 300 m, LOD 2 at 450 m, Proxy at 580 m. Watch the change from the Skyline camera.
 
 Limits:

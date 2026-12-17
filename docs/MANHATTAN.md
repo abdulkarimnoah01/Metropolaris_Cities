@@ -1,6 +1,6 @@
 # Manhattan Live
 
-1. Install the release, then open [the Houdini 22 scene](../h22/metropolaris_manhattan_live_v004.hip). Keep the surrounding folders together. Allow the first cook to build the model levels and shot caches.
+1. Install the release, then open [the Houdini 22 scene](../h22/Manhattan/Live/metropolaris_manhattan_live_v004.hip). Keep the surrounding folders together. Allow the first cook to build the model levels and shot caches.
 2. In Solaris, select **/World/Cameras/Fifth_34th** or **/World/Cameras/Crosswalk** and play frames 1–240 at 24 fps. Frame 97 is a useful still. The Karma render settings use Fifth_34th. Restore the hidden cam_frame expression to $FF for animated camera LOD.
 3. Use default and proxy purposes in the viewport. Use default and render in Karma for worn markings, wet asphalt, beveled concrete, curb blocks, tactile plates and grates. The portable scene uses the included generated buildings and animated pedestrian proxies. You can assign a local [Electra library](CROWDS.md).
 
@@ -10,7 +10,7 @@ The full plan has 19,165 buildings. Traffic and pedestrians concentrate around F
 
 The detail camera controls street scatter. The camera on the Performance tab controls building levels. Moving the shot to another district also requires shifting the crowd demand circles and the paving bounds. City uses Focus Area centered at X 95 and Z 0 with width 360 and depth 340 metres. Move the center under Roads / Streets to follow the shot. The City rebuilds the paving when the local roads change.
 
-To rebuild in a checkout, run `hython tools/build_midtown.py --out=h22/my_midtown.hip`.
+To rebuild in a checkout, run `hython tools/build_midtown.py --out=h22/Manhattan/Live/my_midtown.hip`.
 
 ## Earlier aerial benchmark · 21,263 buildings
 
@@ -18,7 +18,7 @@ Two scenes make the same city, from the same plan, with the Metropolaris city HD
 
 | Scene | Buildings | Needs |
 |---|---|---|
-| [`h22/metropolaris_manhattan.hip`](../h22/metropolaris_manhattan.hip) | 21,263 lots drawn from the 36 pre-war Manhattan buildings of [`buildings/manhattan`](../buildings/manhattan), made with the Metropolaris Building HDA | nothing: it is in this repository |
+| [`h22/Manhattan/Overview/metropolaris_manhattan.hip`](../h22/Manhattan/Overview/metropolaris_manhattan.hip) | 21,263 lots drawn from the 36 pre-war Manhattan buildings of [`buildings/manhattan`](../buildings/manhattan), made with the Metropolaris Building HDA | nothing: it is in this repository |
 | the kit scene, built by you (below) | the same lots drawn from the 96 assemblies of the KitBash3D Manhattan kit, the 36 buildings for the lots the kit does not fit, the Empire State Building and six more landmarks at their real sites | your own copy of the kit |
 
 The picture at the top of the [README](../README.md) is the kit scene. The KitBash3D kit is a paid asset and is not part of
@@ -118,11 +118,11 @@ Metropolaris Building node in `/obj`, set Width, Depth, Floors, Style, Wall Colo
 ## 4. The scene
 
 ```
-hython tools/build_manhattan.py --out=h22/metropolaris_manhattan_kit.hip
+hython tools/build_manhattan.py --out=h22/Manhattan/Overview/metropolaris_manhattan_kit.hip
 ```
 
-(`--out` is required and the file must not exist). Keep the HIP in `h22/`: its paths read `$HIP/../fixtures` and
-`$HIP/../buildings`, and Houdini finds the HDAs through the package (see the README, *Install*). Add `--nokit` to build
+(`--out` is required and the file must not exist). Keep the HIP in a folder of `h22/Manhattan/`: its paths read `$HIP/../../../fixtures` and
+`$HIP/../../../buildings`, and Houdini finds the HDAs through the package (see the README, *Install*). Add `--nokit` to build
 the scene of this repository from the generated buildings only (no Asset Library rows needed). For Houdini 20.5 run it
 with 20.5's `hython` and `METROPOLARIS_OTLS_DIR=<this folder>/h20.5/otls`. It cooks the city once (the first time it also
 generates the LOD files, about 10 minutes with the kit, 2.5 minutes without), prints a census and saves.
@@ -136,9 +136,9 @@ The city node's settings, so you can set them by hand on any city node:
 
 | Tab | Parameter | Value | Why |
 |---|---|---|---|
-| Plan | Plan / GIS File | None / `$HIP/../fixtures/manhattan.geojson` | the plan from step 1 |
+| Plan | Plan / GIS File | None / `$HIP/../../../fixtures/manhattan.geojson` | the plan from step 1 |
 | Asset Library & Bank | Building Bank | one row per Skyscraper / Commercial / Residential kit asset (select them in the Asset Library, *Add to Bank*: the category sets the District) | the kit wins every lot it fits |
-| Asset Library & Bank | Model Library | `$HIP/../buildings/manhattan`, Library Kits empty | the Building HDA buildings take the lots no kit model fits |
+| Asset Library & Bank | Model Library | `$HIP/../../../buildings/manhattan`, Library Kits empty | the Building HDA buildings take the lots no kit model fits |
 | Asset Library & Bank | Max Triangles | 2,000,000 | kit models are up to 1.5M triangles |
 | Asset Library & Bank | Fill Unfitted Lots | on | anything still unfitted gets the closest-proportioned model, stretched: no placeholder boxes |
 | Asset Library & Bank | Plinth Margin | 4 | the kit models 3-6 m of sidewalk around each building; the building itself then fills its lot |

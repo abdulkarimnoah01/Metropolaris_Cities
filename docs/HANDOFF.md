@@ -1,6 +1,6 @@
 # Metropolaris 1.59 · Street and traffic lighting · Houdini 22 · 17 December 2026
 
-Open **launchers/Open Lighting Demo.cmd**. [Lighting v001](../h22/metropolaris_lighting_v001.hip) is the grid city at Night with Standard traffic; render the Street camera with Karma. See the [controls](REFERENCE.md#street-and-traffic-lighting-159).
+Open **launchers/Open Lighting Demo.cmd**. [Lighting v001](../h22/Look_Publish/metropolaris_lighting_v001.hip) is the grid city at Night with Standard traffic; render the Street camera with Karma. See the [controls](REFERENCE.md#street-and-traffic-lighting-159).
 
 - `src/lighting.py` is embedded in City after `signals.py` and runs in the `lighting` node after `traffic_signals`. It reads only `lamp_*`, `sig_*`, the Light menu and `look_on`; `cook()` skips those prefixes. One SphereLight per StreetLights prototype lights every lamp of that model (Karma CPU and XPU, docs/DECISIONS.md); the bulb glow is `<root>/Looks/lamp_bulb`, bound only to the lamp heads (the car lenses keep `<root>/Looks/lamp`). The light is named `mp_Lamp` so a kit child named Lamp survives. `cook_signals` still reads Lens Emission and Light Spill; `lighting` applies the colour gains and the spill cone on top.
 - The Lookdev Section HUD (`lookdev_hud_state`, `lookdev_do` in `src/section_huds.py`, `_build_lookdev` in `src/section_hud_overlay.py`) writes only Lookdev > Lighting and the Light menu.
@@ -9,7 +9,7 @@ Open **launchers/Open Lighting Demo.cmd**. [Lighting v001](../h22/metropolaris_l
 ## 1.58 · Signals
 
 
-Open **launchers/Open Signals Demo.cmd** (it opens the demo from the folder above it). The launcher sets the Houdini search path for this process only. [Signals v002](../h22/metropolaris_signals_v002.hip) includes 86 drivers, 80 pedestrians and 36 heads. Display Review_Cameras and choose /World/Cameras/Sign or /World/Cameras/Head. Frames 1, 73, 121 and 289 show green, amber, red and green again. See the [controls and Plan changes](REFERENCE.md#signals-and-street-names).
+Open **launchers/Open Signals Demo.cmd** (it opens the demo from the folder above it). The launcher sets the Houdini search path for this process only. [Signals v002](../h22/Traffic_Crowds/metropolaris_signals_v002.hip) includes 86 drivers, 80 pedestrians and 36 heads. Display Review_Cameras and choose /World/Cameras/Sign or /World/Cameras/Head. Frames 1, 73, 121 and 289 show green, amber, red and green again. See the [controls and Plan changes](REFERENCE.md#signals-and-street-names).
 
 - The 1.58 release includes City and Building, the Signals demo, the launcher and the complete runtime signal asset. Building generation is unchanged. The original working file and its geometry layer are unnecessary at runtime.
 - `tools/prepare_signals.py` takes the original asset folder in hython. It builds four reusable parts, a look layer and 16 maps in assets/traffic. Keep these with the HDAs. Build the City from tools/build_metropolaris.py and use tools/make_signal_demo.py with an unused HIP path and the checkout on HOUDINI_PATH. Manual library installs can record an absolute path in the HIP.
@@ -71,8 +71,9 @@ The Traffic LOP sits after atmosphere and before overrides. `src/traffic.py` is 
 ## 2. Setup and validation
 
 Use the H22 installer or point HOUDINI_PATH at this checkout for the current process. Use one copy at a time.
-Public scenes use sibling folders through `$HIP/../`. For additional scenes using `$HIP/<folder>`,
-run `powershell -File tools/link_h22.ps1` once in the checkout. Keep generated caches local.
+Public scenes sit in topic folders of `h22/` and reach the sibling folders through `$HIP/../../` (`$HIP/../../../` in case-study
+folders such as `h22/Manhattan/Live`); `tools/move_scene.py` moves a scene and shifts those paths. For additional scenes using
+`$HIP/<folder>`, run `powershell -File tools/link_h22.ps1` once in the checkout. Keep generated caches local.
 Use Houdini 22.0.368 for the checks below. Open the Manhattan Live scene in H22.
 
 ```powershell

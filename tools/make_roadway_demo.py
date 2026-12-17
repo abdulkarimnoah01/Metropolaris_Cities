@@ -5,7 +5,7 @@ import sys
 import hou
 
 root = Path(__file__).resolve().parents[1]
-output = Path(sys.argv[1]) if len(sys.argv)>1 else root/"h22/metropolaris_roadways_v001.hip"
+output = Path(sys.argv[1]) if len(sys.argv)>1 else root/"h22/Streets/metropolaris_roadways_v001.hip"
 if hou.isUIAvailable() or output.exists():
     raise RuntimeError("Use a fresh hython process and an unused output HIP path.")
 hou.hda.installFile((root/"otls/metropolaris_city_1.57.hda").as_posix(),

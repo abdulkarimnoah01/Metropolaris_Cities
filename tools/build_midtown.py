@@ -1,14 +1,15 @@
 """H22 hython build_midtown.py [--source=scene.hip] [--out=new.hip] [--library=...]"""
-import sys,time
+import os,sys,time
 from pathlib import Path
 import hou
 from pxr import UsdGeom
 import numpy as np
 root=Path(__file__).resolve().parents[1]
 args=dict(a[2:].split('=',1) for a in sys.argv[1:])
-out=Path(args.get('out',root/'h22/metropolaris_manhattan_live_v004.hip')).resolve()
+out=Path(args.get('out',root/'h22/Manhattan/Live/metropolaris_manhattan_live_v004.hip')).resolve()
 if out.exists():
     raise SystemExit('Choose an unused output name')
+UP='$HIP/'+os.path.relpath(root,out.parent).replace('\\','/')  # the checkout root from the scene's folder
 hou.setUpdateMode(hou.updateMode.Manual)
 hou.hda.installFile((root/'otls/metropolaris_city_1.46.hda').as_posix(),change_oplibraries_file=False,force_use_assets=True)
 if 'source' in args:
@@ -22,10 +23,10 @@ else:
     hou.hipFile.setName(out.as_posix())
     net=hou.node('/stage')
     city=net.createNode('metropolaris::city::1.46','Metropolaris')
-    city.setParms(dict(plan_source='none',gis_file='$HIP/../fixtures/manhattan.geojson',zone_mode='painted',
+    city.setParms(dict(plan_source='none',gis_file=UP+'/fixtures/manhattan.geojson',zone_mode='painted',
         region='generic',lot_frontage=42,lot_depth=55,max_height=300,min_height=12,
         library_max_tris=2000000,library_detail='full',tags_on=0,zone_tint=0,lib_fill=1,
-        lot_cover=1,parcel_fill=1,park_density=20,library_csv='$HIP/../buildings/manhattan',library_kits='',
+        lot_cover=1,parcel_fill=1,park_density=20,library_csv=UP+'/buildings/manhattan',library_kits='',
         tile_size=500,lod_dir='$HIP/cache/lod',lay_water=0,look='day'))
     city.parmTuple('zone_cell').set((60,60))
     final=water=city.createOutputNode('cube','harbor_water')

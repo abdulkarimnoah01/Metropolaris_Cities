@@ -10,5 +10,5 @@ if not exist "%APP%" (
     pause
     exit /b 1
 )
-start "" "%APP%" "%CD%\h22\metropolaris_lighting_v001.hip"
+start "" "%APP%" "%CD%\h22\Look_Publish\metropolaris_lighting_v001.hip"
 popd

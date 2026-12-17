@@ -9,7 +9,8 @@ Read [docs/STATUS.md](docs/STATUS.md) first (versions, who works where, open ite
    agent names in commits, tags, release notes, README, CHANGELOG, LICENSE or package metadata.
 2. **Ask the owner before anything leaves this PC:** push, tag, release, new repositories, issues or comments.
 3. **Released files are immutable.** Released HDAs and `*_v###.hip` files are never rebuilt or overwritten; after
-   release N every change goes into N+1 files.
+   release N every change goes into N+1 files. One exception (owner, 2026-12-17): moving a released `*_v###.hip` to another
+   folder may shift its `$HIP/../` path text with `tools/move_scene.py`; no other byte changes.
 4. **One trunk.** Code changes happen in this checkout only; claim your work in docs/STATUS.md first and never edit
    files another agent has claimed.
 5. **Edit `src/` and the builders, then rebuild.** Never hand-edit an HDA.
@@ -21,6 +22,8 @@ Read [docs/STATUS.md](docs/STATUS.md) first (versions, who works where, open ite
 - This public checkout (repo `abdulkarimnoah01/Metropolaris_Cities`, branch `main`; the archived `metropolaris-city` repo
   is its predecessor and the owner's local folder keeps that name) is the only code trunk: `src/`, `otls/`, `tests/`,
   `tools/`, product docs and public demos change here and nowhere else.
+- Demo scenes live in `h22/<Topic>/` (case studies such as `h22/Manhattan/` one level deeper, one folder per scene group).
+  Save a new scene in the folder of its topic and list it in `h22/README.md`; `tests/validate_demo_layout.py` checks both.
 - The private master checkout holds only what cannot go public: private and production scenes, KitBash-dependent
   demos, HDAs 1.0 to 1.32, old plans and caches. Never develop code there. Keep workstation paths out of this repo.
 - Before starting, add a line under "In progress" in docs/STATUS.md: agent, files or area, version, date. Remove it

@@ -2,7 +2,7 @@
 
 ![Midtown aerial with the Empire State Building, the KitBash3D scene](images/manhattan_hero.webp)
 
-The numbers below are for the kit scene (the picture). [`h22/metropolaris_manhattan.hip`](../h22/metropolaris_manhattan.hip)
+The numbers below are for the kit scene (the picture). [`h22/Manhattan/Overview/metropolaris_manhattan.hip`](../h22/Manhattan/Overview/metropolaris_manhattan.hip)
 is the same plan with generated buildings instead of the kit: 21,263 buildings, 0 placeholders, 7 landmark sites, 93,315 park
 trees, 1.4 M triangles in the viewport, 37 M in a render, a cold cook of 154 s (it writes the LOD files) in Houdini 22.0.368.
 
@@ -118,7 +118,7 @@ textures (paid asset), the generated LOD files, or the OpenStreetMap cache.
    were packed with `hython tools/pack_textures.py` (2048 px, same names, 830 MB), unzip `Manhattan_Textures_2K.zip` into
    the kit's `USDs` folder; the materials are unchanged, only the resolution is half.
 3. Set `MANHATTAN_KIT` to the kit folder and run steps 1 to 4 of [MANHATTAN.md](MANHATTAN.md) once; the last one is
-   `hython tools/build_manhattan.py --out=h22/metropolaris_manhattan_kit.hip` (defaults: `--sizes=4,1,.12 --pcts=25,12`, merge on).
+   `hython tools/build_manhattan.py --out=h22/Manhattan/Overview/metropolaris_manhattan_kit.hip` (defaults: `--sizes=4,1,.12 --pcts=25,12`, merge on).
    For 20.5 use 20.5's hython, `METROPOLARIS_OTLS_DIR=<folder>/h20.5/otls` and `--out=h20.5/<file>.hip`.
 4. The first cook writes the LOD files into `$HIP/cache/lod`: about 10 minutes on H22 (the 20.5 scene did it in 12
    minutes), once per Houdini version. Afterwards the cook is about 30 s.

@@ -4,10 +4,15 @@ from pathlib import Path
 
 def write_public_demo(source, destination, version="1.58", node="Signals"):
     """Edit metadata records of a Houdini ASCII-header CPIO archive into an unused HIP. 1.59: any City version and demo node."""
-    LIB = b"$HIP/../otls/metropolaris_city_%s.hda" % version.encode("ascii")
+    dest = Path(destination)
+    try:  # folders between the checkout root and the scene: $HIP/.. reaches the root from there
+        up = len(dest.resolve().parent.relative_to(Path(__file__).resolve().parents[1]).parts)
+    except ValueError:
+        up = 1
+    UP = b"$HIP" + b"/.." * up
+    LIB = UP + b"/otls/metropolaris_city_%s.hda" % version.encode("ascii")
     TYPES = tuple(b"metropolaris::%s::%s" % (kind, version.encode("ascii")) for kind in (b"Sop/atmolayer", b"Lop/city"))
     PREFS = b"".join(kind + b" " + LIB + b"\n" for kind in TYPES)
-    dest = Path(destination)
     raw = Path(source).read_bytes()
     offset = 0
     result = bytearray()
@@ -27,7 +32,7 @@ def write_public_demo(source, destination, version="1.58", node="Signals"):
             keep = {b"ACTIVETAKE", b"E", b"EYE", b"PI", b"_HIP_SAVEPLATFORM", b"_HIP_SAVETIME",
                     b"_HIP_SAVEVERSION", b"status"}
             lines = [line for line in value.splitlines() if line.startswith(b"set -g ") and line.split()[2] in keep]
-            lines.extend([b"set -g HIPNAME = '" + dest.stem.encode("ascii") + b"'", b'set -g JOB = "$HIP/.."'])
+            lines.extend([b"set -g HIPNAME = '" + dest.stem.encode("ascii") + b"'", b'set -g JOB = "' + UP + b'"'])
             value = b"\n".join(lines) + b"\n"
         elif name == b".OPlibraries":
             value = LIB + b"\n"

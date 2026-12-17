@@ -1,8 +1,8 @@
 """Manhattan demo (refuses to overwrite). Run with hython after tools/manhattan_plan.py (fixtures/manhattan.geojson) and
 tools/manhattan_library.py (the kit in the Asset Library):
 
-    hython tools/build_manhattan.py --out=h22/metropolaris_manhattan.hip --nokit     (the scene in h22/, no kit needed)
-    hython tools/build_manhattan.py --out=h22/metropolaris_manhattan_kit.hip [--lod=0] [--cam=Midtown_Aerial] [--merge=0]
+    hython tools/build_manhattan.py --out=h22/Manhattan/Overview/metropolaris_manhattan.hip --nokit     (the scene in h22/Manhattan/Overview/, no kit needed)
+    hython tools/build_manhattan.py --out=h22/Manhattan/Overview/metropolaris_manhattan_kit.hip [--lod=0] [--cam=Midtown_Aerial] [--merge=0]
         [--proxy=boxes|reduce|off] [--pct=P] [--cull=1] [--sizes=4,1,.12] [--behind=keep|reduce|hide] [--pcts=25,12] [--lots=WxD] [--maxh=M] [--scratch]
 
 Houdini 20.5: run it with 20.5's hython and METROPOLARIS_OTLS_DIR=<this folder>/h20.5/otls, and --out=h20.5/<file>.hip
