@@ -51,3 +51,46 @@ assert counts() == before, (counts(), before)
 n.parm("sig_red").set(1.)
 n.parm("traffic_glow").set(6.)
 print("OK lighting parameters in Lookdev > Lighting, lighting edits never recook the city")
+
+
+# ----- Task 2: the lighting stage and the lamp lights
+for merge in (0, 1):
+    n.parm("merge_on").set(merge)
+    s = stage()
+    protos = m.lamp_prototypes(s, root)
+    assert protos and all(str(p.GetPath()).startswith(root + ("/Merged/" if merge else "/Tiles/")) for p in protos), merge
+    lamps = [p.GetChild("Lamp") for p in protos]
+    assert all(l and l.IsA(UsdLux.SphereLight) and l.IsActive() for l in lamps), merge
+    assert len({str(p.GetPath()) for p in protos}) == len(protos)
+lamp = UsdLux.SphereLight(lamps[0])
+assert abs(lamp.GetIntensityAttr().Get() - m.LAMP_BASE * 2.) < 1e-3  # lamp_intensity 2 from Task 1
+assert lamps[0].GetAttribute("mp:role").Get() == "street" and lamps[0].GetAttribute("mp:fixture").Get() == str(protos[0].GetPath())
+pt = m.bulb_point(s, protos[0])
+assert abs(pt[0] - 1.625) < .01 and abs(pt[1] - 7.57) < .01 and abs(pt[2]) < .01, pt  # built-in head: x 1.3-1.95, y 7.62
+n.setParms(dict(lamp_temp=2850, lamp_spread=80, lamp_softness=.35, lamp_exposure=1.5))
+s = stage()
+L = s.GetPrimAtPath(lamps[0].GetPath())
+assert L.GetAttribute("inputs:colorTemperature").Get() == 2850 and L.GetAttribute("inputs:exposure").Get() == 1.5
+assert abs(L.GetAttribute("inputs:shaping:cone:angle").Get() - 40) < 1e-4
+assert abs(L.GetAttribute("inputs:shaping:cone:softness").Get() - .35) < 1e-4
+glow = lambda: s.GetAttributeAtPath(root + "/Looks/lamp/surface.inputs:emission").Get()
+assert glow() == m.LAMP_GLOW, glow()
+for look, when, lit in (("day", "auto", False), ("dusk", "auto", True), ("clay", "auto", False), ("day", "always", True),
+                        ("night", "never", False)):
+    n.setParms(dict(look=look, lamp_when=when))
+    s = stage()
+    assert s.GetPrimAtPath(lamps[0].GetPath()).IsActive() == lit and (glow() > 0) == lit, (look, when)
+n.setParms(dict(look="night", lamp_when="auto", look_on=0))
+s = stage()
+assert not s.GetPrimAtPath(lamps[0].GetPath()).IsActive()
+n.parm("look_on").set(1)
+k = Usd.Stage.CreateInMemory()  # a kit lamp: an instanceable referenced prototype still gets a rendered light
+pi = UsdGeom.PointInstancer.Define(k, "/World/City/Tiles/T/Dressing/StreetLights")
+proto = k.DefinePrim("/World/City/Tiles/T/Dressing/StreetLights/Prototypes/kit")
+UsdGeom.Cube.Define(k, "/Src/pole").CreateSizeAttr(1.)
+proto.GetReferences().AddInternalReference("/Src")
+proto.SetInstanceable(True)
+pi.CreatePrototypesRel().SetTargets([proto.GetPath()])
+assert m.author_lamps(k, "/World/City", m.light_parms(n)) == 1
+assert not proto.IsInstanceable() and proto.GetChild("Lamp").IsA(UsdLux.SphereLight)
+print("OK lamp lights in every StreetLights prototype, Lit follows the Light menu, kit prototypes lit")

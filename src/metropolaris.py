@@ -14070,3 +14070,4 @@ else:
     exec(compile(_RWPath(__file__).with_name("roadways.py").read_text(encoding="utf8"), "roadways.py", "exec"))
     exec(compile(_RWPath(__file__).with_name("traffic.py").read_text(encoding="utf8"), "traffic.py", "exec"))
     exec(compile(_RWPath(__file__).with_name("signals.py").read_text(encoding="utf8"), "signals.py", "exec"))
+    exec(compile(_RWPath(__file__).with_name("lighting.py").read_text(encoding="utf8"), "lighting.py", "exec"))
