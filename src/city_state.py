@@ -25,24 +25,24 @@ except ImportError:
 STATE_NAME = "metropolaris_city"  # replaced by the HDA's DefaultState (one name per version) in createViewerStateTemplate
 STRICT = False  # the tests set it: errors are raised instead of shown in the viewer
 MODES = ("inspect", "zone", "height", "demolish", "lock", "road", "density", "district", "regen", "stamp", "style",
-         "override", "sculpt", "edit", "emitter", "rail", "veg", "kz", "traffic", "crowds")  # append only; 1.37 rail: the Railway tool; veg: Vegetation; 1.39 kz: Key Zone
+         "override", "sculpt", "edit", "emitter", "rail", "veg", "kz", "traffic", "crowds", "lookdev")  # append only; 1.59 lookdev; 1.37 rail: the Railway tool; veg: Vegetation; 1.39 kz: Key Zone
 RETIRED = ("style", "sculpt")  # 1.26: off the tool menu and keys; kept in MODES so the code paths and old data stay valid
 LIVE = tuple(md for md in MODES if md not in RETIRED)  # the tools of the menu, the keys and the HUD
 LABELS = {"inspect": "Inspect", "zone": "Zoning Mode", "height": "Height Paint", "demolish": "Demolish", "lock": "Lock",
           "road": "Road Draw", "density": "Density Paint", "district": "District Paint", "regen": "Regional Regenerate",
           "stamp": "Building Stamp", "style": "Architecture Paint", "override": "Override", "sculpt": "Terrain Sculpt",
-          "edit": "Edit Building", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic", "crowds": "Crowds"}
+          "edit": "Edit Building", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic", "crowds": "Crowds", "lookdev": "Lookdev"}
 RAIL = ("inspect", "zone", "district", "density", "road", "height", "edit", "override", "stamp", "lock", "demolish", "regen", "emitter", "rail",
-        "veg", "kz", "traffic", "crowds")
+        "veg", "kz", "traffic", "crowds", "lookdev")
 RAIL_LABELS = {"inspect": "Inspect", "zone": "Zoning", "district": "Districts", "density": "Density", "road": "Road", "height": "Height",
                 "edit": "Building", "override": "Override", "stamp": "Stamp", "lock": "Lock", "demolish": "Demolish",
-                "regen": "Regenerate", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic", "crowds": "Crowds"}
+                "regen": "Regenerate", "emitter": "Emitter", "rail": "Railway", "veg": "Vegetation", "kz": "Key Zone", "traffic": "Traffic", "crowds": "Crowds", "lookdev": "Lookdev"}
 # Keep the HDA menu tokens and integer offsets intact for scene migrations.
 PLAN_RAIL = ("inspect","zone","road","edit","stamp","demolish","rail")
 LABELS.update(inspect="Inspect / Select", zone="Zoning", road="Roads", edit="Buildings",
               stamp="Place", rail="Railways")
 RAIL_LABELS.update({md:LABELS[md] for md in PLAN_RAIL})
-KEYS = dict(zip(PLAN_RAIL, "QWERTYU"), emitter="D", veg="G", kz="K", traffic="J", crowds="C")
+KEYS = dict(zip(PLAN_RAIL, "QWERTYU"), emitter="D", veg="G", kz="K", traffic="J", crowds="C", lookdev="L")
 # Unambiguous older bindings still work inside Edit Mode.
 ALIASES = dict(i="override", p="lock", s="regen", a="demolish", f="rail", o="stamp")
 OPTION_KEYS = {f"option_{number}": str(number) for number in range(1, 10)}
@@ -55,7 +55,7 @@ VIEW_COMMAND_KEYS = {"h.pane.gview.state." + command: key for command, key in
 COMMAND_LABELS = {"toggle_edit": "Toggle Edit Mode", "toggle_hud": "Toggle HUD"}
 HOTKEYS = {"toggle_edit": "F6", "toggle_hud": "Shift+F9"}
 # These tools are displayed by their own HUD sections.
-SECTION_MODES = ("emitter", "veg", "kz", "traffic", "crowds")
+SECTION_MODES = ("emitter", "veg", "kz", "traffic", "crowds", "lookdev")
 EDIT_ACTIONS.update(ALIASES)
 EDIT_KEYS = ("zones", "districts", "density", "height", "styles", "reseed", "ground", "stamps", "overrides", "demolished", "locked",
              "roads", "roads_removed", "edit", "removed")  # the authored lists the HUD's edit counter adds up
@@ -67,7 +67,7 @@ BRUSH = ("zone", "height", "density", "regen", "style", "sculpt")  # the modes w
 STYLE_COLORS = {"generic": (.75, .75, .78), "manhattan": (.75, .35, .2), "tokyo": (.2, .85, .95), "paris": (.95, .85, .55),
                 "gulf": (1.0, .7, .1)}
 POINTS = ("road", "rail")  # the modes that place points (snapping, Enter, Backspace, Esc)
-HINTS = {"crowds": [("Direct pedestrians from the Crowds panel", "click")], "traffic": [("Choose the traffic simulation in the HUD", "click")], "inspect": [("Building details in the HUD", "hover"), ("Select the building", "LMB")],
+HINTS = {"lookdev": [("Light the lamps and signals from the Lookdev HUD", "click")], "crowds": [("Direct pedestrians from the Crowds panel", "click")], "traffic": [("Choose the traffic simulation in the HUD", "click")], "inspect": [("Building details in the HUD", "hover"), ("Select the building", "LMB")],
          "zone": [("Paint the zone", "LMB drag"), ("Erase back to the procedural zone", "Ctrl LMB drag"), ("Choose the zone", "1-7")],
          "height": [("Raise", "LMB drag"), ("Lower", "Ctrl LMB drag"), ("Reset to the generated height", "Shift LMB drag")],
          "demolish": [("Demolish a building, light, tree, car, person or furniture (again: restore)", "LMB click or drag")],
@@ -719,6 +719,8 @@ class CityState(object):
                                     fill=n.parm("crowd_fill").evalAsString(), density=n.evalParm("crowd_density"),
                                     people=(n.cachedUserData("crowd_info") or {}).get("count")),
                      "status": "CROWDS    /    %s    |    Frames %s - %s" % (mode.upper(), n.evalParm("traffic_start"), n.evalParm("traffic_end"))}
+        elif sec == "lookdev":
+            model = lookdev_hud_state(n)
         elif sec == "traffic":
             mode = n.parm("traffic_mode").evalAsString()
             model = {"bar": [{"tool": t, "label": t.title(), "active": t == mode} for t in ("off", "lite", "standard")],
@@ -781,6 +783,8 @@ class CityState(object):
             return ""
         if sec == "vegetation":
             return self._veg_do(act, **kw)
+        if sec == "lookdev":
+            return lookdev_do(n, act, **kw)
         if sec == "crowds" and act == "tool":
             t = kw["tool"]
             if t == "agents":

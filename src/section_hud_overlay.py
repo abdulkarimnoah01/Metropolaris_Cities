@@ -141,7 +141,7 @@ if QtCore is not None:
                     child.show()  # children added to a shown frame stay hidden, and a layout leaves hidden ones out of its size
             picker = bool(m.get("picker"))
             self.bar.setVisible(self.shown and bool(m.get("bar")))
-            self.inspector.setVisible(self.shown and bool(m.get("zone") or m.get("veg") or m.get("crowds")) and not picker)
+            self.inspector.setVisible(self.shown and bool(m.get("zone") or m.get("veg") or m.get("crowds") or m.get("lookdev")) and not picker)
             self.picker.setVisible(self.shown and picker)
             self.status.setVisible(self.shown and bool(m.get("status")))
 
@@ -177,7 +177,7 @@ if QtCore is not None:
         def _build_inspector(self, model):
             self._clear(self.inspector)
             self.inspector.layout().setContentsMargins(14,12,14,12)
-            if model.get("crowds") or model.get("veg") or model.get("zone"):
+            if model.get("crowds") or model.get("veg") or model.get("zone") or model.get("lookdev"):
                 header = self._line(self.inspector.layout())
                 glyph = QtWidgets.QLabel()
                 glyph.setPixmap(hud_icon(self.section, ACCENT))
@@ -250,6 +250,8 @@ if QtCore is not None:
                 action(row, "graph", "Walk Network", c["graph"])
                 action(row, "clear_zones", "Clear")
                 return
+            if model.get("lookdev"):
+                return self._build_lookdev(model["lookdev"])
             if model.get("veg"):
                 return self._build_veg_inspector(model["veg"])
             z = model.get("zone")
@@ -280,6 +282,63 @@ if QtCore is not None:
             add.clicked.connect(lambda checked=False: self.on_action("layer_add"))
             lay.addWidget(add)
             self.add_layer = add
+
+        def _build_lookdev(self, L):
+            """1.59: Street Lamps and Traffic Signals. A value commits when its box loses focus or on Enter (one cook per edit)."""
+            QW, lay = QtWidgets, self.inspector.layout()
+            lay.setSpacing(4)
+
+            def head(title, key, on):
+                row = self._line(lay)
+                t = QW.QLabel(title)
+                t.setStyleSheet("font-weight: 600; font-size: 14px;")
+                row.addWidget(t, 1)
+                b = self._button(self.inspector, "Enabled" if on else "Off", "seg", on)
+                b.clicked.connect(lambda checked=False, k=key: self.on_action("toggle", key=k))
+                row.addWidget(b)
+
+            def spin(key, label, value, lo, hi, on):
+                row = self._line(lay)
+                row.addWidget(QW.QLabel(label), 1)
+                box = QW.QDoubleSpinBox(self.inspector)
+                box.setKeyboardTracking(False)
+                box.setRange(lo, hi)
+                box.setDecimals(0 if hi >= 100 else 2)
+                box.setSingleStep(100. if hi >= 1000 else 1. if hi >= 100 else .1)
+                box.setValue(value)
+                box.setEnabled(on)
+                box.setFixedWidth(96)
+                box.editingFinished.connect(lambda b=box, k=key, v=value: b.value() != v and self.on_action("set", key=k, value=b.value()))
+                row.addWidget(box)
+
+            head("Street Lamps", "lamp_on", L["lamp_on"])
+            row = self._line(lay)
+            for token, text in LOOKDEV_WHEN:
+                b = self._button(self.inspector, text, "seg", L["lamp_when"] == token, L["lamp_on"])
+                b.clicked.connect(lambda checked=False, t=token: self.on_action("when", value=t))
+                row.addWidget(b, 1)
+            for r in L["lamps"]:
+                spin(*r, on=L["lamp_on"])
+            row = self._line(lay)
+            row.addWidget(QW.QLabel("Colour"), 1)
+            swatch = self._button(self.inspector, "", "seg", False, L["lamp_on"])
+            rgb = QtGui.QColor.fromRgbF(*[min(1., max(0., v)) for v in L["lamp_color"]])
+            swatch.setStyleSheet("background: %s; min-width: 90px;" % rgb.name())
+
+            def pick(checked=False, start=rgb):
+                c = QW.QColorDialog.getColor(start, self.parent, "Lamp colour")
+                if c.isValid():
+                    self.on_action("color", value=(c.redF(), c.greenF(), c.blueF()))
+            swatch.clicked.connect(pick)
+            row.addWidget(swatch)
+            view = self._button(self.inspector, "Viewport Lights", "seg", L["lamp_view"], L["lamp_on"])
+            view.setToolTip("Preview the lamps nearest the camera as real lights in the GL / VK viewport. Turn off before rendering.")
+            view.clicked.connect(lambda checked=False: self.on_action("toggle", key="lamp_view"))
+            lay.addWidget(view)
+            hud_divider(lay)
+            head("Traffic Signals", "sig_on", L["sig_on"])
+            for r in L["signals"]:
+                spin(*r, on=L["sig_on"])
 
         def _build_row(self, lay, L, is_open):
             row = QtWidgets.QFrame(self.inspector)

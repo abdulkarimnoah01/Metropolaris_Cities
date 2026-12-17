@@ -65,7 +65,7 @@ def press(key, symbol=None, repeat=False):
     return state.onKeyEvent({"ui_event": SimpleNamespace(device=lambda: dev), "hotkey": symbol})
 
 
-for letter in "qwertyuiopasdfgkjc":
+for letter in "qwertyuiopasdfgkjcl":
     assert not press(letter), letter
 assert not press("Esc") and not press("1") and not press("]")
 assert press("F6") and state.edit_mode and indicator[-1]

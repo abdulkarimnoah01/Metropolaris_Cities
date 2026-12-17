@@ -350,7 +350,7 @@ _ia_info.setDefaultExpression(("hou.pwd().hdaModule().authored_info(hou.pwd())",
 _ia_info.setDefaultExpressionLanguage((PY,))
 _ia_info.setConditional(hou.parmCondType.DisableWhen, "{ tile_size >= 0 }")  # always: read only
 m_IA_MODES = ("inspect", "zone", "height", "demolish", "lock", "road", "density", "district", "regen", "stamp",
-              "override", "edit", "emitter", "rail", "veg", "kz", "traffic", "crowds")  # src/city_state.py MODES without RETIRED (1.26: style, sculpt); 1.39 kz last
+              "override", "edit", "emitter", "rail", "veg", "kz", "traffic", "crowds", "lookdev")  # src/city_state.py MODES without RETIRED (1.26: style, sculpt); 1.39 kz last
 KZ = _keyzones()  # 1.39 Key Zones: (zones, master, files, templates, rules, the Interactive tab's tool settings)
 def _lighting():
     """1.59 Lookdev > Lighting: one city-wide set for the street lamps and one for the signals. Read only by the lighting node
@@ -1136,7 +1136,7 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
            hide_label(hou.LabelParmTemplate("ia_label", "", column_labels=("Press Enter in the viewport; the HUD lists the keys.",))),
            menu("ia_mode", "Tool", m_IA_MODES, ("Inspect / Select", "Zoning", "Height Brush", "Demolish", "Lock Brush", "Roads",
                                                 "Legacy / Density", "Legacy / Districts", "Legacy / Regenerate", "Place",
-                                                "Legacy / Override", "Buildings", "Emitter", "Railways", "Vegetation", "Key Zone", "Traffic", "Crowds"),
+                                                "Legacy / Override", "Buildings", "Emitter", "Railways", "Vegetation", "Key Zone", "Traffic", "Crowds", "Lookdev"),
                 "The tool of the viewport Interactive Mode. Press F6 for Edit Mode to use the single keys shown on the HUD."),
            hide_unless(flt("ia_radius", "Brush Radius", 40, 1, 500, "Radius in metres of the Zone, Height, Density and Regenerate "
                            "brushes (Shift + mousewheel)."),

@@ -136,3 +136,49 @@ n.parm("lamp_view").set(0)
 s = stage()
 assert not s.GetPrimAtPath(root + "/Lighting/ViewLamps")
 print("OK viewport preview lamps: nearest N, proxy purpose")
+
+
+# ----- Task 5: the Lookdev Section HUD (model, actions and real Qt widgets offscreen)
+definition = n.type().definition()
+mod = {"__name__": "metropolaris_lighting_test", "kwargs": {"type": n.type()}}
+exec(definition.sections()["ViewerStateModule"].contents(), mod)
+mod["STRICT"] = True
+state = mod["CityState"].__new__(mod["CityState"])
+state.node, state.picker, state.stroke, state.shud_msg = n, None, None, ""
+state._switch = n.parm("ia_mode").set
+state._hud = lambda: None
+assert mod["KEYS"]["lookdev"] == "L" and mod["section_of"]("lookdev") == "lookdev"
+n.parm("ia_mode").set("lookdev")
+model = state._shud_model("lookdev")
+assert [t["tool"] for t in model["bar"]][:3] == ["day", "dusk", "night"]
+assert model["lookdev"]["lamps"][0][0] == "lamp_intensity" and len(model["lookdev"]["lamps"]) == 6
+assert [r[0] for r in model["lookdev"]["signals"]][:2] == ["traffic_glow", "traffic_spill"] and len(model["lookdev"]["signals"]) == 8
+state._section_do("set", key="lamp_intensity", value=3.)
+assert n.evalParm("lamp_intensity") == 3.
+state._section_do("tool", tool="dusk")
+assert n.parm("look").evalAsString() == "dusk"
+state._section_do("when", value="always")
+assert n.parm("lamp_when").evalAsString() == "always"
+state._section_do("toggle", key="sig_on")
+assert n.evalParm("sig_on") == 0
+state._section_do("color", value=(1., .8, .6))
+assert tuple(round(v, 3) for v in n.parmTuple("lamp_color").eval()) == (1., .8, .6)
+try:
+    state._section_do("set", key="seed", value=1)
+    raise SystemExit("seed accepted")
+except ValueError:
+    pass
+if mod["QtCore"] is not None:
+    widgets = mod["QtWidgets"]
+    app = widgets.QApplication.instance() or widgets.QApplication([])
+    window = widgets.QWidget()
+    view = widgets.QWidget(window)
+    view.setObjectName("RE_WindowDrawable")
+    view.resize(1280, 720)
+    hud = mod["SectionHud"](view, state._section_action)
+    hud.update("lookdev", state._shud_model("lookdev"))
+    assert hud.inspector.isVisibleTo(window) or not window.isVisible()
+    boxes = hud.inspector.findChildren(widgets.QDoubleSpinBox)
+    assert len(boxes) == 14, len(boxes)
+    assert not hud.switch_buttons["lookdev"].icon().isNull()
+print("OK Lookdev HUD: model, actions, widgets")

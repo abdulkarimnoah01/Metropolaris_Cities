@@ -6,10 +6,10 @@
 import re
 import json
 
-SECTIONS = ("plan", "keyzones", "vegetation", "atmosphere", "traffic", "crowds")
-SECTION_LABELS = {"plan": "Plan / Layout", "keyzones": "Key Zones", "vegetation": "Vegetation", "atmosphere": "Atmosphere", "traffic": "Traffic", "crowds": "Crowds"}
-SECTION_MODE = {"plan": "inspect", "keyzones": "kz", "vegetation": "veg", "atmosphere": "emitter", "traffic": "traffic", "crowds": "crowds"}  # the tool a section opens on
-_SECTION_OF = {"kz": "keyzones", "veg": "vegetation", "emitter": "atmosphere", "traffic": "traffic", "crowds": "crowds"}
+SECTIONS = ("plan", "keyzones", "vegetation", "atmosphere", "traffic", "crowds", "lookdev")  # 1.59 lookdev
+SECTION_LABELS = {"plan": "Plan / Layout", "keyzones": "Key Zones", "vegetation": "Vegetation", "atmosphere": "Atmosphere", "traffic": "Traffic", "crowds": "Crowds", "lookdev": "Lookdev"}
+SECTION_MODE = {"plan": "inspect", "keyzones": "kz", "vegetation": "veg", "atmosphere": "emitter", "traffic": "traffic", "crowds": "crowds", "lookdev": "lookdev"}  # the tool a section opens on
+_SECTION_OF = {"kz": "keyzones", "veg": "vegetation", "emitter": "atmosphere", "traffic": "traffic", "crowds": "crowds", "lookdev": "lookdev"}
 KZ_BAR = (("select", "Select"), ("polygon", "Polygon"), ("freehand", "Freehand"))
 
 
@@ -314,6 +314,53 @@ def atmo_hud_state(emitters, sel, tool="emitter"):
         "Click a roof or the ground to add an emitter (its kind and strength: Interactive tab); click one to pick it"
     return {"state": "B" if e else "A", "status": status, "zone": None, "veg": None, "picker": None,
             "bar": [{"tool": "emitter", "label": "Emitter", "active": tool == "emitter"}]}
+
+
+# 1.59 Lookdev HUD: the Light menu on the bar, the Lookdev > Lighting controls in the inspector (the same parameters)
+LOOKDEV_LOOKS = (("day", "Day"), ("dusk", "Dusk"), ("night", "Night"), ("haze", "Haze"), ("clay", "Clay"), ("plan", "Zone Plan"))
+LOOKDEV_WHEN = (("auto", "Night and Dusk"), ("always", "Always"), ("never", "Never"))
+LOOKDEV_LAMPS = (("lamp_intensity", "Intensity"), ("lamp_exposure", "Exposure"), ("lamp_temp", "Temperature (K)"),
+                 ("lamp_spread", "Spread"), ("lamp_softness", "Softness"), ("lamp_bulb", "Bulb Glow"))
+LOOKDEV_SIGNALS = (("traffic_glow", "Lens Emission"), ("traffic_spill", "Light Spill"), ("sig_exposure", "Spill Exposure"),
+                   ("sig_red", "Red Gain"), ("sig_amber", "Amber Gain"), ("sig_green", "Green Gain"),
+                   ("sig_spread", "Spill Spread"), ("sig_softness", "Spill Softness"))
+LOOKDEV_SET = {k for k, _ in LOOKDEV_LAMPS + LOOKDEV_SIGNALS} | {"lamp_view_limit", "traffic_light_limit"}
+LOOKDEV_TOGGLES = ("lamp_on", "sig_on", "lamp_view", "lamp_temp_on")
+
+
+def _lookdev_row(node, key, label):
+    t = node.parm(key).parmTemplate()
+    return (key, label, float(node.evalParm(key)), float(t.minValue()), float(t.maxValue()))
+
+
+def lookdev_hud_state(node):
+    look, when = node.parm("look").evalAsString(), node.parm("lamp_when").evalAsString()
+    return {"state": "L", "zone": None, "veg": None, "picker": None,
+            "bar": [{"tool": t, "label": l, "active": t == look} for t, l in LOOKDEV_LOOKS],
+            "lookdev": dict(lamps=[_lookdev_row(node, k, l) for k, l in LOOKDEV_LAMPS],
+                            signals=[_lookdev_row(node, k, l) for k, l in LOOKDEV_SIGNALS],
+                            lamp_on=bool(node.evalParm("lamp_on")), sig_on=bool(node.evalParm("sig_on")),
+                            lamp_view=bool(node.evalParm("lamp_view")), lamp_when=when,
+                            lamp_color=tuple(node.parmTuple("lamp_color").eval())),
+            "status": "LOOKDEV    /    %s    |    Lamps: %s" % (dict(LOOKDEV_LOOKS).get(look, look).upper(), dict(LOOKDEV_WHEN)[when])}
+
+
+def lookdev_do(node, act, **kw):
+    """A click of the Lookdev HUD. Only Lookdev > Lighting parameters and the Light menu are written; anything else is refused."""
+    with hou.undos.group("Metropolaris Lookdev"):
+        if act == "tool" and kw.get("tool") in dict(LOOKDEV_LOOKS):
+            node.parm("look").set(kw["tool"])
+        elif act == "set" and kw.get("key") in LOOKDEV_SET:
+            node.parm(kw["key"]).set(kw["value"])
+        elif act == "toggle" and kw.get("key") in LOOKDEV_TOGGLES:
+            node.parm(kw["key"]).set(0 if node.evalParm(kw["key"]) else 1)
+        elif act == "when" and kw.get("value") in dict(LOOKDEV_WHEN):
+            node.parm("lamp_when").set(kw["value"])
+        elif act == "color":
+            node.parmTuple("lamp_color").set(tuple(float(v) for v in kw["value"]))
+        else:
+            raise ValueError("Lookdev HUD: %s %s is not a lighting control" % (act, kw.get("key") or kw.get("tool") or ""))
+    return ""
 
 
 def plan_hud_state():

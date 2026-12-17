@@ -125,6 +125,10 @@ def hud_icon(name, color="#ffd585"):
         for x,d in ((4,1),(20,-1)):
             circle(x,9,2)
             line(x+d,14,x-d,15,x-2*d,17,x-2*d,20)
+    elif name == "lookdev":  # 1.59: a street lamp
+        line(7,22,7,4,16,4,16,7)
+        line(12,11,16,7,20,11,12,11)
+        line(16,13,16,15)
     elif name == "skyline":
         for x,y in ((2,15),(6,7),(10,2),(14,10),(18,5),(22,14)):
             line(x,22,x,y)
