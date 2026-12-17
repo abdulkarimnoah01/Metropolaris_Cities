@@ -36,7 +36,7 @@ for child in [*n.children(), n]:
     if child.errors() or child.warnings():
         print(child.path(), child.errors(), child.warnings())
     assert not child.errors()
-lamps = [p for p in Usd.PrimRange(s.GetPseudoRoot()) if p.GetName() == "Lamp" and p.IsActive()]
+lamps = [p for p in Usd.PrimRange(s.GetPseudoRoot()) if p.GetName() == "mp_Lamp" and p.IsActive()]
 assert lamps and s.GetPrimAtPath("/World/City/Traffic/Spill"), "no lit lamps or signal spill"
 print(len(lamps), "lamp prototypes lit")
 with TemporaryDirectory() as tmp:

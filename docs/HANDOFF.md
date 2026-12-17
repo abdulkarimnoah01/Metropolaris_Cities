@@ -2,7 +2,7 @@
 
 Open **launchers/Open Lighting Demo.cmd**. [Lighting v001](../h22/metropolaris_lighting_v001.hip) is the grid city at Night with Standard traffic; render the Street camera with Karma. See the [controls](REFERENCE.md#street-and-traffic-lighting-159).
 
-- `src/lighting.py` is embedded in City after `signals.py` and runs in the `lighting` node after `traffic_signals`. It reads only `lamp_*`, `sig_*`, the Light menu and `look_on`; `cook()` skips those prefixes. One SphereLight per StreetLights prototype lights every lamp of that model (Karma CPU and XPU, docs/DECISIONS.md); the bulb glow is `<root>/Looks/lamp`. `cook_signals` still reads Lens Emission and Light Spill; `lighting` applies the colour gains and the spill cone on top.
+- `src/lighting.py` is embedded in City after `signals.py` and runs in the `lighting` node after `traffic_signals`. It reads only `lamp_*`, `sig_*`, the Light menu and `look_on`; `cook()` skips those prefixes. One SphereLight per StreetLights prototype lights every lamp of that model (Karma CPU and XPU, docs/DECISIONS.md); the bulb glow is `<root>/Looks/lamp_bulb`, bound only to the lamp heads (the car lenses keep `<root>/Looks/lamp`). The light is named `mp_Lamp` so a kit child named Lamp survives. `cook_signals` still reads Lens Emission and Light Spill; `lighting` applies the colour gains and the spill cone on top.
 - The Lookdev Section HUD (`lookdev_hud_state`, `lookdev_do` in `src/section_huds.py`, `_build_lookdev` in `src/section_hud_overlay.py`) writes only Lookdev > Lighting and the Light menu.
 - Build the demo with `tools/make_lighting_demo.py` in fresh hython with the checkout on HOUDINI_PATH and an unused HIP path. `tests/validate_lighting.py` covers parameters, lamps, signals, the viewport preview and the HUD.
 

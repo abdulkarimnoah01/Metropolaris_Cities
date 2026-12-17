@@ -302,7 +302,7 @@ if QtCore is not None:
                 row.addWidget(QW.QLabel(label), 1)
                 box = QW.QDoubleSpinBox(self.inspector)
                 box.setKeyboardTracking(False)
-                box.setRange(lo, hi)
+                box.setRange(min(lo, value), max(hi, value))  # a value typed in the pane may pass the soft range
                 box.setDecimals(0 if hi >= 100 else 2)
                 box.setSingleStep(100. if hi >= 1000 else 1. if hi >= 100 else .1)
                 box.setValue(value)

@@ -14,7 +14,7 @@ Every feature, tab and tool of the two assets. Start with the [README](../README
 | Intensity, Exposure | Light output: a multiplier and stops. |
 | Colour, Use Temperature, Temperature (K) | Tint, and a black-body colour (2000 K sodium, 3200 K warm white, 5000 K and up LED). |
 | Spread, Softness | The full cone angle and its edge. |
-| Bulb Glow | Emission of the lamp material; lamps read as lit in the viewport and far away. |
+| Bulb Glow | Emission of the lamp heads (car lights keep their own); lamps read as lit in the viewport and far away. |
 | Preview Lights in Viewport, Viewport Lights | Plain copies of the lamp lights nearest the shot camera for the GL / VK viewport. Karma renders them too: turn off before rendering. |
 
 | Traffic Signals | Does |

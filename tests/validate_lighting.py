@@ -59,7 +59,7 @@ for merge in (0, 1):
     s = stage()
     protos = m.lamp_prototypes(s, root)
     assert protos and all(str(p.GetPath()).startswith(root + ("/Merged/" if merge else "/Tiles/")) for p in protos), merge
-    lamps = [p.GetChild("Lamp") for p in protos]
+    lamps = [p.GetChild(m.LAMP_NAME) for p in protos]
     assert all(l and l.IsA(UsdLux.SphereLight) and l.IsActive() for l in lamps), merge
     assert len({str(p.GetPath()) for p in protos}) == len(protos)
 lamp = UsdLux.SphereLight(lamps[0])
@@ -74,7 +74,7 @@ L = s.GetPrimAtPath(lamps[0].GetPath())
 assert L.GetAttribute("inputs:colorTemperature").Get() == 2850 and L.GetAttribute("inputs:exposure").Get() == 1.5
 assert abs(L.GetAttribute("inputs:shaping:cone:angle").Get() - 40) < 1e-4
 assert abs(L.GetAttribute("inputs:shaping:cone:softness").Get() - .35) < 1e-4
-glow = lambda: s.GetAttributeAtPath(root + "/Looks/lamp/surface.inputs:emission").Get()
+glow = lambda: s.GetAttributeAtPath(root + "/Looks/lamp_bulb/surface.inputs:emission").Get()
 assert glow() == m.LAMP_GLOW, glow()
 for look, when, lit in (("day", "auto", False), ("dusk", "auto", True), ("clay", "auto", False), ("day", "always", True),
                         ("night", "never", False)):
@@ -93,7 +93,7 @@ proto.GetReferences().AddInternalReference("/Src")
 proto.SetInstanceable(True)
 pi.CreatePrototypesRel().SetTargets([proto.GetPath()])
 assert m.author_lamps(k, "/World/City", m.light_parms(n)) == 1
-assert not proto.IsInstanceable() and proto.GetChild("Lamp").IsA(UsdLux.SphereLight)
+assert not proto.IsInstanceable() and proto.GetChild(m.LAMP_NAME).IsA(UsdLux.SphereLight)
 print("OK lamp lights in every StreetLights prototype, Lit follows the Light menu, kit prototypes lit")
 
 
@@ -182,4 +182,64 @@ if mod["QtCore"] is not None:
     boxes = hud.inspector.findChildren(widgets.QDoubleSpinBox)
     assert len(boxes) == 14, len(boxes)
     assert not hud.switch_buttons["lookdev"].icon().isNull()
+    n.parm("lamp_intensity").set(20.)  # beyond the soft range: the HUD must not clamp it
+    hud.update("lookdev", state._shud_model("lookdev"))
+    assert 20. in [x.value() for x in hud.inspector.findChildren(widgets.QDoubleSpinBox)]
+    n.parm("lamp_intensity").set(2.)
 print("OK Lookdev HUD: model, actions, widgets")
+
+
+# ----- Final review fixes
+def box_mesh(stage, path, lo, hi):
+    mesh = UsdGeom.Mesh.Define(stage, path)
+    mesh.CreatePointsAttr([(x, y, z) for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
+    mesh.CreateFaceVertexCountsAttr([4] * 6)
+    mesh.CreateFaceVertexIndicesAttr([0, 1, 3, 2, 4, 6, 7, 5, 0, 4, 5, 1, 2, 3, 7, 6, 0, 2, 6, 4, 1, 5, 7, 3])
+    mesh.CreateExtentAttr([lo, hi])
+    return mesh
+
+
+def kit(*meshes):
+    k = Usd.Stage.CreateInMemory()
+    UsdGeom.Xform.Define(k, "/World/City")
+    pi = UsdGeom.PointInstancer.Define(k, "/World/City/Tiles/T/Dressing/StreetLights")
+    proto = UsdGeom.Xform.Define(k, "/World/City/Tiles/T/Dressing/StreetLights/Prototypes/kit").GetPrim()
+    for name, lo, hi in meshes:
+        box_mesh(k, str(proto.GetPath()) + "/" + name, lo, hi)
+    pi.CreatePrototypesRel().SetTargets([proto.GetPath()])
+    return k, pi, proto
+
+
+P = m.light_parms(n)
+P.update(lamp_on=1, lamp_when="always", lamp_view=1, lamp_view_limit=8)
+k, pi, proto = kit(("head", (1.3, 7.62, -.18), (1.95, 7.8, .18)))  # a hidden lamp must not shift the preview lights
+pi.CreatePositionsAttr([(0, 0, 0), (100, 0, 0), (200, 0, 0)])
+pi.CreateProtoIndicesAttr([0, 0, 0])
+pi.CreateInvisibleIdsAttr([0])
+m.author_lamps(k, "/World/City", P)
+assert m.author_lamp_preview(k, "/World/City", P, n) == 2
+xs = sorted(round(UsdGeom.Xformable(p).ComputeLocalToWorldTransform(0).ExtractTranslation()[0])
+            for p in k.GetPrimAtPath("/World/City/Lighting/ViewLamps").GetChildren())
+assert xs == [102, 202], xs
+k, pi, proto = kit(("LampPost_geo", (-.1, 0, -.1), (1.9, 8, .1)))  # a whole-pole "lamp" mesh is not the bulb
+pt = m.bulb_point(k, proto)
+assert abs(pt[1] - 7.65) < .01 and abs(pt[0] - 1.6) < .01, pt
+k, pi, proto = kit(("Lamp", (1.3, 7.6, -.2), (1.9, 7.8, .2)), ("pole", (-.1, 0, -.1), (.1, 8, .1)))  # a kit child named Lamp
+m.author_lamps(k, "/World/City", P)
+assert proto.GetChild("Lamp").IsA(UsdGeom.Mesh) and proto.GetChild(m.LAMP_NAME).IsA(UsdLux.SphereLight)
+n.setParms(dict(look="night", lamp_when="never", lamp_view=0, traffic_mode="off"))  # car lights keep the shared lamp material
+s = stage()
+assert s.GetAttributeAtPath(root + "/Looks/lamp/surface.inputs:emission").Get() == 5.0
+n.parm("lamp_when").set("always")
+s = stage()
+assert s.GetAttributeAtPath(root + "/Looks/lamp/surface.inputs:emission").Get() == 5.0
+heads = [q for pr in m.lamp_prototypes(s, root) for q in Usd.PrimRange(pr) if q.IsA(UsdGeom.Mesh)
+         and [str(t) for t in q.GetRelationship("material:binding").GetTargets()] == [root + "/Looks/lamp_bulb"]]
+assert heads and s.GetAttributeAtPath(root + "/Looks/lamp_bulb/surface.inputs:emission").Get() == m.LAMP_GLOW * n.evalParm("lamp_bulb")
+n.parm("view_proxy").set(1)  # render / proxy children: the head is still found, one light per prototype
+s = stage()
+for pr in m.lamp_prototypes(s, root):
+    assert pr.GetChild(m.LAMP_NAME), pr.GetPath()
+    q = m.bulb_point(s, pr)
+    assert abs(q[0] - 1.625) < .01 and abs(q[1] - 7.57) < .01, (pr.GetPath(), q)
+print("OK review fixes: hidden lamps, pole meshes, kit Lamp children, car lights, view proxies, HUD range")
