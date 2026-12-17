@@ -3,6 +3,14 @@
 Per-release and development notes, newest first, moved out of HANDOFF.md on 16 December 2026. Add each new
 release here as one short entry: commit, tag, suites, package counts and GUI or Karma status.
 
+## Release 1.59 · Street and traffic lighting · Houdini 22 only · 17 December 2026
+
+First release of `Metropolaris_Cities`, the successor repository (full history). Lookdev → Lighting sets every street
+lamp and signal city-wide; one SphereLight per StreetLights prototype, the bulb glow on the lamp heads only. Lookdev HUD
+on F6 → L. Demo: [Lighting v001](../h22/metropolaris_lighting_v001.hip). HYTHON: 16/16 suites. KARMA: CPU and XPU lamp
+calibration (pool centre 0.19), Manhattan Live v010 cooks in 111 s, a lamp edit in 0.01 s without a city recook. GUI:
+the HUD and the GL/VK lit look not yet checked.
+
 ## Release 1.57 · Roads and infrastructure · Houdini 22 only · 16 December 2026
 
 City 1.57 embeds the roadway generator and HUD.

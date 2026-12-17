@@ -3,11 +3,10 @@
 Keep this file under 60 lines. Update it when a version is released or work starts or stops.
 
 ## Versions
-- Released **1.58 Signals**, 16 December 2026, tag `v1.58`. Houdini 22.0.368.
-- Start with [Signals v002](../h22/metropolaris_signals_v002.hip) and the [handoff](HANDOFF.md).
-- In development: **1.59 Street and traffic lighting** (VERSION 1.59, built and tested, not released). It becomes the first
-  release of the successor repository `Metropolaris_Cities`; creating that repository and publishing wait for the owner.
-  Leave the 1.58 HDAs and versioned HIPs intact.
+- Released **1.59 Street and traffic lighting**, 17 December 2026, tag `v1.59`, the first release of
+  `abdulkarimnoah01/Metropolaris_Cities` (successor of `metropolaris-city`, full history). Houdini 22.0.368.
+- Start with [Lighting v001](../h22/metropolaris_lighting_v001.hip) and the [handoff](HANDOFF.md).
+- Next development version is 1.60. Leave the 1.59 HDAs and versioned HIPs intact.
 
 ## Paths
 - Code trunk is the root of the `metropolaris-city` checkout on `main`. Find it with `git rev-parse --show-toplevel`.
@@ -15,7 +14,6 @@ Keep this file under 60 lines. Update it when a version is released or work star
   Keep workstation paths in local notes.
 
 ## In progress
-- Claude - 1.59 street and traffic lighting (src/lighting.py, Lookdev > Lighting, the Lookdev HUD, tests/validate_lighting.py), plan docs/superpowers/plans/2026-12-17-street-signal-lighting-1.59.md - 2026-12-17.
   the private Manhattan Live v009 - 2026-12-16.
 
 ## Open items

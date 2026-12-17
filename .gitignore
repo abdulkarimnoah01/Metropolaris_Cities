@@ -31,3 +31,5 @@ galleries/
 
 # Workstation-specific signal study. The public demo starts at v002.
 /h22/metropolaris_signals_v001.hip
+# Scratch scene tools/build_metropolaris.py writes on every build.
+/metropolaris_demo_v003.hip
