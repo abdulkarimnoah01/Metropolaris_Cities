@@ -2,7 +2,7 @@
 so a lighting edit recooks this node alone. Embedded after signals.py: Sdf, Gf, Usd, UsdGeom, UsdLux, UsdShade come
 from metropolaris.py."""
 
-LAMP_BASE = 1000.0  # SphereLight intensity at Intensity 1 (calibrated in Karma)
+LAMP_BASE = 1500.0  # SphereLight intensity at Intensity 1: Karma 1.59 grid test at Night, lamp pool centre about 0.19 linear
 LAMP_GLOW = 5.0  # bulb emission at Bulb Glow 1: the 1.58 night window value
 _BULB_WORDS = ("lamp", "bulb", "glass")
 
