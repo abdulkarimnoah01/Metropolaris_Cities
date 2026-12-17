@@ -2,6 +2,10 @@
 
 What each release added. The current version is 1.59. Releases are tagged `v<version>`.
 
+**In development for 1.60** [Manhattan Aerial v008](../h22/Manhattan/Aerial/README.md) uses the new City Lighting, Street Lamps and Traffic Signals switches at dusk. The default lamp schedule is Always. Demos are grouped by topic under `h22/` and the packaged `demos/` alias.
+
+Render & Sample adds optional native Karma CPU and XPU settings, cameras, resolution, sampling, multilayer EXR output, city IDs, Cryptomatte and four light groups. See [Render v001](../h22/Look_Publish/metropolaris_render_v001.hip). Lookdev clicks no longer paint the city. The loader recovers accidental paint in older scenes. Lighting edits reuse signal geometry. Fast Preview limits direct lights for interactive work. Turn it off before final renders.
+
 **Version 1.59** lights the streets. Every street lamp gets a light inside its instanced model and a glowing bulb, lit at Dusk and Night (or always, or never). [Lookdev → Lighting](REFERENCE.md#street-and-traffic-lighting-159) sets the lamps and the signals city-wide, and the new Lookdev viewport HUD (F6 → L) shows the same controls. Lens Emission, Light Spill and Max Direct Lights moved there from Traffic with their names unchanged. Includes [Lighting v001](../h22/Look_Publish/metropolaris_lighting_v001.hip) and its launcher. Releases now come from the Metropolaris_Cities repository. City and Building require Houdini 22.
 
 **Version 1.58** adds [traffic signals and street names](REFERENCE.md#signals-and-street-names). Standard drivers queue at stop lines and respond to the same phase clock as the emissive lenses. The package includes the model, look layer, 16 maps and [Signals v002](../h22/Traffic_Crowds/metropolaris_signals_v002.hip). Plan now groups Blueprint, Ground & Water and Street Defaults & Paving. City and Building require Houdini 22.

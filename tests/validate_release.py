@@ -55,10 +55,19 @@ with zipfile.ZipFile(archive) as z:
     for path in ("src/lighting.py", "tests/validate_lighting.py", "tools/make_lighting_demo.py",
                  "launchers/Open Lighting Demo.cmd", "h22/Look_Publish/metropolaris_lighting_v001.hip"):
         assert payload + path in names, path
-    assert b"metropolaris_lighting_v001.hip" in z.read(payload + "launchers/Open Lighting Demo.cmd")
-    lit = z.read(payload + "h22/Look_Publish/metropolaris_lighting_v001.hip")
-    assert b"$HIP/../../otls/metropolaris_city_1.59.hda" in lit
-    assert not re.search(rb"(?i)(?:[a-z]:[/\\](?:users|assets|projects)[/\\]|PRISM_?JOB)", lit)
+    assert b"metropolaris_lighting_v002.hip" in z.read(payload + "launchers/Open Lighting Demo.cmd")
+    for scene_version, city_version in (("001", "1.59"), ("002", "1.60")):
+        lit = z.read(payload + f"h22/Look_Publish/metropolaris_lighting_v{scene_version}.hip")
+        assert f"$HIP/../../otls/metropolaris_city_{city_version}.hda".encode() in lit
+        assert not re.search(rb"(?i)(?:[a-z]:[/\\](?:users|assets|projects)[/\\]|PRISM_?JOB)", lit)
+    for path in ("src/karma.py", "tests/validate_karma.py", "tools/make_render_demo.py"):
+        assert payload + path in names, path
+    render = z.read(payload + "h22/Look_Publish/metropolaris_render_v001.hip")
+    assert b"$HIP/../../otls/metropolaris_city_1.60.hda" in render and b"/Render/Metropolaris" in render
+    assert not re.search(rb"(?i)(?:[a-z]:[/\\](?:users|assets|projects)[/\\]|PRISM_?JOB)", render)
+    aerial = z.read(payload + "h22/Manhattan/Aerial/metropolaris_manhattan_live_v008.hip")
+    assert b"$HIP/../../../otls/metropolaris_city_1.60.hda" in aerial
+    assert not re.search(rb"(?i)(?:[a-z]:[/\\](?:users|assets|projects|workshop|3d)[/\\]|PRISM_?JOB)", aerial)
     doc = z.read(payload + "docs/HANDOFF.md")
     assert z.read(top + "HANDOFF.md") == doc.replace(b"](handoff/", b"](payload/docs/handoff/").replace(
         b"](../h22/", b"](payload/h22/").replace(b"](REFERENCE.md", b"](payload/docs/REFERENCE.md")

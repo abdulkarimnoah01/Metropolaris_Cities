@@ -1,4 +1,4 @@
-"""Build otls/metropolaris_city_1.59.hda from src/, plus the demo HIP and published USD. Run with hython.
+"""Build otls/metropolaris_city_1.60.hda from src/, plus the demo HIP and published USD. Run with hython.
 
     hython tools/build_metropolaris.py
 """
@@ -20,8 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\",
 # otls/ beside the HIP: Houdini scans $HIP/otls on load, so the project folder can move
 # METROPOLARIS_OTLS_DIR builds into another folder (e.g. otls/h20.5 with an older Houdini) and skips the demo files
 OTLS = os.environ.get("METROPOLARIS_OTLS_DIR", "").replace("\\", "/") or ROOT + "/otls"
-HDA = OTLS + "/metropolaris_city_1.59.hda"
-ATMO_LAYER = "metropolaris::atmolayer::1.59"  # stored in HDA beside the city
+HDA = OTLS + "/metropolaris_city_1.60.hda"
+ATMO_LAYER = "metropolaris::atmolayer::1.60"  # stored in HDA beside the city
 HIP = ROOT + "/metropolaris_demo_v003.hip"
 PY = hou.scriptLanguage.Python
 
@@ -353,18 +353,19 @@ m_IA_MODES = ("inspect", "zone", "height", "demolish", "lock", "road", "density"
               "override", "edit", "emitter", "rail", "veg", "kz", "traffic", "crowds", "lookdev")  # src/city_state.py MODES without RETIRED (1.26: style, sculpt); 1.39 kz last
 KZ = _keyzones()  # 1.39 Key Zones: (zones, master, files, templates, rules, the Interactive tab's tool settings)
 def _lighting():
-    """1.59 Lookdev > Lighting: one city-wide set for the street lamps and one for the signals. Read only by the lighting node
-    (m.light_parms); cook() skips the lamp_ and sig_ prefixes, so a lighting edit never rebuilds the city."""
+    """1.59 Lookdev > Lighting: one city-wide set for the street lamps and one for the signals. Read only by the lighting and signal_look nodes; cook() skips the lamp_ and sig_ prefixes, so a lighting edit never rebuilds the city."""
     lamp_off, sig_off = "{ lamp_on == 0 }", "{ sig_on == 0 }"
     color = hou.FloatParmTemplate("lamp_color", "Colour", 3, default_value=(1., 1., 1.), min=0., max=1.,
                                   look=hou.parmLook.ColorSquare, naming_scheme=hou.parmNamingScheme.RGBA,
                                   help="Tint of the lamp light and bulb, multiplied with the temperature colour.")
     lamps = group("g_lamps", "Street Lamps",
-                  hou.ToggleParmTemplate("lamp_on", "Enabled", default_value=True,
+                  hou.ToggleParmTemplate("lamp_draft", "Fast Preview", default_value=False,
+                                         help="Limit direct lighting to at most 8 nearby lamps and 4 signals. Keeps bulb and lens emission. Affects Karma too. Turn off before final render."),
+                  hou.ToggleParmTemplate("lamp_on", "Enable Street Lamps", default_value=True,
                                          help="A light and a glowing bulb in every street lamp (Karma CPU and XPU)."),
-                  off_unless(menu("lamp_when", "Lit", ("auto", "always", "never"), ("Night and Dusk", "Always", "Never"),
-                                  "Night and Dusk: on when the Light menu is Dusk or Night and Lookdev is on. Always or Never "
-                                  "force it."), lamp_off),
+                  off_unless(menu("lamp_when", "Lamp Schedule", ("auto", "always", "never"), ("Night and Dusk", "Always", "Never"),
+                                  "Always follows Enable Street Lamps alone. Night and Dusk follows the selected mode even "
+                                  "with City Lighting off. Never suppresses the lamps.", d=1), lamp_off),
                   off_unless(flt("lamp_intensity", "Intensity", 1., 0, 10, "Multiplier of the lamp light's intensity."), lamp_off),
                   off_unless(flt("lamp_exposure", "Exposure", 0., -5, 10, "Exposure of the lamp light in stops."), lamp_off),
                   off_unless(color, lamp_off),
@@ -383,7 +384,7 @@ def _lighting():
                   off_unless(num("lamp_view_limit", "Viewport Lights", 32, 0, 256, "How many preview lights."),
                              "{ lamp_on == 0 } { lamp_view == 0 }"))
     return group("f_lighting", "Lighting", lamps, group("g_signal_light", "Traffic Signals",
-                 hou.ToggleParmTemplate("sig_on", "Enabled", default_value=True,
+                 hou.ToggleParmTemplate("sig_on", "Enable Signal Lights", default_value=True,
                                         help="Lens emission and light spill of the traffic signals."),
                  *[off_unless(t, sig_off) for t in SIGNAL_LOOK[:2]],
                  off_unless(flt("sig_exposure", "Spill Exposure", 0., -5, 10, "Exposure of the spill lights in stops."), sig_off),
@@ -630,16 +631,6 @@ VIEW = (
                                 "models sharing a prototype; hidden instances are dropped. Karma and Hydra pay per instancer and "
                                 "per prototype slot: Manhattan loads in seconds instead of minutes. Off keeps one instancer per "
                                 "tile, which the tile-by-tile loading and Hero edits of old scenes expect."),
-    hou.ToggleParmTemplate("aov_ids", "ID AOVs", default_value=True,
-                           help="Tags every instance with four integer primvars Karma writes as AOVs (render/ids.$F4.exr, set up in "
-                                "the render settings): mp_building (1 + the building's row, 0 = not a building), mp_district (1 + "
-                                "the district's place in the zone list), mp_category (the Asset Library category: the districts, "
-                                "Street Dressing, Other) and mp_type (tower, office, block, house, factory, barn, tree, car, person, "
-                                "bench, bin, hydrant, light, props). A Blueprint publish writes the legend as aov_legend.json."),
-    hou.ToggleParmTemplate("aov_light", "Lighting AOVs", default_value=True,
-                           help="Adds the lighting planes to the render product (render/city.$F4.exr, with the ID AOVs): diffuse and specular "
-                                "direct and indirect, transmission, emission (the lit windows), sun and sky light groups (they add up to the "
-                                "beauty), and the albedo, depth, N and P data planes. Karma CPU and XPU."),
     hou.SeparatorParmTemplate("sep_disp"),
     menu("display", "Display", ("instances", "points", "boxes", "spheres"), ("Instances", "Points Only", "Boxes", "Spheres"),
          "Instances: the normal result. Points Only, Boxes, Spheres: guides under <city>/View that show the layout of every "
@@ -1034,16 +1025,15 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
            txt("suppress_ids", "Suppress IDs", "", "Space separated stable IDs (features or buildings) to leave out."), name="f_architecture"),
     folder("Variation", *_variation()),  # 1.33
     folder("Lookdev",  # 1.26: the light and lit windows, from Architecture and Dressing
-           hou.ToggleParmTemplate("look_on", "Lookdev", default_value=True,
-                                  help="Master switch (1.33). Off: the city authors no sun, sky or glowing signs and windows, so "
-                                       "your own lights and materials rule the shot; building and ground colours stay. "
-                                       "Changing it never rebuilds the tiles."),
-           off_unless(menu("look", "Light", ("day", "dusk", "night", "haze", "clay", "plan"),
+           hou.ToggleParmTemplate("look_on", "City Lighting", default_value=True,
+                                  help="Controls the sun, sky, signs and windows. Street lamps and traffic signals have "
+                                       "their own switches under Lighting. Turn off for an external lighting rig."),
+           menu("look", "Lighting Mode", ("day", "dusk", "night", "haze", "clay", "plan"),
                            ("Day", "Dusk", "Night", "Haze", "Clay", "Zone Plan"),
                            "Sun, sky and the emission of signs and windows. Day: physical sky. Dusk: low warm sun, blue sky, signs "
                            "and lit windows on. Night: dark sky, lit windows (Window Occupancy, Lookdev per district or building). "
                            "Haze: hazy low sun. Clay: grey materials. Zone Plan: the district colour code. Changing it never "
-                           "rebuilds the tiles."), "{ look_on == 0 }"),
+                           "rebuilds the tiles. The optional Night and Dusk lamp schedule reads this mode even with City Lighting off."),
            off_unless(flt("window_occupancy", "Window Occupancy", .5, 0, 1, "Share of windows lit at night (Facades on), or of "
                           "window bands present (Facades off)."), "{ look_on == 0 }"),
            LIGHTING),
@@ -1333,6 +1323,74 @@ def section(label, name, *parms, open_=False):
     return hou.FolderParmTemplate(name, label, parm_templates=parms, folder_type=hou.folderType.Collapsible)
 
 
+# Keep these controls on the City. Other native settings stay editable on the inner Karma LOP.
+def karma_section():
+    def choice(k, label, values, labels, help_, default=0):
+        return hou.StringParmTemplate("kr_" + k, label, 1, default_value=(values[default],),
+                                      menu_items=values, menu_labels=labels, help=help_)
+
+    def count(k, label, default, minimum, maximum, help_):
+        t = num("kr_" + k, label, default, minimum, maximum, help_)
+        t.setMinIsStrict(True)
+        return t
+
+    def tab(label, *parms):
+        return off_unless(folder(label, *parms, name="kr_" + label.lower()), "{ kr_enable == 0 }")
+
+    def toggle(name, label, help_, on=True):
+        return hou.ToggleParmTemplate(name, label, default_value=on, help=help_)
+
+    return section("Render & Sample", "s_render",
+        toggle("kr_enable", "Enable Karma Render Settings", "Off passes the stage through to your own render settings."),
+        tab("Output",
+            choice("engine", "Engine", ("cpu", "xpu"), ("Karma CPU", "Karma XPU"), "Default renderer for husk."),
+            choice("shot", "Camera", ("Skyline", "Street", "Plan", "custom"),
+                   ("Skyline", "Street", "Plan", "Custom USD Camera"), "Use a city camera or enter a USD path."),
+            off_unless(txt("kr_camera", "Camera Prim", "/World/Cameras/Street", "Absolute path to a USD camera in the input or city."),
+                       '{ kr_shot != "custom" }'),
+            hou.IntParmTemplate("kr_resolution", "Resolution", 2, default_value=(1920, 1080), min=1, min_is_strict=True, max=8192),
+            txt("kr_picture", "Output EXR", "$HIP/render/$HIPNAME.$OS.$F4.exr",
+                "One multilayer OpenEXR per frame. Render /Render/Metropolaris with a USD Render ROP or husk.", **FILE),
+            choice("image_exr_compression", "EXR Compression", ("zips", "zip", "piz", "none"),
+                   ("ZIPS", "ZIP", "PIZ", "Uncompressed"), "Lossless compression preserves ID values."),
+            toggle("kr_enabledof", "Depth of Field", "Use the selected camera aperture and focus."),
+            toggle("kr_enablemblur", "Motion Blur", "Use the camera shutter and animated samples.")),
+        tab("Sampling",
+            off_unless(choice("convergence_mode", "CPU Convergence", ("Variance", "Path Traced"),
+                              ("Variance", "Path Traced"), "XPU always uses path tracing."), '{ kr_engine == "xpu" }'),
+            off_unless(count("samplesperpixel", "CPU Primary Samples", 9, 1, 128, "Primary samples in variance mode."),
+                       '{ kr_engine == "xpu" } { kr_convergence_mode != "Variance" }'),
+            off_unless(count("pathtracedsamples", "Path Traced Samples", 128, 1, 2048, "Samples for XPU and path traced CPU."),
+                       '{ kr_engine == "cpu" kr_convergence_mode == "Variance" }'),
+            choice("oracle", "Pixel Oracle", ("variance", "uniform"), ("Variance", "Uniform"), "Adaptive or fixed pixel samples."),
+            off_unless(flt("kr_oracle_variance", "Pixel Noise Level", .01, .0001, .1, "Lower values reduce noise."),
+                       '{ kr_oracle == "uniform" }'),
+            off_unless(count("oracle_minsamples", "Minimum Samples", -1, -1, 128, "Use -1 for automatic."),
+                       '{ kr_oracle == "uniform" }'),
+            off_unless(group("kr_secondary", "Secondary Rays",
+                flt("kr_varianceaa_thresh", "Noise Level", .01, .0001, .1, "Secondary variance threshold."),
+                count("varianceaa_minsamples", "Minimum Secondary", 1, 1, 64, "Minimum secondary samples."),
+                count("varianceaa_maxsamples", "Maximum Secondary", 9, 1, 256, "Maximum secondary samples.")),
+                '{ kr_engine == "xpu" } { kr_convergence_mode != "Variance" }'),
+            flt("kr_light_sampling_quality", "Light Sampling Quality", 1., .1, 10., "Raise to reduce noise from city lights."),
+            choice("denoiser", "Denoiser", ("off", "oidn", "optix"), ("Off", "Intel OIDN", "NVIDIA OptiX"), "Native Karma denoising."),
+            group("kr_limits", "Ray Limits",
+                *[count(k + "limit", label, d, 0, 16, "Maximum bounce depth.") for k, label, d in
+                  (("diffuse", "Diffuse", 1), ("reflection", "Reflection", 4), ("refraction", "Refraction", 4), ("volume", "Volume", 0))],
+                flt("kr_colorlimit", "Color Limit", 20., 0., 100., "Limit bright samples."))),
+        tab("AOVs",
+            toggle("aov_ids", "Building & City IDs", "Closest sample mp_building, mp_district, mp_category and mp_type. Zero is unassigned."),
+            off_unless(toggle("kr_crypto", "Named Cryptomattes", "Building lot names, districts, categories and types."), "{ aov_ids == 0 }"),
+            toggle("aov_light", "Lighting Components", "Direct and indirect diffuse and specular, transmission and emission."),
+            toggle("kr_groups", "City Light Groups", "Sun, sky, street lamps and traffic signal spill lights."),
+            toggle("kr_data", "Compositing Data", "Albedo, depth, world position and normal."),
+            toggle("kr_atmosphere", "Atmosphere Layers", "Combined scattering and individual active layers.")),
+        off_unless(hou.ButtonParmTemplate("kr_open", "Open Full Karma Settings...", script_callback_language=PY,
+            script_callback="hou.phm().open_karma(kwargs['node'])",
+            help="Native Karma Render Settings. Change linked fields on the City. Additional settings are saved in the HIP."),
+            "{ kr_enable == 0 }"))
+
+
 SEC_LOOK = ("Lookdev", "Atmosphere")  # the tabs of the Lookdev & Atmosphere section; every other tab is in Plan & Layout
 ptg = hou.ParmTemplateGroup((
     section("Plan & Layout", "s_plan", *[t for t in TABS if t.label() not in SEC_LOOK]),
@@ -1388,7 +1446,8 @@ ptg = hou.ParmTemplateGroup((
             hou.ToggleParmTemplate("crowd_graph", "Show Walk Network", default_value=False, help="Guide lines for walks and crossings."),
             txt("crowd_cache", "Crowd Cache Folder", "", "Optional USD shot cache. Empty keeps the latest layer in memory.",
                 string_type=hou.stringParmType.FileReference, file_type=hou.fileType.Directory)),
-    section("Lookdev & Atmosphere", "s_look", *[t for t in TABS if t.label() in SEC_LOOK])))
+    section("Lookdev & Atmosphere", "s_look", *[t for t in TABS if t.label() in SEC_LOOK]),
+    karma_section()))
 
 hou.hipFile.clear(suppress_save_prompt=True)
 os.makedirs(OTLS, exist_ok=True)
@@ -1506,26 +1565,56 @@ signals = sub.createNode("pythonscript", "traffic_signals")
 signals.setInput(0, crowd_view)
 signals.parm("python").set("hou.pwd().parent().hdaModule().cook_signals(hou.pwd())")
 lighting = sub.createNode("pythonscript", "lighting")  # 1.59: Lookdev > Lighting
-lighting.setInput(0, signals)
+signal_look = sub.createNode("pythonscript", "signal_look")
+signal_look.setInput(0, signals)
+signal_look.parm("python").set("hou.pwd().parent().hdaModule().cook_signal_look(hou.pwd())")
+lighting.setInput(0, signal_look)
 lighting.parm("python").set("hou.pwd().parent().hdaModule().cook_lighting(hou.pwd())")
+# The native LOP inspects its input on creation. Give it valid channel targets before conversion.
+spare = sub.parmTemplateGroup()
+spare.append(ptg.find("override_layer"))
+spare.append(ptg.find("s_render"))
+sub.setParmTemplateGroup(spare)
 over.setInput(0, lighting)
 over.parm("filepath1").setExpression('chs("../override_layer")')
 over.parm("enable1").setExpression('strlen(chs("../override_layer")) > 0')
 print("handlemissingfiles options:", over.parm("handlemissingfiles").menuItems())
 over.parm("handlemissingfiles").set("ignore")
 out = sub.node("output0") or sub.createNode("output", "output0")
-out.setInput(0, over)
+karma = sub.createNode("karmarendersettings", "karma_settings")
+karma.setInput(0, over)
+karma.setParms(dict(primpath="/Render/Metropolaris", renderproductsparentprimpath="/Render/Metropolaris/Products",
+                    rendervarsparentprimpath="/Render/Metropolaris/Vars", res_mode="manual"))
+karma.parm("resolutiony").lock(False)
+for t in ptg.entriesWithoutFolders():
+    if not t.name().startswith("kr_") or t.name() in ("kr_enable", "kr_open", "kr_shot", "kr_camera", "kr_groups",
+                                                        "kr_data", "kr_crypto", "kr_atmosphere"):
+        continue
+    key = t.name()[3:]
+    for k in (("resolutionx", "resolutiony") if key == "resolution" else (key,)):
+        ch = "chs" if isinstance(t, hou.StringParmTemplate) else "ch"
+        karma.parm(k).setExpression('%s("../kr_%s")' % (ch, k), hou.exprLanguage.Hscript)
+karma.parm("camera").setExpression("hou.pwd().parent().hdaModule().karma_camera(hou.pwd().parent())", hou.exprLanguage.Python)
+aovs = sub.createNode("pythonscript", "city_aovs")
+aovs.setInput(0, karma)
+aovs.parm("python").set("hou.pwd().parent().hdaModule().cook_render(hou.pwd())")
+render_switch = sub.createNode("switch", "render_enabled")
+render_switch.setInput(0, over)
+render_switch.setInput(1, aovs)
+render_switch.parm("input").setExpression('ch("../kr_enable")')
+out.setInput(0, render_switch)
 sub.layoutChildren()
 
-node = sub.createDigitalAsset(name="metropolaris::city::1.59", hda_file_name=HDA, description="Metropolaris",
+node = sub.createDigitalAsset(name="metropolaris::city::1.60", hda_file_name=HDA, description="Metropolaris",
                               min_num_inputs=0, max_num_inputs=1, ignore_external_references=True, create_backup=False)
 d = node.type().definition()
 d.setParmTemplateGroup(ptg)
+d.addSection("EditableNodes", "karma_settings")
 with open(ROOT + "/src/metropolaris.py", encoding="utf-8") as fh, open(ROOT + "/src/metropolaris_library.py", encoding="utf-8") as fa:
     # 1.27: the Library module rides along as a string; metropolaris.library_module() makes it its own module
     with open(ROOT + "/src/osm_import.py", encoding="utf-8") as fo:  # 1.35: the tiled-map reader (the cook and the Map window share it)
         with open(ROOT + "/src/traffic.py", encoding="utf-8") as ft, open(ROOT + "/src/crowds.py", encoding="utf-8") as fc:
-            d.addSection("PythonModule", "_ROADWAYS_SRC = %r\n" % Path(ROOT, "src/roadways.py").read_text(encoding="utf8") + "_LIBRARY_SRC = %r\n_OSM_SRC = %r\n" % (fa.read(), fo.read()) + fh.read() + "\n" + ft.read() + "\n" + fc.read() + "\n" + Path(ROOT, "src/signals.py").read_text(encoding="utf8") + "\n" + Path(ROOT, "src/lighting.py").read_text(encoding="utf8"))
+            d.addSection("PythonModule", "_ROADWAYS_SRC = %r\n" % Path(ROOT, "src/roadways.py").read_text(encoding="utf8") + "_LIBRARY_SRC = %r\n_OSM_SRC = %r\n" % (fa.read(), fo.read()) + fh.read() + "\n" + ft.read() + "\n" + fc.read() + "\n" + Path(ROOT, "src/signals.py").read_text(encoding="utf8") + "\n" + Path(ROOT, "src/lighting.py").read_text(encoding="utf8") + "\n" + Path(ROOT, "src/karma.py").read_text(encoding="utf8"))
 d.setExtraFileOption("PythonModule/IsPython", True)
 abi = "cp%d%d" % sys.version_info[:2]
 wheel = Path(ROOT, "vendor", "shapely-2.1.2-%s-%s-win_amd64.whl" % (abi, abi)).read_bytes()

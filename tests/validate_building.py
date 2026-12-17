@@ -1,4 +1,4 @@
-"""Validate otls/metropolaris_building_1.59.hda (SOP building generator) and its use as a Metropolaris model library.
+"""Validate otls/metropolaris_building_1.60.hda (SOP building generator) and its use as a Metropolaris model library.
 
     hython tests/validate_building.py
 """
@@ -17,16 +17,16 @@ sys.path.insert(0, ROOT + "/src")
 import metropolaris as m
 
 OTLS = os.environ.get("METROPOLARIS_OTLS_DIR") or ROOT + "/otls"  # another Houdini's build
-HDA = OTLS + "/metropolaris_building_1.59.hda"
+HDA = OTLS + "/metropolaris_building_1.60.hda"
 hou.hda.installFile(HDA, change_oplibraries_file=False)
 d = hou.hda.definitionsInFile(HDA)[0]
-assert d.nodeTypeName() == "metropolaris::building::1.59"
+assert d.nodeTypeName() == "metropolaris::building::1.60"
 PARTS = {"wall", "trim", "glass", "frame", "metal", "shop", "door", "sign", "awning", "roof", "wood"}
 
 # 1. native SOPs only: no Python nodes, no Python module, the export button is HScript
 assert "PythonModule" not in d.sections(), "generator must not carry Python"
 geo = hou.node("/obj").createNode("geo")
-b = geo.createNode("metropolaris::building::1.59")
+b = geo.createNode("metropolaris::building::1.60")
 b.cook(force=True)  # a locked asset creates its contents on first cook
 kinds = collections.Counter(n.type().name() for n in b.allSubChildren())
 assert len(kinds) > 10 and not any("python" in k for k in kinds), kinds
@@ -132,7 +132,7 @@ print("OK  building: native SOPs only (%d nodes, no Python), base centred, parts
 
 import hda_update  # noqa: E402
 
-CITY = OTLS + "/metropolaris_city_1.59.hda"
+CITY = OTLS + "/metropolaris_city_1.60.hda"
 src_upd = open(ROOT + "/src/hda_update.py", encoding="utf-8").read()
 for f in (HDA, CITY):
     hou.hda.installFile(f, change_oplibraries_file=False)  # the city file is not always on the HOUDINI_PATH (a version not installed yet)

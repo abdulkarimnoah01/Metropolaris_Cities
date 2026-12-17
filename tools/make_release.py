@@ -51,6 +51,10 @@ def payload_files():
 
 
 def notes():
+    if version() == "1.60":
+        return ["Render & Sample integrates native Karma CPU and XPU controls, city IDs, Cryptomatte and light groups.",
+                "Lookdev recovers legacy painted cells and supports Fast Preview for street lights and traffic signals.",
+                "Manhattan Aerial v008 opens at dusk with independent city, street and signal lighting."]
     if version() == "1.59":
         return ["Every street lamp lights the street in Karma through one light inside each lamp model.",
                 "Lookdev > Lighting sets lamps and signals city-wide; the Lookdev viewport HUD (F6 > L) shows the same controls.",
@@ -78,12 +82,17 @@ def build(out, allow_dirty=False, ver=None):
     required.update({"src/osm_adapt.py", "tests/validate_osm_adapt.py", "tests/validate_pull_assets.py",
                      "tests/validate_industrial.py", "tests/validate_planting_traffic.py"})
     required.update({"src/hud_overlay.py", "src/section_hud_overlay.py", "src/city_state.py", "tests/validate_shortcuts.py"})
-    required.update({"h22/Manhattan/Aerial/README.md", "h22/Manhattan/Aerial/metropolaris_manhattan_live_v007.hip"})
+    required.update({"h22/Manhattan/Aerial/README.md", "h22/Manhattan/Aerial/metropolaris_manhattan_live_v007.hip",
+                     "h22/Manhattan/Aerial/metropolaris_manhattan_live_v008.hip", "tools/make_aerial_demo.py",
+                     "tests/validate_aerial.py"})
     required.update({"src/signals.py", "tests/validate_signals.py", "tools/prepare_signals.py",
                      "tools/portable_signals.py", "tools/make_signal_demo.py", "launchers/Open Signals Demo.cmd", "h22/Traffic_Crowds/metropolaris_signals_v002.hip",
                      "assets/traffic/Traffic.usdc", "assets/traffic/Looks.usda"})
+    required.update({"src/karma.py", "tests/validate_karma.py", "tools/make_render_demo.py",
+                     "h22/Look_Publish/metropolaris_render_v001.hip"})
     required.update({"src/lighting.py", "tests/validate_lighting.py", "tools/make_lighting_demo.py",
-                     "launchers/Open Lighting Demo.cmd", "h22/Look_Publish/metropolaris_lighting_v001.hip"})
+                     "launchers/Open Lighting Demo.cmd", "h22/Look_Publish/metropolaris_lighting_v001.hip",
+                     "h22/Look_Publish/metropolaris_lighting_v002.hip"})
     required.update(f"assets/traffic/Textures/{name}.png" for name in
                     ("Red", "RedLit", "Amber", "AmberLit", "Green", "GreenLit", "GlassNormal",
                      "Iron", "IronNormal", "IronRough", "Nickel", "NickelNormal", "NickelRough",

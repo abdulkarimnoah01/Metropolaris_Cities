@@ -324,3 +324,16 @@
 - Store deck render and proxy meshes plus shared box instancers under the owner tile's Transport/Roadways scope. Keep these subtrees outside the general static snapshot. Key the road cache by alignment, options, port openings and pier contact. Preserve unmodified v1.56 definitions and scenes.
 - 1.59 (2026-12-17): Karma CPU and XPU render UsdLux lights inside PointInstancer prototypes (one light per lamp model lights every lamp) and also render lights with purpose proxy, so viewport-only preview lights must be turned off before rendering (husk test, means 0.230 vs 0.459).
 - 1.59 (2026-12-17): lamp light base intensity 1500 (SphereLight r 0.15, normalize off, about 7.6 m up): Karma CPU and XPU put the lamp pool centre at about 0.19 linear on the grid test at Night (1000 gave 0.125).
+
+### 1.60 development · Render & Sample
+
+- Put the native Karma Render Settings LOP after overrides. Only this child is editable in the locked City. The switch bypasses the whole branch so a studio can own the RenderSettings prim. Preserve the standalone Python API's legacy product.
+- Sample the output filename using the native frame range. Reading the current frame in the AOV node would cook the City output on every scrub. Merge city planes into the beauty product and keep native planes by name.
+- Tag IDs after instancer merging. Keep the primvars available to external renderers while the master switch is off. The existing ID toggle still controls tagging. Keep output and sampling changes out of upstream caches.
+
+### 1.60 development · Lighting
+
+- Panel-only modes bypass terrain and brush work. Skip legacy numeric grid cells only in the range written by the 1.59 brush. Keep lot and zone validation strict.
+- Separate signal look from geometry and street lamps. Fast Preview explicitly limits lights on the stage, since Karma can still render proxy lights. Keep full lighting as the default.
+- Independent lighting switches use the existing parameter names. Only the optional Night and Dusk schedule reads the selected mode. City Lighting controls the environment and architectural emission.
+- Manhattan Aerial v008 references the shared HDA. Keep the v007 public snapshot marker for kit resolution. The layout LOP keeps proxy buildings out of renders. Remove the old daylight override and duplicate settings from the new scene only.

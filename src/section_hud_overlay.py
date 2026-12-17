@@ -308,9 +308,12 @@ if QtCore is not None:
                 box.setValue(value)
                 box.setEnabled(on)
                 box.setFixedWidth(96)
-                box.editingFinished.connect(lambda b=box, k=key, v=value: b.value() != v and self.on_action("set", key=k, value=b.value()))
+                # Compare with the displayed value. Focus alone must not round a precise parameter.
+                box.editingFinished.connect(lambda b=box, k=key, v=box.value(): b.value() != v and self.on_action("set", key=k, value=b.value()))
                 row.addWidget(box)
 
+            head("City Lighting", "look_on", L["look_on"])
+            hud_divider(lay)
             head("Street Lamps", "lamp_on", L["lamp_on"])
             row = self._line(lay)
             for token, text in LOOKDEV_WHEN:
@@ -334,7 +337,13 @@ if QtCore is not None:
             view = self._button(self.inspector, "Viewport Lights", "seg", L["lamp_view"], L["lamp_on"])
             view.setToolTip("Preview the lamps nearest the camera as real lights in the GL / VK viewport. Turn off before rendering.")
             view.clicked.connect(lambda checked=False: self.on_action("toggle", key="lamp_view"))
-            lay.addWidget(view)
+            row = self._line(lay)
+            fast = self._button(self.inspector, "Fast Preview", "seg", L["lamp_draft"])
+            fast.setToolTip("Limit the stage to 8 nearby street lamps and 4 signal lights. Turn off before final render.")
+            fast.clicked.connect(lambda checked=False: self.on_action("toggle", key="lamp_draft"))
+            row.addWidget(fast, 1)
+            view.setEnabled(L["lamp_on"] and not L["lamp_draft"])
+            row.addWidget(view, 1)
             hud_divider(lay)
             head("Traffic Signals", "sig_on", L["sig_on"])
             for r in L["signals"]:

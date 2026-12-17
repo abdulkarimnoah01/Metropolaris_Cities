@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import hou
 from pxr import UsdGeom
 
-version = os.getenv("METROPOLARIS_CITY_VERSION", "1.59")
+version = os.getenv("METROPOLARIS_CITY_VERSION", "1.60")
 otls = Path(os.environ.get("METROPOLARIS_OTLS_DIR", Path(__file__).resolve().parents[1] / "otls"))
 hou.hda.installFile(str(otls / f"metropolaris_city_{version}.hda"), change_oplibraries_file=False)
 n = hou.node("/stage").createNode(f"metropolaris::city::{version}")

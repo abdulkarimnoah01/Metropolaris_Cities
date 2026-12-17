@@ -4573,6 +4573,11 @@ def authored_load(text):
             out.pop("keyzones")
     out["lookdev"] = {}
     for k, v in dict(a.get("lookdev", {})).items():  # 1.24 Lookdev
+        # 1.59 treated clicks in the Lookdev panel's viewport as density dabs.
+        # Ignore only their exact cell/value shape. Never relax zone or lot validation.
+        if (type(v) in (int, float) and DENSITY_RANGE[0] <= v <= DENSITY_RANGE[1]
+                and re.fullmatch(r"-?[0-9]+,-?[0-9]+", k)):
+            continue
         if not isinstance(v, dict) or set(v) - set(LOOKDEV_KEYS):
             raise ValueError("Lookdev %s: the keys are %s" % (k, ", ".join(LOOKDEV_KEYS)))
         authored_lookdev(out, k, **v)
@@ -4789,6 +4794,8 @@ def authored_paint_height(a, x, z, radius, factor, touched, kind="height"):
     """Height Paint dab: each cell under the brush is multiplied by `factor` once per stroke (`touched`: the keys done in
     this stroke), so the result does not depend on mouse speed. factor None resets the cells to 1. Returns the new keys.
     kind "density": the same on the Density Paint factors (authored_paint_density)."""
+    if kind not in ("height", "density"):
+        raise ValueError("Unknown paint channel %r" % kind)
     lo, hi = HEIGHT_RANGE if kind == "height" else DENSITY_RANGE
     cells = a[kind]
     new = [k for k in authored_cells(a, x, z, radius) if k not in touched]
@@ -8511,7 +8518,57 @@ DATA_AOVS = (("albedo", "color3f", "lpe", "CDA"), ("depth", "float", "raw", "ray
              ("P", "point3f", "raw", "ray:hitP"))
 
 
-def author_id_aovs(stage, root, with_ids=True, light=False):
+def _city_vars(stage, top, base, n, light, data=True, crypto=True, groups=None):
+    """Shared RenderVars for native H22 settings and standalone USD builds."""
+    vars_ = []
+    if groups is None:
+        groups = light
+    if groups:
+        for lname, tag in (("Sun", "sun"), ("Sky", "sky")):  # the light-group planes read these tags
+            lp = stage.GetPrimAtPath("%s/Lights/%s" % (top, lname))
+            if lp:
+                lp.CreateAttribute("inputs:karma:light:lpetag", Sdf.ValueTypeNames.String).Set(tag)
+    for lname, lpe in LIGHT_AOVS:
+        if (groups if lname.startswith("light_") else light):
+            vars_.append(_render_var(stage, base.AppendChild(lname), lname, lpe))
+    if data:
+        for dname, dtype, stype, sname in DATA_AOVS:
+            rv = UsdRender.Var.Define(stage, base.AppendChild(dname))
+            rv.CreateDataTypeAttr(dtype)
+            rv.CreateSourceTypeAttr(stype)
+            rv.CreateSourceNameAttr(sname)
+            for k in ("aov", "aov:husk"):
+                rv.GetPrim().CreateAttribute("driver:parameters:%s:name" % k, Sdf.ValueTypeNames.String).Set(dname)
+                rv.GetPrim().CreateAttribute("driver:parameters:%s:format" % k, Sdf.ValueTypeNames.Token).Set(
+                    "float" if dtype == "float" else "float3" if dtype == "point3f" else "half3" if dtype == "normal3f" else "color3h")
+            if stype == "raw":  # the closest sample, never blended
+                rv.GetPrim().CreateAttribute("driver:parameters:aov:karma:filter", Sdf.ValueTypeNames.String).Set('["minmax",{"mode":"zmin"}]')
+            vars_.append(rv.GetPath())
+    for v in AOV_VARS if n else ():
+        rv = UsdRender.Var.Define(stage, base.AppendChild(v))
+        rv.CreateDataTypeAttr("float")  # an int dataType comes out scaled; whole numbers read back exactly as floats
+        rv.CreateSourceTypeAttr("primvar")
+        rv.CreateSourceNameAttr("mp_" + v)
+        for k in ("aov", "aov:husk"):
+            rv.GetPrim().CreateAttribute("driver:parameters:%s:name" % k, Sdf.ValueTypeNames.String).Set("mp_" + v)
+            rv.GetPrim().CreateAttribute("driver:parameters:%s:format" % k, Sdf.ValueTypeNames.Token).Set("float")
+        rv.GetPrim().CreateAttribute("driver:parameters:aov:karma:filter", Sdf.ValueTypeNames.String).Set('["minmax",{"mode":"zmin"}]')  # the closest sample: ids are never blended
+        vars_.append(rv.GetPath())
+    for v, rank in zip(AOV_VARS, (6, 2, 2, 2)) if n and crypto else ():  # Cryptomatte (Nuke, Fusion, COPs): a hashed name per id, a manifest in the EXR
+        rv = UsdRender.Var.Define(stage, base.AppendChild("crypto_" + v))
+        rv.CreateDataTypeAttr("color4f")
+        rv.CreateSourceTypeAttr("primvar")
+        rv.CreateSourceNameAttr("mp_%s_name" % v)
+        for k in ("aov", "aov:husk"):
+            rv.GetPrim().CreateAttribute("driver:parameters:%s:name" % k, Sdf.ValueTypeNames.String).Set("crypto_" + v)
+            rv.GetPrim().CreateAttribute("driver:parameters:%s:format" % k, Sdf.ValueTypeNames.Token).Set("color4f")
+        rv.GetPrim().CreateAttribute("driver:parameters:aov:karma:cryptomatte", Sdf.ValueTypeNames.Bool).Set(True)
+        rv.GetPrim().CreateAttribute("driver:parameters:aov:karma:cryptomatterank", Sdf.ValueTypeNames.Int).Set(rank)
+        vars_.append(rv.GetPath())
+    return vars_
+
+
+def author_id_aovs(stage, root, with_ids=True, light=False, tags_only=False):
     """1.37: with `light`, the lighting AOVs (LIGHT_AOVS, DATA_AOVS) in the product too, and the sun and sky tagged for the light-group planes.
     With `with_ids`: the four ID primvars on every active instancer under <root>/Tiles and <root>/Merged that has instance ids, and
     <top>/Render/Ids: one RenderVar per primvar (a float AOV named mp_<name>, whole numbers, closest sample) in a product of its own. Returns the number
@@ -8535,51 +8592,14 @@ def author_id_aovs(stage, root, with_ids=True, light=False):
                 pv.CreatePrimvar("mp_%s_name" % v, Sdf.ValueTypeNames.StringArray, UsdGeom.Tokens.vertex).Set(
                     Vt.StringArray([lists[k][c - 1] if c else "(none)" for c in codes[k].tolist()]))
             n += 1
+    if tags_only:
+        return n
     top = Sdf.Path(root).GetParentPath()
     rs = UsdRender.Settings(stage.GetPrimAtPath(top.AppendPath("Render/Settings")))
     if (n or light) and rs:
         base = top.AppendPath("Render/Ids")
         vars_ = [_render_var(stage, base.AppendChild("C"), "C", "C.*[LO]", True)]  # husk wants a colour plane in every product
-        if light:
-            for lname, tag in (("Sun", "sun"), ("Sky", "sky")):  # the light-group planes read these tags
-                lp = stage.GetPrimAtPath("%s/Lights/%s" % (top, lname))
-                if lp:
-                    lp.CreateAttribute("inputs:karma:light:lpetag", Sdf.ValueTypeNames.String).Set(tag)
-            for lname, lpe in LIGHT_AOVS:
-                vars_.append(_render_var(stage, base.AppendChild(lname), lname, lpe))
-            for dname, dtype, stype, sname in DATA_AOVS:
-                rv = UsdRender.Var.Define(stage, base.AppendChild(dname))
-                rv.CreateDataTypeAttr(dtype)
-                rv.CreateSourceTypeAttr(stype)
-                rv.CreateSourceNameAttr(sname)
-                for k in ("aov", "aov:husk"):
-                    rv.GetPrim().CreateAttribute("driver:parameters:%s:name" % k, Sdf.ValueTypeNames.String).Set(dname)
-                    rv.GetPrim().CreateAttribute("driver:parameters:%s:format" % k, Sdf.ValueTypeNames.Token).Set(
-                        "float" if dtype == "float" else "float3" if dtype == "point3f" else "half3" if dtype == "normal3f" else "color3h")
-                if stype == "raw":  # the closest sample, never blended
-                    rv.GetPrim().CreateAttribute("driver:parameters:aov:karma:filter", Sdf.ValueTypeNames.String).Set('["minmax",{"mode":"zmin"}]')
-                vars_.append(rv.GetPath())
-        for v in AOV_VARS if n else ():
-            rv = UsdRender.Var.Define(stage, base.AppendChild(v))
-            rv.CreateDataTypeAttr("float")  # an int dataType comes out scaled; whole numbers read back exactly as floats
-            rv.CreateSourceTypeAttr("primvar")
-            rv.CreateSourceNameAttr("mp_" + v)
-            for k in ("aov", "aov:husk"):
-                rv.GetPrim().CreateAttribute("driver:parameters:%s:name" % k, Sdf.ValueTypeNames.String).Set("mp_" + v)
-                rv.GetPrim().CreateAttribute("driver:parameters:%s:format" % k, Sdf.ValueTypeNames.Token).Set("float")
-            rv.GetPrim().CreateAttribute("driver:parameters:aov:karma:filter", Sdf.ValueTypeNames.String).Set('["minmax",{"mode":"zmin"}]')  # the closest sample: ids are never blended
-            vars_.append(rv.GetPath())
-        for v, rank in zip(AOV_VARS, (6, 2, 2, 2)) if n else ():  # Cryptomatte (Nuke, Fusion, COPs): a hashed name per id, a manifest in the EXR
-            rv = UsdRender.Var.Define(stage, base.AppendChild("crypto_" + v))
-            rv.CreateDataTypeAttr("color4f")
-            rv.CreateSourceTypeAttr("primvar")
-            rv.CreateSourceNameAttr("mp_%s_name" % v)
-            for k in ("aov", "aov:husk"):
-                rv.GetPrim().CreateAttribute("driver:parameters:%s:name" % k, Sdf.ValueTypeNames.String).Set("crypto_" + v)
-                rv.GetPrim().CreateAttribute("driver:parameters:%s:format" % k, Sdf.ValueTypeNames.Token).Set("color4f")
-            rv.GetPrim().CreateAttribute("driver:parameters:aov:karma:cryptomatte", Sdf.ValueTypeNames.Bool).Set(True)
-            rv.GetPrim().CreateAttribute("driver:parameters:aov:karma:cryptomatterank", Sdf.ValueTypeNames.Int).Set(rank)
-            vars_.append(rv.GetPath())
+        vars_ += _city_vars(stage, top, base, n, light, data=light)
         pd = UsdRender.Product.Define(stage, base.AppendChild("Product"))
         pd.CreateProductNameAttr("render/city.$F4.exr")
         pd.CreateOrderedVarsRel().SetTargets(vars_)
@@ -10000,10 +10020,11 @@ def build(stage, feats, P):
     pc.CreateClippingRangeAttr(Gf.Vec2f(1, diag * 4))
     if P["atmo_fog"] and not P.get("atmo_later"):  # the HDA authors it in its atmosphere node (cook_atmosphere)
         author_global_atmosphere(stage, top, P, lo, hi)
-    rs = UsdRender.Settings.Define(stage, top + "/Render/Settings")
-    rs.CreateResolutionAttr(Gf.Vec2i(1280, 720))
-    rs.CreateCameraRel().SetTargets([top + "/Cameras/Skyline"])
-    rs.CreateIncludedPurposesAttr(["default", "render"])  # 1.37: renders always take the full models, never the viewport proxies
+    if not P.get("render_later"):
+        rs = UsdRender.Settings.Define(stage, top + "/Render/Settings")
+        rs.CreateResolutionAttr(Gf.Vec2i(1280, 720))
+        rs.CreateCameraRel().SetTargets([top + "/Cameras/Skyline"])
+        rs.CreateIncludedPurposesAttr(["default", "render"])  # 1.37: renders always take the full models, never the viewport proxies
 
     # ---- street level: sidewalks, markings, lights, furniture, trees, vehicles, people (cached; LOD filters after)
     lod = None
@@ -11979,6 +12000,8 @@ def publish_stage(stage, outdir, city_root="/World/City", tiles=None, atmosphere
     root.pseudoRoot.SetInfo("metersPerUnit", 1.0)
     root.defaultPrim = Sdf.Path(city_root).GetPrefixes()[0].name
     settings = Sdf.Path(city_root).GetParentPath().AppendPath("Render/Settings")
+    if root.GetPrimAtPath("/Render/Metropolaris"):
+        settings = Sdf.Path("/Render/Metropolaris")
     if root.GetPrimAtPath(settings):
         root.pseudoRoot.SetInfo("renderSettingsPrimPath", str(settings))  # so husk finds camera and resolution
     os.makedirs(os.path.join(outdir, "tiles"), exist_ok=True)
@@ -13146,9 +13169,10 @@ def cook(lop):
          for p in hda.parms() if not isinstance(p.parmTemplate(), (hou.ButtonParmTemplate, hou.SeparatorParmTemplate, hou.LabelParmTemplate,
                                                                     hou.FolderSetParmTemplate))
          and p.name() not in OPTIMIZE_ONLY and p.name() not in UI_ONLY and not atmo_only(p.name())
-         and not p.name().startswith(("traffic_", "crowd_", "paving_", "lamp_", "sig_"))}
+         and not p.name().startswith(("traffic_", "crowd_", "paving_", "lamp_", "sig_", "kr_"))}
     # 1.12: the camera, LOD, display and viewport-proxy parameters are read by the next node (cook_optimize), so editing them
     # or scrubbing the frame never re-cooks the city
+    P["render_later"] = 1  # Optional native Karma branch downstream of artist overrides
     P["optimize_later"] = 1
     P["atmo_later"] = 1  # 1.28: the atmosphere node (cook_atmosphere) authors the air after optimize
     P["models"] = [(P["model_family%d" % i], P["model_file%d" % i], P["model_stretch%d" % i])
@@ -13286,10 +13310,12 @@ def cook_optimize(lop):
     import hou
     hda = lop.parent()
     P = {p.name(): (p.evalAsString() if isinstance(p.parmTemplate(), hou.MenuParmTemplate) else p.eval())
-         for p in hda.parms() if p.name() in OPTIMIZE_ONLY and p.name() not in ("cam_frame", "cam_info", "optimize_later")}
+         for p in hda.parms() if p.name() in OPTIMIZE_ONLY and p.name() not in ("cam_frame", "cam_info", "optimize_later", "aov_light")}
     P["city_root"] = hda.evalParm("city_root")
     # the frame ($FF) only while the camera matters, so the node is not time dependent otherwise
     P["cam_frame"] = hda.evalParm("cam_frame") if P.get("cam_on") or P.get("lod_on") else None
+    if (P.get("cam_on") or P.get("lod_on")) and not P.get("cam_prim") and hda.evalParm("kr_enable"):
+        P["cam_prim"] = karma_camera(hda)
     P = dict(DEFAULTS, **P)
     stage, report, t0 = lop.editableStage(), {}, time.perf_counter()
     try:
@@ -13299,8 +13325,8 @@ def cook_optimize(lop):
         t1b = time.perf_counter()
         if P.get("merge_on"):
             merge_instancers(stage, P, report)
-        if P.get("aov_ids") or P.get("aov_light"):
-            report["aovIds"] = author_id_aovs(stage, P["city_root"].rstrip("/"), bool(P.get("aov_ids")), bool(P.get("aov_light")))
+        if P.get("aov_ids"):
+            report["aovIds"] = author_id_aovs(stage, P["city_root"].rstrip("/"), tags_only=True)
     except (ValueError, OSError) as e:
         raise hou.NodeError(str(e))
     t2 = time.perf_counter()
@@ -13324,7 +13350,7 @@ def _render_var(stage, path, name, lpe, color4=False):
     return v.GetPath()
 
 
-def author_atmo_aovs(stage, top, layers, animate):
+def author_atmo_aovs(stage, top, layers, animate, tags_only=False):
     """1.28 Karma: each layer's volumes carry the LPE tag atmo_<layer> (Global Atmosphere: atmo_global) and, when
     animated, velocity blur (the vel field); <top>/Render/Atmosphere holds the beauty, one AOV per layer
     (C<V.'atmo_<layer>'>.*L: light scattered first in that layer) and the combined atmosphere (CV.*L), as the render
@@ -13340,6 +13366,8 @@ def author_atmo_aovs(stage, top, layers, animate):
         if pr.IsA(UsdVol.Volume):
             pv.CreatePrimvar("karma:object:vblur", Sdf.ValueTypeNames.Int, UsdGeom.Tokens.constant).Set(1 if animate else 0)
         used += [tag] if tag not in used else []
+    if tags_only:
+        return
     rs = UsdRender.Settings(stage.GetPrimAtPath(top + "/Render/Settings"))
     if not (used and rs):
         return
@@ -13399,7 +13427,7 @@ def cook_atmosphere(lop):
     b = city.GetCustomDataByKey("metropolaris:bounds") if city else None
     if b and P["atmo_fog"]:
         author_global_atmosphere(stage, top, P, list(b[:3]), list(b[3:]))
-    author_atmo_aovs(stage, top, [l for l in ATMO_LAYERS if P[atmo_layer_parm(l, "on")]], P["atmo_animate"])
+    author_atmo_aovs(stage, top, [l for l in ATMO_LAYERS if P[atmo_layer_parm(l, "on")]], P["atmo_animate"], tags_only=True)
     sh = atmo_shot(hda)
     cam = sh["camera"]
     cp = stage.GetPrimAtPath(cam) if cam else None
@@ -14071,3 +14099,4 @@ else:
     exec(compile(_RWPath(__file__).with_name("traffic.py").read_text(encoding="utf8"), "traffic.py", "exec"))
     exec(compile(_RWPath(__file__).with_name("signals.py").read_text(encoding="utf8"), "signals.py", "exec"))
     exec(compile(_RWPath(__file__).with_name("lighting.py").read_text(encoding="utf8"), "lighting.py", "exec"))
+    exec(compile(_RWPath(__file__).with_name("karma.py").read_text(encoding="utf8"), "karma.py", "exec"))

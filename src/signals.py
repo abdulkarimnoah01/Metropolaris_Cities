@@ -143,17 +143,21 @@ def _signal_events(start,end,fps,phase):
             previous = pair
 
 
-def _signal_spill(stage, path, pos, yaw, group, events, strength):
+def _signal_spill(stage, path, pos, yaw, group, events, strength, colors, settings):
     """One shaded disk per nearby head, stepping between lens centers without interpolation."""
     light = UsdLux.DiskLight.Define(stage,path)
+    light.GetPrim().CreateAttribute("inputs:karma:light:lpetag", Sdf.ValueTypeNames.String).Set("signals")
     light.CreateRadiusAttr(.125)
     light.CreateNormalizeAttr(False)
     light.CreateIntensityAttr(float(strength))
     light.CreatePurposeAttr("render")
     light.GetPrim().CreateAttribute("inputs:karma:light:renderlightgeo",Sdf.ValueTypeNames.Bool,custom=False).Set(False)
     shaping = UsdLux.ShapingAPI.Apply(light.GetPrim())
-    shaping.CreateShapingConeAngleAttr(53.)
-    shaping.CreateShapingConeSoftnessAttr(.6)
+    shaping.CreateShapingConeAngleAttr(settings["sig_spread"] * .5)
+    shaping.CreateShapingConeSoftnessAttr(settings["sig_softness"])
+    light.CreateExposureAttr(settings["sig_exposure"])
+    light.GetPrim().CreateAttribute("mp:role", Sdf.ValueTypeNames.Token).Set("signal")
+    light.GetPrim().CreateAttribute("mp:fixture", Sdf.ValueTypeNames.String).Set(light.GetPrim().GetName())
     move = light.AddTranslateOp()
     light.AddRotateYOp().Set(math.degrees(yaw)+180.)
     light.AddRotateXOp().Set(-12.)
@@ -167,7 +171,7 @@ def _signal_spill(stage, path, pos, yaw, group, events, strength):
             move.Set(point,frame-.001)
             hue.Set(color,frame-.001)
         point = Gf.Vec3d(*_signal_offset(pos,yaw,(index-1)*.367,0,.465))
-        color = Gf.Vec3f(*_SIGNAL_COLORS[index])
+        color = colors[index]
         move.Set(point,frame)
         hue.Set(color,frame)
         last = index
@@ -322,10 +326,8 @@ def cook_signals(lop):
     if not rows:
         return
     base = root+"/Traffic"
-    glow = max(0.,float(node.evalParm("traffic_glow")))
-    spill = max(0.,float(node.evalParm("traffic_spill")))
-    limit = min(128,max(0,node.evalParm("traffic_light_limit")))
-    mast,arm,cap,heads = _signal_prototypes(stage,base,file.as_posix(),glow,standard)
+    # Unit emission. The downstream signal_look node owns intensity and spill.
+    mast,arm,cap,heads = _signal_prototypes(stage,base,file.as_posix(),1.,standard)
     unit = (1.,1.,1.)
     for name,proto in (("Masts",mast),("Arms",arm),("Caps",cap),("Lamps",None)):
         inst = []
@@ -345,10 +347,9 @@ def cook_signals(lop):
     indices.Set([events[0][1][r[4]] for r in rows])
     for f,pair in events:
         indices.Set([pair[r[4]] for r in rows],f)
-    if not limit or not spill or not glow:
-        return
+    # Keep the ordered fixtures and shared clock on the stage. No per-edit
+    # graph pass, sign construction or second read/write of every colour sample.
     eye = shot_eye(stage,node,root,start,[r[1] for r in rows])
-    closest = sorted(rows,key=lambda r:(math.dist(eye,r[1]),r[0]))[:limit]
-    for tag,pos,yaw,reach,group in closest:
-        _signal_spill(stage,base+"/Spill/"+_legal(tag),_signal_offset(pos,yaw,-reach,6.1,0),
-                      yaw,group,events,spill*glow*4.)
+    closest = sorted(rows,key=lambda r:(math.dist(eye,r[1]),r[0]))[:128]
+    prim.CreateAttribute("metropolaris:signalLighting", Sdf.ValueTypeNames.String).Set(
+        json.dumps((closest, events), separators=(",",":")))

@@ -771,6 +771,10 @@ class CityState(object):
                 raise
             traceback.print_exc()
             self.shud_msg = "that did not work (see the console)"
+        # A lighting action changes no Plan overlays, lot picks or legend.
+        if act != "section" and self._mode() == "lookdev":
+            self._shud_refresh()
+            return
         self._overlays(force=True)
         self._hud()
 
@@ -908,6 +912,9 @@ class CityState(object):
     def _switch(self, mode):
         if mode == "edit":
             self._m().edit_select(self.node, plan_edit_target(self))
+        if self.stroke is not None:
+            self.stroke = None
+            self.marks.show(False)
         self.node.parm("ia_mode").set(mode)
         self._road_clear()
         self.kz_pts, self.kz_free = [], None
@@ -968,11 +975,12 @@ class CityState(object):
 
     def _overlays(self, force=False):
         """Locked buildings (blue boxes), demolished footprints (red), and in the paint modes the painted cells."""
-        ix, a, mode = self._index(), self._authored(), self._mode()
+        ix, mode = self._index(), self._mode()
         key = (id(ix), ix and ix["serial"], self.node.evalParm("authored") if self.stroke is None else None, mode,
                self.node.evalParm("veg_sel"), self.node.evalParm("kz_sel"), self.node.evalParm("ia_kz_tool"), self.node.evalParm("ia_kz_layer"))
         if key == self.drawn_key and not force and self.stroke is None:
             return
+        a = self._authored()
         self.drawn_key = key
         if ix and mode in ("edit", "inspect"):
             plan_highlight(self, ix)
@@ -1545,12 +1553,15 @@ class CityState(object):
 
     @guarded
     def onMouseEvent(self, kwargs):
+        mode = self._mode()
+        # Panel-only tools leave navigation to Solaris. No terrain, picking or stroke.
+        if mode in ("lookdev", "traffic"):
+            return False
         ev = kwargs["ui_event"]
         dev, reason = ev.device(), ev.reason()
         R = hou.uiEventReason
         o, d = self._ray(ev)
         p = self._ground(o, d)
-        mode = self._mode()
         if mode=="road" and self._rt()=="infrastructure":
             panel = self.road_panel
             if not panel or not panel.shown or panel.view!=2 or p is None:
@@ -1587,7 +1598,7 @@ class CityState(object):
                 self._hud()
                 return True
             return False
-        if mode in ("traffic", "crowds"):
+        if mode == "crowds":
             self.ring.show(False)
             self.hbox.show(False)
             return False
@@ -1779,7 +1790,7 @@ class CityState(object):
             self.marks.setGeometry(boxes_geo(box_corners(ix, [ix["row"][k] for k in self.ids])))
             self.marks.show(True)
             return
-        if p is None:
+        if p is None or mode not in BRUSH:
             return
         r = self.node.evalParm("ia_radius")
         if mode == "sculpt" and self.last is None:  # Flatten levels to the ground where the stroke starts
@@ -1800,7 +1811,7 @@ class CityState(object):
                 m.authored_sculpt(self.stroke, q[0], q[2], r, "reset" if shift else self._sculpt_op(ctrl), nd.evalParm("ia_sculpt_amount"),
                                   self.touched, m.GROUND.get(nd.evalParm("city_root").rstrip("/")), self.sculpt_target,
                                   nd.evalParm("ia_sculpt_step"))
-            else:  # height or density
+            elif mode in ("height", "density"):
                 s = self.node.evalParm("ia_strength")
                 m.authored_paint_height(self.stroke, q[0], q[2], r, None if shift else 1.0 / (1.0 + s) if ctrl else 1.0 + s,
                                         self.touched, mode)

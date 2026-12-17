@@ -6,7 +6,7 @@ Keep this file under 60 lines. Update it when a version is released or work star
 - Released **1.59 Street and traffic lighting**, 17 December 2026, tag `v1.59`, the first release of
   `abdulkarimnoah01/Metropolaris_Cities` (successor of `metropolaris-city`, full history). Houdini 22.0.368.
 - Start with [Lighting v001](../h22/Look_Publish/metropolaris_lighting_v001.hip) and the [handoff](HANDOFF.md).
-- Next development version is 1.60. Leave the 1.59 HDAs and versioned HIPs intact.
+- Development **1.60** includes [Manhattan Aerial v008](../h22/Manhattan/Aerial/metropolaris_manhattan_live_v008.hip) at dusk with independent lighting switches, [Render v001](../h22/Look_Publish/metropolaris_render_v001.hip) with Render & Sample, [Lighting v002](../h22/Look_Publish/metropolaris_lighting_v002.hip), Lookdev recovery and Fast Preview. Leave the 1.59 HDAs and versioned HIPs intact.
 
 ## Paths
 - Code trunk is the root of this checkout on `main` (repo `Metropolaris_Cities`; the owner's folder is still `metropolaris-city`). Find it with `git rev-parse --show-toplevel`.

@@ -3,6 +3,60 @@
 Every feature, tab and tool of the two assets. Start with the [README](../README.md); the Manhattan case study is in [MANHATTAN_CASE_STUDY.md](MANHATTAN_CASE_STUDY.md).
 
 
+## Render & Sample in City 1.60
+
+Open [Render v001](../h22/Look_Publish/metropolaris_render_v001.hip) in Houdini 22. Select `/stage/City`.
+The **Render & Sample** section sits beside Lookdev & Atmosphere. The demo uses Street at night,
+1280 × 720, full lighting and a downstream USD Render ROP. New cities start on Skyline at 1920 × 1080.
+
+1. **Output** chooses Karma CPU or XPU, Skyline, Street, Plan or a custom USD camera, the resolution,
+   EXR path, lossless compression, depth of field and motion blur. For a custom shot enter a camera
+   prim path such as `/World/Cameras/Shot_Main`. Ensure that camera exists upstream or in the city.
+   An incomplete path falls back to Skyline with a warning. A missing camera needs a valid replacement.
+2. **Sampling** controls CPU primary and secondary variance samples, path traced samples for CPU or XPU,
+   adaptive noise, light quality, denoising, ray depths and color limit. **Open Full Karma Settings**
+   opens the native child for advanced settings saved in the HIP. Edit channel-linked values on City.
+3. **AOVs** adds the checked groups to the native beauty product. Uncheck all groups for beauty only,
+   with denoising off. Native additional planes remain available.
+4. Use **Render to Disk** on `/stage/Render_City`. For another scene connect a USD Render ROP,
+   choose `/Render/Metropolaris` and leave the renderer on the settings default. The default output is
+   `$HIP/render/$HIPNAME.$OS.$F4.exr`. Turn off **Fast Preview** and **Viewport Lights** before finals.
+   To keep studio render settings, turn off **Enable Karma Render Settings** and point the ROP at your own prim.
+
+| AOV group | Channels and use |
+|---|---|
+| Building & City IDs | `mp_building`, `mp_district`, `mp_category`, `mp_type`. Closest-sample float channels with whole values. Zero means unassigned. Building IDs follow lot row order and can change after rebuilding the plan. Blueprint publish writes `aov_legend.json`. |
+| Named Cryptomattes | `crypto_building` uses lot names. District, category and type use the corresponding names. Requires IDs. |
+| Lighting Components | Direct and indirect diffuse and specular, transmission and emission including visible luminous surfaces. |
+| City Light Groups | `light_sun`, `light_sky`, `light_street` and `light_signals` isolate lighting contributions. Signal spill must be active. These overlap component passes. |
+| Compositing Data | Albedo, depth, N and P. |
+| Atmosphere Layers | Combined atmosphere and one plane per active tagged layer when present. |
+
+The ID toggle updates the instancer primvars used by external renderers too. Camera optimization
+uses the selected camera when enabled with an empty Camera Prim field. A camera change may then update LODs.
+
+## Lookdev in City 1.60 development
+
+Open [Lighting v002](../h22/Look_Publish/metropolaris_lighting_v002.hip) via **launchers/Open Lighting Demo.cmd**.
+Select **/stage/Lighting**, press Enter over Solaris, then **F6** and **L**. Toggle **Fast Preview** in
+the HUD or under Lookdev → Lighting → Street Lamps. The demo starts in preview. New nodes default to full lighting.
+Preview keeps emissive bulbs and lenses with up to eight street lights and four signal lights.
+Lower limits still apply. Distance uses the shot camera, the Street camera or the mean fixture position.
+**Turn off Fast Preview and Viewport Lights before final renders.** Both affect the USD stage seen by Karma.
+
+For a 1.59 scene with a numeric cell error such as Lookdev 32,-16, save a working copy and restart H22
+with 1.60 installed. Use **Metropolaris → Move Scene Nodes to the Newest Version** and review the
+list, since this can upgrade other nodes too. The loader keeps valid lot and district settings.
+
+## Independent lighting in City 1.60
+
+Under **Lookdev** or **F6 → L**, toggle **City Lighting** to remove the built-in sun, sky, signs
+and window glow while retaining street lamps and traffic lights. **Lamp Schedule** defaults to
+**Always**. **Night and Dusk** explicitly follows the selected Lighting Mode, including with
+City Lighting off. **Never** forces lamps off. **Enable Signal Lights** controls lens emission
+and direct spill for Standard traffic. The traffic simulation continues with illumination off.
+[Manhattan Aerial v008](../h22/Manhattan/Aerial/README.md) uses this setup.
+
 ## Street and traffic lighting (1.59)
 
 **Lookdev → Lighting** sets every street lamp and every traffic signal of the city at once. The `lighting` node after the signals reads only these controls, the Light menu and the Lookdev master, so an edit there never rebuilds the city.

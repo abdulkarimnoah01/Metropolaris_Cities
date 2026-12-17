@@ -6,7 +6,7 @@ import hou
 from pxr import Usd, UsdGeom, UsdLux
 
 root_dir = Path(__file__).resolve().parents[1]
-version = os.getenv("METROPOLARIS_CITY_VERSION", "1.59")
+version = os.getenv("METROPOLARIS_CITY_VERSION", "1.60")
 hou.hda.installFile(str(root_dir/"otls"/f"metropolaris_city_{version}.hda"), change_oplibraries_file=False)
 n = hou.node("/stage").createNode(f"metropolaris::city::{version}")
 m = n.hdaModule()
@@ -40,7 +40,7 @@ for k in NEW + ["traffic_glow", "traffic_spill", "traffic_light_limit"]:
     assert n.parm(k) or n.parmTuple(k), k
     assert "Lighting" in folder_of(k) and "Lookdev" in folder_of(k), (k, folder_of(k))
 assert n.evalParm("traffic_glow") == 6 and n.evalParm("traffic_spill") == 1 and n.evalParm("traffic_light_limit") == 24
-assert n.parm("lamp_when").evalAsString() == "auto" and n.evalParm("lamp_temp") == 3200 and n.evalParm("lamp_spread") == 110
+assert n.parm("lamp_when").evalAsString() == "always" and n.evalParm("lamp_temp") == 3200 and n.evalParm("lamp_spread") == 110
 stage()
 counts = lambda: [n.node(k).cookCount() for k in ("generate", "sidewalks", "optimize")]
 before = counts()
@@ -83,7 +83,8 @@ for look, when, lit in (("day", "auto", False), ("dusk", "auto", True), ("clay",
     assert s.GetPrimAtPath(lamps[0].GetPath()).IsActive() == lit and (glow() > 0) == lit, (look, when)
 n.setParms(dict(look="night", lamp_when="auto", look_on=0))
 s = stage()
-assert not s.GetPrimAtPath(lamps[0].GetPath()).IsActive()
+assert s.GetPrimAtPath(lamps[0].GetPath()).IsActive() and glow() > 0
+assert not s.GetPrimAtPath("/World/Lights/Sun") and not s.GetPrimAtPath("/World/Lights/Sky")
 n.parm("look_on").set(1)
 k = Usd.Stage.CreateInMemory()  # a kit lamp: an instanceable referenced prototype still gets a rendered light
 pi = UsdGeom.PointInstancer.Define(k, "/World/City/Tiles/T/Dressing/StreetLights")
@@ -115,6 +116,20 @@ assert abs(d.GetAttribute("inputs:shaping:cone:softness").Get() - .2) < 1e-4
 cs = [s.GetPrimAtPath(p.GetPath()).GetAttribute("inputs:color") for p in spill]
 reds = [c.Get(f) for c in cs for f in c.GetTimeSamples() if c.Get(f)[1] < .1 and c.Get(f)[0] > .5]
 assert reds and all(abs(v[0] - 2.) < 1e-3 for v in reds), reds
+# All three switches must work independently, including with a studio lighting rig.
+lamp_path, spill_path = lamps[0].GetPath(), spill[0].GetPath()
+for city_on in (0, 1):
+    for lamp in (0, 1):
+        for signal in (0, 1):
+            n.setParms(dict(look_on=city_on, lamp_on=lamp, lamp_when="always", sig_on=signal, look="day"))
+            s = stage()
+            assert bool(s.GetPrimAtPath("/World/Lights/Sun")) == bool(city_on)
+            assert s.GetPrimAtPath(lamp_path).IsActive() == bool(lamp)
+            assert (glow() > 0) == bool(lamp)
+            assert bool(s.GetPrimAtPath(spill_path)) == bool(signal)
+            assert (s.GetAttributeAtPath(red.GetPath()).Get() > 0) == bool(signal)
+n.setParms(dict(look="night", lamp_when="auto"))
+print("OK independent city, lamp and signal switches in all eight combinations")
 n.parm("sig_on").set(0)
 s = stage()
 assert not s.GetPrimAtPath(T + "/Spill").IsActive() and s.GetAttributeAtPath(red.GetPath()).Get() == 0
@@ -185,6 +200,24 @@ if mod["QtCore"] is not None:
     n.parm("lamp_intensity").set(20.)  # beyond the soft range: the HUD must not clamp it
     hud.update("lookdev", state._shud_model("lookdev"))
     assert 20. in [x.value() for x in hud.inspector.findChildren(widgets.QDoubleSpinBox)]
+    n.parm("lamp_intensity").set(2.003)
+    state.shud, state.shud_on, state.hud_hidden = hud, True, False
+    hud.update("lookdev", state._shud_model("lookdev"))
+    assert state._shud_model("lookdev")["lookdev"]["look_on"]
+    previous = (n.evalParm("lamp_on"), n.evalParm("sig_on"))
+    hud.inspector.findChildren(widgets.QPushButton)[0].click()
+    assert not n.evalParm("look_on") and previous == (n.evalParm("lamp_on"), n.evalParm("sig_on"))
+    state._section_do("toggle", key="look_on")
+    def fast_button():
+        return next(b for b in hud.inspector.findChildren(widgets.QPushButton) if b.text() == "Fast Preview")
+    assert not n.evalParm("lamp_draft")
+    box = hud.inspector.findChildren(widgets.QDoubleSpinBox)[0]
+    box.editingFinished.emit()
+    assert abs(n.evalParm("lamp_intensity") - 2.003) < 1.e-5
+    fast_button().click()
+    assert n.evalParm("lamp_draft") and "FAST PREVIEW" in hud.status_label.text()
+    fast_button().click()
+    assert not n.evalParm("lamp_draft")
     n.parm("lamp_intensity").set(2.)
 print("OK Lookdev HUD: model, actions, widgets")
 
@@ -243,3 +276,73 @@ for pr in m.lamp_prototypes(s, root):
     q = m.bulb_point(s, pr)
     assert abs(q[0] - 1.625) < .01 and abs(q[1] - 7.57) < .01, (pr.GetPath(), q)
 print("OK review fixes: hidden lamps, pole meshes, kit Lamp children, car lights, view proxies, HUD range")
+
+# Lookdev once sent mouse clicks through Density Paint, including the viewport
+# click that commits a focused HUD field. No pick or ray is needed in this mode.
+import json
+from types import SimpleNamespace
+
+old = n.evalParm("authored")
+for reason in ("Located", "Start", "Active", "Changed", "Picked"):
+    event = SimpleNamespace(reason=lambda: getattr(hou.uiEventReason, reason))
+    assert state.onMouseEvent({"ui_event": event}) is False
+assert n.evalParm("authored") == old and state.stroke is None
+damaged = dict(lookdev={"32,-16": 1.25, "-20,15": .8, "lot:keep": {"occupancy": .3},
+                        "zone:residential": {"wear": 1.3}}, density={"32,-16": .75})
+clean = m.authored_load(json.dumps(damaged))
+assert clean["lookdev"] == {k:v for k,v in damaged["lookdev"].items() if ":" in k}
+assert clean["density"] == damaged["density"]
+for malformed in ({"lot:keep": 1.25}, {"zone:residential": {"typo": 1.}},
+                  {"32,-16": True}, {"32,-16": {"wear": 1.}}):
+    try:
+        m.authored_load(json.dumps({"lookdev": malformed}))
+    except ValueError:
+        continue
+    raise AssertionError(malformed)
+try:
+    m.authored_paint_height(clean, 0, 0, 1, 1.25, set(), "lookdev")
+except ValueError:
+    pass
+else:
+    raise AssertionError("Invalid brush accepted")
+n.setParms(dict(authored=json.dumps(damaged), traffic_mode="standard", look="night",
+                lamp_on=1, lamp_when="always", sig_on=1, traffic_light_limit=36, lamp_view_limit=32,
+                lamp_draft=0, lamp_view=0, traffic_glow=6., traffic_spill=1., sig_red=1.))
+s = stage()
+assert state._authored()["lookdev"] == clean["lookdev"]
+def upstream():
+    return [n.node(k).cookCount() for k in ("generate","sidewalks","optimize","traffic","crowds","traffic_signals")]
+def disks(s):
+    p = s.GetPrimAtPath(T + "/Spill")
+    return len(p.GetChildren()) if p and p.IsActive() else 0
+full = disks(s)
+assert full > 4
+frozen = upstream()
+signal_count = n.node("signal_look").cookCount()
+for val in (1.2, 2., .8):
+    n.parm("lamp_intensity").set(val)
+    stage()
+assert signal_count == n.node("signal_look").cookCount()
+for key in ("traffic_glow", "traffic_spill"):
+    for val in (0., 2., 1.):
+        n.parm(key).set(val)
+        s = stage()
+        assert disks(s) == (full if val else 0)
+        red = s.GetAttributeAtPath(T + "/Lamps/Prototypes/Red/Model/_materials/Red/Karma.inputs:emission")
+        assert red.Get() == n.evalParm("traffic_glow")
+        if val:
+            d = s.GetPrimAtPath(T + "/Spill").GetChildren()[0]
+            assert d.GetAttribute("inputs:intensity").Get() == 4*n.evalParm("traffic_glow")*n.evalParm("traffic_spill")
+state._section_do("toggle", key="lamp_draft")
+assert state._shud_model("lookdev")["lookdev"]["lamp_draft"]
+s = stage()
+assert disks(s) == 4
+assert len(s.GetPrimAtPath(root + "/Lighting/ViewLamps").GetChildren()) == 8
+assert all(not p.GetChild(m.LAMP_NAME) for p in m.lamp_prototypes(s, root))
+assert glow() > 0
+state._section_do("toggle", key="lamp_draft")
+s = stage()
+assert disks(s) == full and not s.GetPrimAtPath(root + "/Lighting/ViewLamps")
+assert all(p.GetChild(m.LAMP_NAME).IsActive() for p in m.lamp_prototypes(s, root))
+assert upstream() == frozen and json.loads(n.evalParm("authored")) == damaged
+print("OK passive Lookdev, 1.59 data recovery, stable upstream cook counts, full and fast light budgets")

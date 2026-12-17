@@ -7,7 +7,7 @@ import hou
 from pxr import UsdGeom, UsdLux
 
 root = Path(__file__).resolve().parents[1]
-version = os.getenv("METROPOLARIS_CITY_VERSION", "1.59")
+version = os.getenv("METROPOLARIS_CITY_VERSION", "1.60")
 hou.hda.installFile(str(root/"otls"/f"metropolaris_city_{version}.hda"), change_oplibraries_file=False)
 hou.setFps(25)
 n = hou.node("/stage").createNode(f"metropolaris::city::{version}")

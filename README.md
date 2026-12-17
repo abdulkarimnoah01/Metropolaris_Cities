@@ -7,7 +7,10 @@
 
 [Development handoff and two-PC setup](docs/HANDOFF.md) · [Manhattan Live 1.43 archive](docs/handoff/Manhattan_Live_143.md)
 
-[Manhattan Live v007 for Houdini 22](h22/Manhattan/Aerial/README.md) includes the editable Midtown Aerial layout and a local library control for the Manhattan, Tokyo and London kits.
+[Manhattan Live v008 for Houdini 22](h22/Manhattan/Aerial/README.md) opens the Midtown Aerial layout at dusk in City 1.60 development. It keeps the local library control for the Manhattan, Tokyo and London kits.
+
+In **Lookdev** or **F6 → L**, use **City Lighting**, **Street Lamps** and **Traffic Signals** independently.
+[Render & Sample](docs/REFERENCE.md#render--sample-in-city-160) controls the camera, resolution, Karma sampling and EXR passes. The latest tagged release remains 1.59.
 
 Procedural cities for Houdini Solaris. Two digital assets, one USD city: streets, districts, parcels, buildings, street
 life, lighting and atmosphere, planned on a map or drawn in the viewport, from a street grid or from real OpenStreetMap data.

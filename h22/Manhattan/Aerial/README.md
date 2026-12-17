@@ -1,26 +1,25 @@
-# Manhattan Live v007 · Midtown Aerial
+# Manhattan Live v008 · Midtown Aerial
 
-Open [metropolaris_manhattan_live_v007.hip](metropolaris_manhattan_live_v007.hip)
-in Houdini 22. Keep the folder inside the checkout so the scene can find
-[the public street plan](../../../fixtures/manhattan.geojson) and the street
-and grass textures. The HIP embeds its own City 1.55 development definition.
-Houdini may flag a newer definition when loading the scene. You can use the
-installed City 1.55 or keep the embedded definition. Save edits in a copy.
+Open [Manhattan Aerial v008](metropolaris_manhattan_live_v008.hip) in Houdini 22 with City 1.60.
+Keep this folder inside the checkout for the relative HDA, [street plan](../../../fixtures/manhattan.geojson)
+and texture paths. [v007](metropolaris_manhattan_live_v007.hip) retains the older daylight setup with its embedded 1.55 definition.
 
 ## Explore the layout
 
-1. Display `/stage/karmarendersettings` and choose `/World/Cameras/Midtown_Aerial`.
-2. Enable **Default + Proxy** in Solaris. Without the optional libraries the
-   buildings are layout proxies. They are excluded from Render purpose.
-3. Select `/stage/Metropolaris` and press Enter over the viewport. Use F6 to
-   edit, then W for zoning. For a street view try **Fifth_34th** or
-   **Crosswalk** at frame 97. The timeline runs from 1 to 240 at 24 fps.
+1. Display `/stage/Aerial_Layout` and choose `/World/Cameras/Midtown_Aerial`. Use **Default + Proxy**
+   to see layout buildings. These are excluded from Render purpose. The first cook can take several minutes.
+2. Select `/stage/Metropolaris` and press Enter in Solaris, then **F6 → L** for Lookdev. City Lighting
+   controls sun, sky, signs and windows. Street Lamps and Traffic Signals have separate switches.
+   The scene opens at dusk with the lamp schedule on Always. Try **Fast Preview** when editing.
+3. For a close look use **Fifth_34th** or **Crosswalk** at frame 97. The timeline runs from 1 to 240 at 24 fps.
+4. Under **Render & Sample**, change the shot or passes for `/Render/Metropolaris`. Use
+   `/stage/Render_Aerial` for disk output after connecting your local kits. Turn off Fast Preview
+   and Viewport Lights before final renders. The saved setup uses full lighting and 1920 × 1080.
 
-The layout has 23,197 building sites, including 2,463 skyscrapers. The
-saved assignments direct 121 sites around the Midtown shot. The public
-scene uses daylight and the built-in Electra crowd option. Private character
-rigs, production lighting, HDRIs, model files and caches are excluded.
-The first cook and the first level-of-detail build can take several minutes.
+The 1.60 validation cook produced 23,143 buildings, 718 drivers and 38,085 pedestrians
+with Whole City population at 3.2 per 100 m. The inactive Population Target field does not limit this mode.
+The scene keeps v007's assignments and zoning. It contains no private rigs,
+production lighting, HDRIs, licensed models or simulation caches.
 
 ## Connect licensed models
 

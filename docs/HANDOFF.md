@@ -1,6 +1,104 @@
-# Metropolaris 1.59 · Street and traffic lighting · Houdini 22 · 17 December 2026
+# Metropolaris 1.60 development · Houdini 22 · 17 December 2026
 
-Open **launchers/Open Lighting Demo.cmd**. [Lighting v001](../h22/Look_Publish/metropolaris_lighting_v001.hip) is the grid city at Night with Standard traffic; render the Street camera with Karma. See the [controls](REFERENCE.md#street-and-traffic-lighting-159).
+## Manhattan Aerial v008 and independent lighting
+
+Open [Manhattan Aerial v008](../h22/Manhattan/Aerial/metropolaris_manhattan_live_v008.hip) in H22.
+Select `/stage/Metropolaris`. Under **Lookdev** or **F6 → L**, **City Lighting** controls sun, sky,
+signs and windows. **Street Lamps** and **Traffic Signals** have independent switches. Lamps
+default to Always. The optional Night and Dusk schedule reads the selected mode even with
+City Lighting off. Signals still follow Standard traffic. Fast Preview bounds both direct light pools.
+
+- v008 migrates the public v007 snapshot to the external City 1.60 HDA. It preserves the three cameras,
+  46 library entries, 126 overrides and the KitBash Root control. Keep `midtown_public=v007` for the
+  existing snapshot reader. The new scene starts at dusk with full lights and in-memory traffic and crowds.
+  Display `/stage/Aerial_Layout`. It preserves the harbor and proxy purpose without the old daylight or
+  render settings overrides. Render_Aerial uses the HDA's 1920 × 1080 settings and Midtown_Aerial camera.
+  Connect local licensed kits for final buildings. They are excluded from this public project.
+- **STATIC** New HDA and HIP paths checked. No embedded definition in v008, no private paths detected
+  in the new scenes. Released scenes and HDAs were preserved. All 77 Python files parsed.
+  Demo layout checked 51 scenes. The local H22 package check verified 347 project files and 409 ZIP entries.
+- **HYTHON** H22.0.368 passed the lighting suite with all eight switch combinations, plus Karma,
+  signals, Plan, shortcuts, Building, zoning, crowd agents, crowds, planting and traffic, Pull Assets,
+  paving, road fit, roadways, industrial, OSM adaptation, Midtown v004 and Aerial v008. Aerial took
+  162 s to evaluate here. It produced 23,143 buildings, 718 drivers, 38,085 Whole City pedestrians and
+  36 signal lights. This differs from the historical v007 notes by 54 buildings. The public snapshot
+  and authored parameters were retained. The city and sidewalk cook counts held across frames 1, 97 and 240.
+- **GUI** Offscreen Qt HUD clicks passed. Live Solaris appearance and FPS still need artist review.
+- **KARMA** Render v001 at 320 × 180, City Lighting off, street and signal lighting on. CPU and XPU
+  produced zero sun and sky red channels, nonzero street and signal red channels, and whole building IDs.
+  No full Manhattan beauty render or licensed library load. This is a main branch update. No new tag or installer release.
+
+## Render & Sample in City 1.60 development
+
+Open [Render v001](../h22/Look_Publish/metropolaris_render_v001.hip) in a fresh Houdini 22 session.
+Select `/stage/City` → **Render & Sample**, then use **Render to Disk** on `/stage/Render_City`.
+The demo saves Street at 1280 × 720 with full lighting. [Controls and pass names](REFERENCE.md#render--sample-in-city-160).
+Use `tools/make_render_demo.py` in fresh hython to create another demo at an unused path.
+
+- City 1.60 embeds `src/karma.py`. The switch after overrides bypasses both the editable native
+  `karma_settings` LOP and `city_aovs`. When enabled, use `/Render/Metropolaris`. The native product
+  carries the selected additional passes and retains per-frame paths. Rendering changes do not
+  require rebuilding city geometry. Camera-driven LOD and ID primvar tagging can update Optimize.
+- The master switch defaults on. Disable it for a studio setup. Only one active City should own
+  the shared path on a stage. Existing ID and lighting toggles moved to this section. The ID toggle
+  still supplies primvars for external renderers. Building numbers follow lot order. Use named
+  Cryptomattes or the published legend for identification.
+- **STATIC** Version check, 75 Python parses, whitespace and 48 tracked demo paths passed. Also
+  checked both new HIP archives separately for relative HDA paths, index entries and private paths.
+  Staged and local City HDA hashes matched. Released HDAs and HIPs are unchanged.
+- **HYTHON** H22.0.368 passed validate_karma, validate_lighting, validate_signals, validate_plan and
+  validate_midtown. The new suite covers CPU and XPU settings, AOV combinations, recovery while
+  typing a camera path, external settings bypass, USD publish and cook counts. Advanced edits
+  persisted after save and reopen. Render v001 reopened with its ROP connected and full lighting.
+  Midtown took 265 s for the first stage evaluation on this machine. Six frame changes kept
+  generator and sidewalk cook counts at one each.
+- **KARMA** The demo ROP rendered frame 1 at 320 × 180 in memory on CPU (2 primary samples)
+  and XPU (8 path traced samples). OpenImageIO found 38,597 and 38,067 nonzero building pixels
+  respectively, no fractional values in any of the four ID passes, four Cryptomatte manifest
+  names and nonzero sun, sky, lamp and signal groups. These were smoke renders. Atmosphere
+  layers, denoising, animation and final-resolution image quality were not render-tested.
+- **GUI** Live testing of the floating native parameter pane and viewport FPS remains open.
+  No release build or publication. The version stays at 1.60 for review.
+
+## Lookdev in City 1.60 development
+
+Open [Lighting v002](../h22/Look_Publish/metropolaris_lighting_v002.hip) via **launchers/Open Lighting Demo.cmd**.
+Select **/stage/Lighting**, press Enter over Solaris, then **F6** and **L**. Toggle **Fast Preview** in
+the HUD or under Lookdev → Lighting → Street Lamps. The demo starts in preview. New nodes default to full lighting.
+Preview keeps emissive bulbs and lenses with up to eight street lights and four signal lights.
+Lower limits still apply. Distance uses the shot camera, the Street camera or the mean fixture position.
+**Turn off Fast Preview and Viewport Lights before final renders.** Both affect the USD stage seen by Karma.
+
+For a 1.59 scene with a numeric cell error such as Lookdev 32,-16, save a working copy and restart H22
+with 1.60 installed. Use **Metropolaris → Move Scene Nodes to the Newest Version** and review the
+list, since this can upgrade other nodes too. The loader keeps valid lot and district settings.
+
+- A 1.59 Lookdev click fell through to Density Paint. The numeric cell broke the next authored_load.
+  Lookdev and Traffic now pass pointer events back to Solaris before terrain, picking and paint.
+  Only Height and Density can write numeric factors. The loader skips legacy numeric grid factors
+  on read and the next authored edit serializes clean data. Other malformed overrides still fail validation.
+- Traffic signals store the shared phase clock and up to 128 nearby fixtures. The signal_look node
+  applies emission and spill without rebuilding meshes or labels. Lamp edits reuse the signal stage.
+  Preview reuses bulb coordinates and computes transforms once per instancer. Lighting edits refresh
+  the section HUD without rebuilding Plan overlays.
+- **STATIC** Version checks, 72 Python files, whitespace, portable demo references, 49 scene paths
+  and installed HDA hashes passed. Released HDAs and HIPs remain unchanged.
+- **HYTHON** H22.0.368 passed lighting, signals, shortcuts, Plan, roadways, zoning and Building.
+  Building reported the known export_file construction warning. The export test passed.
+  Reproduced the 32,-16 error on 1.59 and recovered it in memory via the menu migration code with
+  lamp, density, lot and district values intact. Reopened v002. Switching between preview and full
+  changed 8 street lights and 4 signals to 74 and 36. During 32 preview edits, generation, paving,
+  optimization, traffic, crowds and signal geometry cook counts stayed at one.
+  Median edit times in ms for 1.59 / 1.60 full / 1.60 preview were 31.8 / 5.3 / 11.1 for lamp intensity,
+  126.5 / 36.5 / 15.3 for spill and 132.9 / 38.3 / 15.7 for lens emission. Red gain measured
+  30.5 / 38.7 / 15.6. These short stage evaluation samples include machine load.
+- **GUI** Offscreen Qt control clicks and simulated viewport events passed. Live FPS unmeasured.
+- **KARMA** The later Render & Sample pass above tested full lighting with both preview options off.
+  Full release validation and packaging remain pending.
+
+## Metropolaris 1.59 · Street and traffic lighting · Houdini 22 · 17 December 2026
+
+[Lighting v001](../h22/Look_Publish/metropolaris_lighting_v001.hip) is the grid city at Night with Standard traffic; render the Street camera with Karma. See the [controls](REFERENCE.md#street-and-traffic-lighting-159).
 
 - `src/lighting.py` is embedded in City after `signals.py` and runs in the `lighting` node after `traffic_signals`. It reads only `lamp_*`, `sig_*`, the Light menu and `look_on`; `cook()` skips those prefixes. One SphereLight per StreetLights prototype lights every lamp of that model (Karma CPU and XPU, docs/DECISIONS.md); the bulb glow is `<root>/Looks/lamp_bulb`, bound only to the lamp heads (the car lenses keep `<root>/Looks/lamp`). The light is named `mp_Lamp` so a kit child named Lamp survives. `cook_signals` still reads Lens Emission and Light Spill; `lighting` applies the colour gains and the spill cone on top.
 - The Lookdev Section HUD (`lookdev_hud_state`, `lookdev_do` in `src/section_huds.py`, `_build_lookdev` in `src/section_hud_overlay.py`) writes only Lookdev > Lighting and the Light menu.

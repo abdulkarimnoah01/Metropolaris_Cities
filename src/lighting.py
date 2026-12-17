@@ -1,6 +1,6 @@
-"""1.59. Street-lamp and signal lighting after traffic_signals. Reads only Lookdev > Lighting, the Light menu and look_on,
-so a lighting edit recooks this node alone. Embedded after signals.py: Sdf, Gf, Usd, UsdGeom, UsdLux, UsdShade come
-from metropolaris.py."""
+"""Street lamps and signal lighting. Embedded after signals.py. Lamp edits run
+only the final lighting LOP. Signal look edits reuse the upstream signal geometry."""
+import heapq
 
 LAMP_BASE = 1500.0  # SphereLight intensity at Intensity 1: Karma 1.59 grid test at Night, lamp pool centre about 0.19 linear
 LAMP_GLOW = 5.0  # bulb emission at Bulb Glow 1: the 1.58 night window value
@@ -9,23 +9,22 @@ _BULB_WORDS = ("lamp", "bulb", "glass")
 
 
 def light_parms(node):
-    """Every lamp_ and sig_ value plus the parameters the stage needs; menus as tokens, lamp_color as a tuple."""
-    import hou
-    P = {}
-    for p in node.parms():
-        k = p.name()
-        if k.startswith(("lamp_", "sig_")) and not k.startswith("lamp_color"):
-            P[k] = p.evalAsString() if isinstance(p.parmTemplate(), hou.MenuParmTemplate) else p.eval()
+    """Avoid scanning the full library and multiparm lists on every lighting change."""
+    keys = ("lamp_on", "lamp_intensity", "lamp_exposure", "lamp_temp_on", "lamp_temp",
+            "lamp_spread", "lamp_softness", "lamp_bulb", "lamp_view", "lamp_view_limit", "lamp_draft")
+    P = {k: node.evalParm(k) for k in keys}
+    P["lamp_when"] = node.parm("lamp_when").evalAsString()
     P["lamp_color"] = tuple(node.parmTuple("lamp_color").eval())
-    P["look"] = node.parm("look").evalAsString()
-    for k in ("look_on", "city_root", "cam_prim", "traffic_start"):
+    if P["lamp_when"] == "auto":
+        P["look"] = node.parm("look").evalAsString()
+    for k in ("city_root", "cam_prim", "traffic_start"):
         P[k] = node.evalParm(k)
     return P
 
 
 def lamp_lit(P):
     return bool(P["lamp_on"]) and (P["lamp_when"] == "always" or (
-        P["lamp_when"] == "auto" and bool(P["look_on"]) and P["look"] in ("dusk", "night")))
+        P["lamp_when"] == "auto" and P["look"] in ("dusk", "night")))
 
 
 def bulb_point(stage, proto):
@@ -74,6 +73,7 @@ def lamp_prototypes(stage, root):
 
 
 def _lamp_settings(light, P):
+    light.GetPrim().CreateAttribute("inputs:karma:light:lpetag", Sdf.ValueTypeNames.String).Set("street")
     light.CreateIntensityAttr(LAMP_BASE * P["lamp_intensity"])
     light.CreateExposureAttr(P["lamp_exposure"])
     light.CreateColorAttr(Gf.Vec3f(*P["lamp_color"]))
@@ -121,7 +121,7 @@ def _lamp_heads(stage, proto, lamp_mat):
     return [stage.GetPrimAtPath(h) for h in heads]
 
 
-def author_lamps(stage, root, P):
+def author_lamps(stage, root, P, bulbs=None):
     """A SphereLight aimed down in every street-lamp prototype (instanced with the lamps) and the bulb material on the
     lamp heads. Returns the number of prototypes lit."""
     lit = lamp_lit(P)
@@ -133,7 +133,14 @@ def author_lamps(stage, root, P):
         for head in _lamp_heads(stage, proto, lamp_mat):
             bulb = bulb or _bulb_material(stage, root, P, lit)
             UsdShade.MaterialBindingAPI.Apply(head).Bind(bulb)
+        if P["lamp_draft"]:
+            # No instanced light during the bounded preview. Emission stays on.
+            if bulbs is not None and lit:
+                bulbs[proto.GetPath()] = bulb_point(stage, proto)
+            continue
         pt = bulb_point(stage, proto)
+        if bulbs is not None:
+            bulbs[proto.GetPath()] = pt
         light = UsdLux.SphereLight.Define(stage, proto.GetPath().AppendChild(LAMP_NAME))
         light.CreateRadiusAttr(.15)
         light.CreateNormalizeAttr(False)
@@ -147,11 +154,18 @@ def author_lamps(stage, root, P):
     return len(protos)
 
 
-def author_signal_look(stage, root, P):
-    """The sig_ controls over what cook_signals authored: per-colour gains on the lens emission (render and guide) and the
-    spill colour, spill exposure, cone and softness, Enabled. Missing prims (Traffic Off or Lite) are skipped."""
-    base = root + "/Traffic"
-    on = 1. if P["sig_on"] else 0.
+def cook_signal_look(lop):
+    """Scale the unit-emission lenses and build only the requested direct lights."""
+    node = lop.parent()
+    base = node.evalParm("city_root").rstrip("/") + "/Traffic"
+    stage = lop.editableStage()
+    sources = stage.GetAttributeAtPath(base + "/Lamps.metropolaris:signalLighting")
+    if not sources:
+        return  # no animated signals
+    keys = ("sig_on", "sig_red", "sig_amber", "sig_green", "sig_exposure", "sig_spread",
+            "sig_softness", "traffic_glow", "traffic_spill", "traffic_light_limit", "lamp_draft")
+    P = {k: node.evalParm(k) for k in keys}
+    on = max(0., float(P["traffic_glow"])) if P["sig_on"] else 0.
     gains = {"Red": P["sig_red"], "Amber": P["sig_amber"], "Green": P["sig_green"]}
     for state, gain in gains.items():
         g = gain * on
@@ -167,53 +181,48 @@ def author_signal_look(stage, root, P):
             a = stage.GetAttributeAtPath("%s/Guide/Looks/%s/%s" % (pp, state, attr))
             if a and a.Get() is not None:
                 a.Set(a.Get() * g)
-    spill = stage.GetPrimAtPath(base + "/Spill")
-    if not spill:
+    if not P["sig_on"]:
+        UsdGeom.Scope.Define(stage, base + "/Spill").GetPrim().SetActive(False)
         return
-    if not on:
-        spill.SetActive(False)
+    limit = min(4 if P["lamp_draft"] else 128, max(0, P["traffic_light_limit"]))
+    strength = max(0., P["traffic_spill"]) * on * 4.
+    if not limit or not strength:
         return
-    states = list(gains.values())
-    for prim in spill.GetChildren():
-        if not prim.IsA(UsdLux.DiskLight):
-            continue
-        light = UsdLux.DiskLight(prim)
-        light.CreateExposureAttr(P["sig_exposure"])
-        shaping = UsdLux.ShapingAPI.Apply(prim)
-        shaping.CreateShapingConeAngleAttr(P["sig_spread"] * .5)
-        shaping.CreateShapingConeSoftnessAttr(P["sig_softness"])
-        color = light.GetColorAttr()
-        for t in color.GetTimeSamples():
-            v = color.Get(t)
-            i = min(range(3), key=lambda k: sum((a - b) ** 2 for a, b in zip(v, _SIGNAL_COLORS[k])))
-            color.Set(v * states[i], t)
-        prim.CreateAttribute("mp:role", Sdf.ValueTypeNames.Token).Set("signal")
-        prim.CreateAttribute("mp:fixture", Sdf.ValueTypeNames.String).Set(prim.GetName())
+    rows, events = json.loads(sources.Get())
+    colors = [Gf.Vec3f(*color) * gains[state] for color, state in zip(_SIGNAL_COLORS, _SIGNAL_STATES)]
+    for tag, pos, yaw, reach, group in rows[:limit]:
+        _signal_spill(stage, base + "/Spill/" + _legal(tag), _signal_offset(pos, yaw, -reach, 6.1, 0),
+                      yaw, group, events, strength, colors, P)
 
 
-def author_lamp_preview(stage, root, P, node):
-    """Viewport preview: plain copies of the lamp lights nearest the shot camera for the GL and VK viewport. Karma renders
-    proxy-purpose lights too (husk test, 1.59), so the help says to turn it off before rendering. Returns the number authored."""
-    if not (P["lamp_view"] and P["lamp_view_limit"] and lamp_lit(P)):
+def author_lamp_preview(stage, root, P, node, bulbs=None):
+    """One transform pass per instancer, including hidden IDs and mixed prototypes."""
+    limit = max(0, min(8 if P["lamp_draft"] else 256, P["lamp_view_limit"]))
+    if not (limit and (P["lamp_draft"] or P["lamp_view"]) and lamp_lit(P)):
         return 0
     city = stage.GetPrimAtPath(root)
     t = Usd.TimeCode(P["traffic_start"])
+    if bulbs is None:
+        bulbs = {p.GetPath(): bulb_point(stage, p) for p in lamp_prototypes(stage, root)}
     points = []
-    for proto in lamp_prototypes(stage, root):
-        pi = UsdGeom.PointInstancer(proto.GetParent().GetParent())
-        index = list(pi.GetPrototypesRel().GetTargets()).index(proto.GetPath())
-        bulb = bulb_point(stage, proto)
+    for path in sorted({p.GetParentPath().GetParentPath() for p in bulbs}):
+        pi = UsdGeom.PointInstancer.Get(stage, path)
+        if not pi:
+            continue
+        offsets = [bulbs.get(p) for p in pi.GetPrototypesRel().GetTargets()]
         world = pi.ComputeLocalToWorldTransform(t)
         mask = pi.ComputeMaskAtTime(t)
         ids = pi.GetProtoIndicesAttr().Get(t) or []
-        for i, xf in enumerate(pi.ComputeInstanceTransformsAtTime(  # full length, so i matches ids and mask
+        for i, xf in enumerate(pi.ComputeInstanceTransformsAtTime(
                 t, t, UsdGeom.PointInstancer.IncludeProtoXform, UsdGeom.PointInstancer.IgnoreMask)):
-            if ids[i] == index and (not mask or mask[i]):
-                points.append(tuple((xf * world).Transform(bulb)))
+            if (not mask or mask[i]) and 0 <= ids[i] < len(offsets):
+                bulb = offsets[ids[i]]
+                if bulb is not None:
+                    points.append(tuple((xf * world).Transform(bulb)))
     if not points:
         return 0
     eye = shot_eye(stage, node, root, t, points)
-    near = sorted(points, key=lambda q: (math.dist(eye, q), q))[:P["lamp_view_limit"]]
+    near = heapq.nsmallest(limit, points, key=lambda q: (math.dist(eye, q), q))
     to_city = UsdGeom.Xformable(city).ComputeLocalToWorldTransform(t).GetInverse()
     UsdGeom.Scope.Define(stage, root + "/Lighting")
     UsdGeom.Scope.Define(stage, root + "/Lighting/ViewLamps")
@@ -221,7 +230,8 @@ def author_lamp_preview(stage, root, P, node):
         light = UsdLux.SphereLight.Define(stage, "%s/Lighting/ViewLamps/L%d" % (root, i))
         light.CreateRadiusAttr(.15)
         light.CreateNormalizeAttr(False)
-        light.CreatePurposeAttr(UsdGeom.Tokens.proxy)
+        if not P["lamp_draft"]:
+            light.CreatePurposeAttr(UsdGeom.Tokens.proxy)
         light.AddTranslateOp().Set(to_city.Transform(Gf.Vec3d(*q)))
         light.AddRotateXOp().Set(-90.)
         _lamp_settings(light, P)
@@ -234,6 +244,6 @@ def cook_lighting(lop):
     root = P["city_root"].rstrip("/")
     if not stage.GetPrimAtPath(root):
         return
-    author_lamps(stage, root, P)
-    author_signal_look(stage, root, P)
-    author_lamp_preview(stage, root, P, lop.parent())
+    bulbs = {}
+    author_lamps(stage, root, P, bulbs)
+    author_lamp_preview(stage, root, P, lop.parent(), bulbs)

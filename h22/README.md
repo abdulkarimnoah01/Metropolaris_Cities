@@ -27,6 +27,7 @@ that its `$HIP/../` paths reach the repository root. To move a scene to another 
 |---|---|
 | [Live/metropolaris_manhattan_live_v004.hip](Manhattan/Live/metropolaris_manhattan_live_v004.hip) | Midtown benchmark with traffic, crowds and paving. [Start at frame 97](../docs/MANHATTAN.md). |
 | `Live/metropolaris_manhattan_live_v002.hip`, `Live/metropolaris_manhattan_live_v003.hip` | earlier versions of the Midtown street benchmark |
+| [Aerial/metropolaris_manhattan_live_v008.hip](Manhattan/Aerial/metropolaris_manhattan_live_v008.hip) | City 1.60 at dusk with independent lighting, AOVs and the Midtown Aerial camera |
 | [Aerial/metropolaris_manhattan_live_v007.hip](Manhattan/Aerial/metropolaris_manhattan_live_v007.hip), [notes](Manhattan/Aerial/README.md) | the editable Midtown Aerial layout with a local library control for the Manhattan, Tokyo and London kits |
 | `Overview/metropolaris_manhattan.hip` | lower and mid Manhattan, 21,263 buildings from the 36 generated buildings of `buildings/manhattan`; see [docs/MANHATTAN.md](../docs/MANHATTAN.md) |
 
@@ -99,7 +100,9 @@ that its `$HIP/../` paths reach the repository root. To move a scene to another 
 
 | Scene | What it shows |
 |---|---|
-| `Look_Publish/metropolaris_lighting_v001.hip` | 1.59: street lamps and traffic signals at Night with Lookdev > Lighting and the Lookdev HUD (F6 > L). Open it with `launchers/Open Lighting Demo.cmd` |
+| `Look_Publish/metropolaris_lighting_v001.hip` | 1.59: street lamps and traffic signals at Night with Lookdev > Lighting and the Lookdev HUD (F6 > L). |
+| `Look_Publish/metropolaris_lighting_v002.hip` | 1.60 development with Fast Preview on. Disable it before rendering. Open it with `launchers/Open Lighting Demo.cmd` |
+| `Look_Publish/metropolaris_render_v001.hip` | 1.60 development. Render & Sample with Street at night, city IDs, light groups, Cryptomatte and a USD Render ROP. |
 | `Look_Publish/metropolaris_atmosphere.hip` | industrial smog at dusk, an animated shot |
 | `Look_Publish/metropolaris_aov.hip` | 1.36: lighting AOVs, ID AOVs and Cryptomatte at dusk, with Karma Render Settings and a USD Render ROP so the Karma viewport lists every plane |
 | `Look_Publish/metropolaris_publish.hip` | 1.36: a city with Building Bank buildings, published (relative paths, proxies and full models) and rendered with ID AOVs and Cryptomatte |
