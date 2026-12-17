@@ -65,6 +65,7 @@ for merge in (0, 1):
 lamp = UsdLux.SphereLight(lamps[0])
 assert abs(lamp.GetIntensityAttr().Get() - m.LAMP_BASE * 2.) < 1e-3  # lamp_intensity 2 from Task 1
 assert lamps[0].GetAttribute("mp:role").Get() == "street" and lamps[0].GetAttribute("mp:fixture").Get() == str(protos[0].GetPath())
+assert not n.node("lighting").warnings(), n.node("lighting").warnings()
 pt = m.bulb_point(s, protos[0])
 assert abs(pt[0] - 1.625) < .01 and abs(pt[1] - 7.57) < .01 and abs(pt[2]) < .01, pt  # built-in head: x 1.3-1.95, y 7.62
 n.setParms(dict(lamp_temp=2850, lamp_spread=80, lamp_softness=.35, lamp_exposure=1.5))

@@ -34,8 +34,8 @@ def bulb_point(stage, proto):
     for prim in Usd.PrimRange(proto):
         if not prim.IsA(UsdGeom.Mesh):
             continue
-        mat = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial()[0]
-        names = (prim.GetName().lower(), mat.GetPrim().GetName().lower() if mat else "")
+        rel = prim.GetRelationship("material:binding")  # read directly: ComputeBoundMaterial warns when the API is not applied
+        names = (prim.GetName().lower(), " ".join(t.name.lower() for t in rel.GetTargets()) if rel else "")
         if any(w in name for w in _BULB_WORDS for name in names):
             r = cache.ComputeRelativeBound(prim, proto).ComputeAlignedRange()
             c = r.GetMidpoint()
