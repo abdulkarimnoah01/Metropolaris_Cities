@@ -229,6 +229,17 @@ def _signal_prototypes(stage, base, file, glow, animated):
     return mast,arm,cap,heads
 
 
+def shot_eye(stage, node, root, time, fallback_points):
+    """The shot camera position: Camera Prim, else the city's Street camera, else the mean of fallback_points."""
+    cam = node.evalParm("cam_prim").strip()
+    fallback = root.rsplit("/",1)[0]+"/Cameras/Street"
+    camera = stage.GetPrimAtPath(cam) if cam.startswith("/") else None
+    if not camera or not camera.IsA(UsdGeom.Camera):
+        camera = stage.GetPrimAtPath(fallback)
+    return (UsdGeom.Xformable(camera).ComputeLocalToWorldTransform(time).ExtractTranslation() if camera
+            else np.mean(fallback_points,axis=0))
+
+
 def cook_signals(lop):
     """Replace only visible built-in signals, respecting swaps, culling, demolition and custom layers."""
     import hou
@@ -336,13 +347,7 @@ def cook_signals(lop):
         indices.Set([pair[r[4]] for r in rows],f)
     if not limit or not spill or not glow:
         return
-    cam = node.evalParm("cam_prim").strip()
-    fallback = root.rsplit("/",1)[0]+"/Cameras/Street"
-    camera = stage.GetPrimAtPath(cam) if cam.startswith("/") else None
-    if not camera or not camera.IsA(UsdGeom.Camera):
-        camera = stage.GetPrimAtPath(fallback)
-    eye = (UsdGeom.Xformable(camera).ComputeLocalToWorldTransform(start).ExtractTranslation() if camera
-           else np.mean([r[1] for r in rows],axis=0))
+    eye = shot_eye(stage,node,root,start,[r[1] for r in rows])
     closest = sorted(rows,key=lambda r:(math.dist(eye,r[1]),r[0]))[:limit]
     for tag,pos,yaw,reach,group in closest:
         _signal_spill(stage,base+"/Spill/"+_legal(tag),_signal_offset(pos,yaw,-reach,6.1,0),

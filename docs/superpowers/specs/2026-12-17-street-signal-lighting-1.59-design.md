@@ -128,8 +128,8 @@ with the existing `section_huds.py` / `section_hud_overlay.py` pattern and the `
 - The bulb material's emission shows in Houdini GL / VK without lights, so lamps read as lit at any camera distance.
 - Real lamp lights in the GL viewport: Houdini's viewport draws a limited number of lights. The HUD gets a "Preview
   lights in viewport" toggle that, when on, authors plain copies of the lamp lights closest to the shot camera (count `lamp_view_limit`, default
-  32) with purpose `proxy`, so the GL / VK viewport draws them and Karma does not (checked by a husk test). Karma
-  always gets every instanced lamp light.
+  32) with purpose `proxy` for the GL / VK viewport. A husk test showed Karma CPU and XPU render proxy-purpose
+  lights too, so the toggle is viewport only and its help says to turn it off before rendering.
 - This part is GUI-only; it needs the owner's check in Houdini 22 (VK and GL).
 
 ## Testing

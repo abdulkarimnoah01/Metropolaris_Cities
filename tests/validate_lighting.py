@@ -122,3 +122,17 @@ for mode in ("off", "lite"):
     s = stage()
     assert not n.node("lighting").errors(), mode
 print("OK signal gains, exposure, cone and Enabled over the 1.58 signal look; Off and Lite cook")
+
+
+# ----- Task 4: viewport preview lamps
+n.setParms(dict(traffic_mode="off", lamp_view=1, lamp_view_limit=5))
+s = stage()
+v = s.GetPrimAtPath(root + "/Lighting/ViewLamps")
+assert v and len(v.GetChildren()) == 5, v and len(v.GetChildren())
+assert all(p.IsA(UsdLux.SphereLight) and UsdGeom.Imageable(p).GetPurposeAttr().Get() == "proxy" for p in v.GetChildren())
+w = UsdGeom.Xformable(v.GetChildren()[0]).ComputeLocalToWorldTransform(0).ExtractTranslation()
+assert 7. < w[1] < 8., w  # at a bulb, not at the instancer origin
+n.parm("lamp_view").set(0)
+s = stage()
+assert not s.GetPrimAtPath(root + "/Lighting/ViewLamps")
+print("OK viewport preview lamps: nearest N, proxy purpose")

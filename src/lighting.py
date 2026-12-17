@@ -147,6 +147,42 @@ def author_signal_look(stage, root, P):
         prim.CreateAttribute("mp:fixture", Sdf.ValueTypeNames.String).Set(prim.GetName())
 
 
+def author_lamp_preview(stage, root, P, node):
+    """Viewport preview: plain copies of the lamp lights nearest the shot camera for the GL and VK viewport. Karma renders
+    proxy-purpose lights too (husk test, 1.59), so the help says to turn it off before rendering. Returns the number authored."""
+    if not (P["lamp_view"] and P["lamp_view_limit"] and lamp_lit(P)):
+        return 0
+    city = stage.GetPrimAtPath(root)
+    t = Usd.TimeCode(P["traffic_start"])
+    points = []
+    for proto in lamp_prototypes(stage, root):
+        pi = UsdGeom.PointInstancer(proto.GetParent().GetParent())
+        index = list(pi.GetPrototypesRel().GetTargets()).index(proto.GetPath())
+        bulb = bulb_point(stage, proto)
+        world = pi.ComputeLocalToWorldTransform(t)
+        mask = pi.ComputeMaskAtTime(t)
+        ids = pi.GetProtoIndicesAttr().Get(t) or []
+        for i, xf in enumerate(pi.ComputeInstanceTransformsAtTime(t, t)):
+            if ids[i] == index and (not mask or mask[i]):
+                points.append(tuple((xf * world).Transform(bulb)))
+    if not points:
+        return 0
+    eye = shot_eye(stage, node, root, t, points)
+    near = sorted(points, key=lambda q: (math.dist(eye, q), q))[:P["lamp_view_limit"]]
+    to_city = UsdGeom.Xformable(city).ComputeLocalToWorldTransform(t).GetInverse()
+    UsdGeom.Scope.Define(stage, root + "/Lighting")
+    UsdGeom.Scope.Define(stage, root + "/Lighting/ViewLamps")
+    for i, q in enumerate(near):
+        light = UsdLux.SphereLight.Define(stage, "%s/Lighting/ViewLamps/L%d" % (root, i))
+        light.CreateRadiusAttr(.15)
+        light.CreateNormalizeAttr(False)
+        light.CreatePurposeAttr(UsdGeom.Tokens.proxy)
+        light.AddTranslateOp().Set(to_city.Transform(Gf.Vec3d(*q)))
+        light.AddRotateXOp().Set(-90.)
+        _lamp_settings(light, P)
+    return len(near)
+
+
 def cook_lighting(lop):
     P = light_parms(lop.parent())
     stage = lop.editableStage()
@@ -155,3 +191,4 @@ def cook_lighting(lop):
         return
     author_lamps(stage, root, P)
     author_signal_look(stage, root, P)
+    author_lamp_preview(stage, root, P, lop.parent())

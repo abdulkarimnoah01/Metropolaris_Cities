@@ -377,9 +377,9 @@ def _lighting():
                   off_unless(flt("lamp_bulb", "Bulb Glow", 1., 0, 10, "Emission of the bulb material: the lamps read as lit "
                                  "in the viewport and in the distance."), lamp_off),
                   off_unless(hou.ToggleParmTemplate("lamp_view", "Preview Lights in Viewport", default_value=False,
-                                                    help="Plain copies of the lamp lights nearest the shot camera, purpose "
-                                                         "proxy: the GL and VK viewport lights the street with them; Karma "
-                                                         "renders the instanced lamp lights only."), lamp_off),
+                                                    help="Viewport only: plain copies of the lamp lights nearest the shot camera, "
+                                                         "so the GL and VK viewport lights the street. Karma renders them too "
+                                                         "(the nearest lamps would count twice): turn off before rendering."), lamp_off),
                   off_unless(num("lamp_view_limit", "Viewport Lights", 32, 0, 256, "How many preview lights."),
                              "{ lamp_on == 0 } { lamp_view == 0 }"))
     return group("f_lighting", "Lighting", lamps, group("g_signal_light", "Traffic Signals",
