@@ -29,7 +29,7 @@ UPDATE_SOURCE = "https://github.com/abdulkarimnoah01/Metropolaris_Cities/release
 HOUDINI = {"min": "22.0", "max_exclusive": "23.0", "builds": {"22": ""}}
 PAYLOAD_DIRS = ("otls", "h22", "launchers", "src", "buildings", "assets", "fixtures", "docs", "rules", "textures",
                 "tools", "tests", "installer", "vendor")
-PAYLOAD_ROOT = {"README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", ".gitignore", ".gitattributes"}
+PAYLOAD_ROOT = {"VERSION", "README.md", "AGENTS.md", "CLAUDE.md", "LICENSE", ".gitignore", ".gitattributes"}
 # The parent directory also contains private production scenes on artist machines.
 PUBLIC_MANHATTAN = {
     "demos/Manhattan_Project/Public/README.md",
