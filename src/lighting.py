@@ -103,6 +103,50 @@ def author_lamps(stage, root, P):
     return len(protos)
 
 
+def author_signal_look(stage, root, P):
+    """The sig_ controls over what cook_signals authored: per-colour gains on the lens emission (render and guide) and the
+    spill colour, spill exposure, cone and softness, Enabled. Missing prims (Traffic Off or Lite) are skipped."""
+    base = root + "/Traffic"
+    on = 1. if P["sig_on"] else 0.
+    gains = {"Red": P["sig_red"], "Amber": P["sig_amber"], "Green": P["sig_green"]}
+    for state, gain in gains.items():
+        g = gain * on
+        pp = "%s/Lamps/Prototypes/%s" % (base, state)
+        emit = stage.GetAttributeAtPath(pp + "/Model/_materials/%s/Karma.inputs:emission" % state)
+        if emit and emit.Get() is not None:
+            emit.Set(float(emit.Get()) * g)
+            scale = stage.GetAttributeAtPath(pp + "/Model/_materials/%s/Emission.inputs:scale" % state)
+            if scale and scale.Get() is not None:
+                v = scale.Get()
+                scale.Set(Gf.Vec4f(v[0] * g, v[1] * g, v[2] * g, v[3]))
+        for attr in ("mtlx.inputs:emission", "preview.inputs:emissiveColor"):
+            a = stage.GetAttributeAtPath("%s/Guide/Looks/%s/%s" % (pp, state, attr))
+            if a and a.Get() is not None:
+                a.Set(a.Get() * g)
+    spill = stage.GetPrimAtPath(base + "/Spill")
+    if not spill:
+        return
+    if not on:
+        spill.SetActive(False)
+        return
+    states = list(gains.values())
+    for prim in spill.GetChildren():
+        if not prim.IsA(UsdLux.DiskLight):
+            continue
+        light = UsdLux.DiskLight(prim)
+        light.CreateExposureAttr(P["sig_exposure"])
+        shaping = UsdLux.ShapingAPI.Apply(prim)
+        shaping.CreateShapingConeAngleAttr(P["sig_spread"] * .5)
+        shaping.CreateShapingConeSoftnessAttr(P["sig_softness"])
+        color = light.GetColorAttr()
+        for t in color.GetTimeSamples():
+            v = color.Get(t)
+            i = min(range(3), key=lambda k: sum((a - b) ** 2 for a, b in zip(v, _SIGNAL_COLORS[k])))
+            color.Set(v * states[i], t)
+        prim.CreateAttribute("mp:role", Sdf.ValueTypeNames.Token).Set("signal")
+        prim.CreateAttribute("mp:fixture", Sdf.ValueTypeNames.String).Set(prim.GetName())
+
+
 def cook_lighting(lop):
     P = light_parms(lop.parent())
     stage = lop.editableStage()
@@ -110,3 +154,4 @@ def cook_lighting(lop):
     if not stage.GetPrimAtPath(root):
         return
     author_lamps(stage, root, P)
+    author_signal_look(stage, root, P)

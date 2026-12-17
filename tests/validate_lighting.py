@@ -94,3 +94,31 @@ pi.CreatePrototypesRel().SetTargets([proto.GetPath()])
 assert m.author_lamps(k, "/World/City", m.light_parms(n)) == 1
 assert not proto.IsInstanceable() and proto.GetChild("Lamp").IsA(UsdLux.SphereLight)
 print("OK lamp lights in every StreetLights prototype, Lit follows the Light menu, kit prototypes lit")
+
+
+# ----- Task 3: the signal look on top of cook_signals
+n.setParms(dict(traffic_mode="standard", traffic_start=1001, traffic_end=1310, traffic_phase=6., traffic_light_limit=4, sig_red=2., traffic_glow=6.))
+s = stage()
+T = root + "/Traffic"
+red = s.GetAttributeAtPath(T + "/Lamps/Prototypes/Red/Model/_materials/Red/Karma.inputs:emission")
+assert red and abs(red.Get() - 12.) < 1e-4, red.Get() if red else None
+guide = s.GetAttributeAtPath(T + "/Lamps/Prototypes/Red/Guide/Looks/Red/mtlx.inputs:emission")
+assert abs(guide.Get() - 12.) < 1e-4, guide.Get()
+spill = [p for p in s.GetPrimAtPath(T + "/Spill").GetChildren() if p.IsA(UsdLux.DiskLight)]
+assert spill and all(p.GetAttribute("mp:role").Get() == "signal" and p.GetAttribute("mp:fixture").Get() == p.GetName() for p in spill)
+n.setParms(dict(sig_exposure=2., sig_spread=90., sig_softness=.2))
+s = stage()
+d = s.GetPrimAtPath(spill[0].GetPath())
+assert d.GetAttribute("inputs:exposure").Get() == 2. and abs(d.GetAttribute("inputs:shaping:cone:angle").Get() - 45.) < 1e-4
+assert abs(d.GetAttribute("inputs:shaping:cone:softness").Get() - .2) < 1e-4
+cs = [s.GetPrimAtPath(p.GetPath()).GetAttribute("inputs:color") for p in spill]
+reds = [c.Get(f) for c in cs for f in c.GetTimeSamples() if c.Get(f)[1] < .1 and c.Get(f)[0] > .5]
+assert reds and all(abs(v[0] - 2.) < 1e-3 for v in reds), reds
+n.parm("sig_on").set(0)
+s = stage()
+assert not s.GetPrimAtPath(T + "/Spill").IsActive() and s.GetAttributeAtPath(red.GetPath()).Get() == 0
+for mode in ("off", "lite"):
+    n.setParms(dict(traffic_mode=mode, sig_on=1))
+    s = stage()
+    assert not n.node("lighting").errors(), mode
+print("OK signal gains, exposure, cone and Enabled over the 1.58 signal look; Off and Lite cook")
