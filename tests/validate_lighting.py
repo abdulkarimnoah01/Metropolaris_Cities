@@ -33,6 +33,8 @@ def folder_of(name):
         t = f
 
 
+for key, title in (("look_on", "Sun / Dome"), ("lamp_master", "Street Lights & Signals"), ("look_emission", "Windows & Signs")):
+    assert n.evalParm(key) and n.parm(key).parmTemplate().label() == title and folder_of(key)[0] == "Lookdev"
 NEW = ["lamp_on", "lamp_when", "lamp_intensity", "lamp_exposure", "lamp_color", "lamp_temp_on", "lamp_temp", "lamp_spread",
        "lamp_softness", "lamp_bulb", "lamp_view", "lamp_view_limit", "sig_on", "sig_exposure", "sig_red", "sig_amber", "sig_green",
        "sig_spread", "sig_softness"]
@@ -129,7 +131,27 @@ for city_on in (0, 1):
             assert bool(s.GetPrimAtPath(spill_path)) == bool(signal)
             assert (s.GetAttributeAtPath(red.GetPath()).Get() > 0) == bool(signal)
 n.setParms(dict(look="night", lamp_when="auto"))
-print("OK independent city, lamp and signal switches in all eight combinations")
+for sun in (0, 1):
+    n.parm("look_on").set(sun)
+    for master in (0, 1):
+        n.parm("lamp_master").set(master)
+        s = stage()
+        for name in ("Sun", "Sky"):
+            assert bool(s.GetPrimAtPath("/World/Lights/" + name)) == bool(sun)
+        assert s.GetPrimAtPath(lamp_path).IsActive() == bool(master)
+        assert (glow() > 0) == bool(master)
+        assert bool(s.GetPrimAtPath(spill_path)) == bool(master)
+        assert (s.GetAttributeAtPath(red.GetPath()).Get() > 0) == bool(master)
+        assert n.evalParm("lamp_on") and n.evalParm("sig_on")
+        for mat in ("glass", "sign_a"):
+            assert s.GetAttributeAtPath(root + "/Looks/" + mat + "/surface.inputs:emission").Get() > 0
+n.parm("look_emission").set(0)
+s = stage()
+assert s.GetPrimAtPath("/World/Lights/Sky") and glow() > 0 and s.GetAttributeAtPath(red.GetPath()).Get() > 0
+for mat in ("glass", "sign_a"):
+    assert s.GetAttributeAtPath(root + "/Looks/" + mat + "/surface.inputs:emission").Get() == 0
+n.parm("look_emission").set(1)
+print("OK independent masters, architectural emission and individual lamp and signal switches")
 n.parm("sig_on").set(0)
 s = stage()
 assert not s.GetPrimAtPath(T + "/Spill").IsActive() and s.GetAttributeAtPath(red.GetPath()).Get() == 0
@@ -205,7 +227,14 @@ if mod["QtCore"] is not None:
     hud.update("lookdev", state._shud_model("lookdev"))
     assert state._shud_model("lookdev")["lookdev"]["look_on"]
     previous = (n.evalParm("lamp_on"), n.evalParm("sig_on"))
-    hud.inspector.findChildren(widgets.QPushButton)[0].click()
+    def click_master(title):
+        next(b for b in hud.inspector.findChildren(widgets.QPushButton) if b.accessibleName() == title).click()
+    click_master("Sun / Dome")
+    assert n.evalParm("lamp_master")
+    click_master("Street Lights & Signals")
+    assert not n.evalParm("lamp_master") and not hud.inspector.findChildren(widgets.QDoubleSpinBox)
+    click_master("Street Lights & Signals")
+    assert n.evalParm("lamp_master") and len(hud.inspector.findChildren(widgets.QDoubleSpinBox)) == 14
     assert not n.evalParm("look_on") and previous == (n.evalParm("lamp_on"), n.evalParm("sig_on"))
     state._section_do("toggle", key="look_on")
     def fast_button():
@@ -340,6 +369,16 @@ assert disks(s) == 4
 assert len(s.GetPrimAtPath(root + "/Lighting/ViewLamps").GetChildren()) == 8
 assert all(not p.GetChild(m.LAMP_NAME) for p in m.lamp_prototypes(s, root))
 assert glow() > 0
+for draft in (0, 1):
+    n.setParms(dict(lamp_master=0, lamp_draft=draft))
+    s = stage()
+    assert disks(s) == 0 and not s.GetPrimAtPath(root + "/Lighting/ViewLamps") and glow() == 0
+    assert s.GetAttributeAtPath(red.GetPath()).Get() == 0
+    assert s.GetAttributeAtPath(root + "/Looks/signal/surface.inputs:emission").Get() == 0
+    assert s.GetPrimAtPath("/World/Lights/Sun") and s.GetPrimAtPath("/World/Lights/Sky")
+    n.parm("lamp_master").set(1)
+    s = stage()
+    assert disks(s) == (4 if draft else full) and glow() > 0
 state._section_do("toggle", key="lamp_draft")
 s = stage()
 assert disks(s) == full and not s.GetPrimAtPath(root + "/Lighting/ViewLamps")

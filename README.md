@@ -7,10 +7,10 @@
 
 [Development handoff and two-PC setup](docs/HANDOFF.md) · [Manhattan Live 1.43 archive](docs/handoff/Manhattan_Live_143.md)
 
-[Manhattan Live v008 for Houdini 22](h22/Manhattan/Aerial/README.md) opens the Midtown Aerial layout at dusk in City 1.60 development. It keeps the local library control for the Manhattan, Tokyo and London kits.
+[Manhattan Live v012 for Houdini 22](h22/Manhattan/Aerial/README.md) opens the Midtown Aerial layout in daylight with Fast Preview in City 1.60. It keeps the local library control for the Manhattan, Tokyo and London kits.
 
-In **Lookdev** or **F6 → L**, use **City Lighting**, **Street Lamps** and **Traffic Signals** independently.
-[Render & Sample](docs/REFERENCE.md#render--sample-in-city-160) controls the camera, resolution, Karma sampling and EXR passes. The latest tagged release remains 1.59.
+In **Lookdev** or **F6 → L**, switch **Sun / Dome**, **Street Lights & Signals** and **Windows & Signs** independently.
+[Render & Sample](docs/REFERENCE.md#render--sample-in-city-160) controls the camera, resolution, Karma sampling and EXR passes.
 
 Procedural cities for Houdini Solaris. Two digital assets, one USD city: streets, districts, parcels, buildings, street
 life, lighting and atmosphere, planned on a map or drawn in the viewport, from a street grid or from real OpenStreetMap data.
@@ -19,6 +19,16 @@ life, lighting and atmosphere, planned on a map or drawn in the viewport, from a
 
 *Lower and mid Manhattan, 21,263 buildings, rendered in Karma from one Solaris scene.*
 *Buildings: the KitBash3D Manhattan kit (not included). The streets, parks, districts and the 36 extra buildings are generated.*
+
+## What's new in 1.60 for Houdini 22
+
+Open [Manhattan Aerial v012](h22/Manhattan/Aerial/metropolaris_manhattan_live_v012.hip) for the 27 mm daylight shot.
+Use Default + Proxy for layout. Set KitBash Root to your licensed galleries before switching to Default + Render.
+Fast Preview limits direct lamps and signal spill in Karma too. Turn it off for full lighting.
+
+[Render v001](h22/Look_Publish/metropolaris_render_v001.hip) demonstrates camera and sampling controls,
+building IDs, Cryptomatte and four light groups. [Lighting v002](h22/Look_Publish/metropolaris_lighting_v002.hip)
+demonstrates the lighting controls without external kits.
 
 ## What's new in 1.59 for Houdini 22
 

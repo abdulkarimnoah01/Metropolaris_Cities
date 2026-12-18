@@ -364,8 +364,8 @@ def _lighting():
                   hou.ToggleParmTemplate("lamp_on", "Enable Street Lamps", default_value=True,
                                          help="A light and a glowing bulb in every street lamp (Karma CPU and XPU)."),
                   off_unless(menu("lamp_when", "Lamp Schedule", ("auto", "always", "never"), ("Night and Dusk", "Always", "Never"),
-                                  "Always follows Enable Street Lamps alone. Night and Dusk follows the selected mode even "
-                                  "with City Lighting off. Never suppresses the lamps.", d=1), lamp_off),
+                                  "Always follows the street master and Enable Street Lamps. Night and Dusk follows the selected mode even "
+                                  "with Sun / Dome off. Never suppresses the lamps.", d=1), lamp_off),
                   off_unless(flt("lamp_intensity", "Intensity", 1., 0, 10, "Multiplier of the lamp light's intensity."), lamp_off),
                   off_unless(flt("lamp_exposure", "Exposure", 0., -5, 10, "Exposure of the lamp light in stops."), lamp_off),
                   off_unless(color, lamp_off),
@@ -1025,18 +1025,22 @@ TABS = (  # 1.38: the tabs in build order; the three sections below sort them (V
            txt("suppress_ids", "Suppress IDs", "", "Space separated stable IDs (features or buildings) to leave out."), name="f_architecture"),
     folder("Variation", *_variation()),  # 1.33
     folder("Lookdev",  # 1.26: the light and lit windows, from Architecture and Dressing
-           hou.ToggleParmTemplate("look_on", "City Lighting", default_value=True,
-                                  help="Controls the sun, sky, signs and windows. Street lamps and traffic signals have "
-                                       "their own switches under Lighting. Turn off for an external lighting rig."),
+           hou.ToggleParmTemplate("look_on", "Sun / Dome", default_value=True,
+                                  help="Built-in sun and sky dome only. Turn off for an external lighting rig."),
+           hou.ToggleParmTemplate("lamp_master", "Street Lights & Signals", default_value=True,
+                                  help="Switch street lamps and traffic signals together, including glow and spill. "
+                                       "Turning this back on restores the individual settings under Lighting."),
+           hou.ToggleParmTemplate("look_emission", "Windows & Signs", default_value=True,
+                                  help="Allow the selected lighting mode to illuminate city windows and signs."),
            menu("look", "Lighting Mode", ("day", "dusk", "night", "haze", "clay", "plan"),
                            ("Day", "Dusk", "Night", "Haze", "Clay", "Zone Plan"),
                            "Sun, sky and the emission of signs and windows. Day: physical sky. Dusk: low warm sun, blue sky, signs "
                            "and lit windows on. Night: dark sky, lit windows (Window Occupancy, Lookdev per district or building). "
                            "Haze: hazy low sun. Clay: grey materials. Zone Plan: the district colour code. Changing it never "
-                           "rebuilds the tiles. The optional Night and Dusk lamp schedule reads this mode even with City Lighting off."),
+                           "rebuilds the tiles. The optional Night and Dusk lamp schedule reads this mode even with Sun / Dome off."),
            off_unless(flt("window_occupancy", "Window Occupancy", .5, 0, 1, "Share of windows lit at night (Facades on), or of "
-                          "window bands present (Facades off)."), "{ look_on == 0 }"),
-           LIGHTING),
+                          "window bands present (Facades off)."), "{ look_emission == 0 }"),
+           off_unless(LIGHTING, "{ lamp_master == 0 }")),
     folder("Atmosphere", *ATMOSPHERE),  # 1.28: read by the atmosphere node only (m.atmo_only), never by generate
     hidden(folder("Rules",  # 1.18 rule presets; 1.36: retired (the tab is hidden; the parameters stay for old scenes and tools)
            menu("rules_preset", "Preset", tuple(m.RULE_PRESETS), tuple(n.replace("_", " ").title() for n in m.RULE_PRESETS),

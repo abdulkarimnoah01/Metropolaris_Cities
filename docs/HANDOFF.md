@@ -1,12 +1,100 @@
-# Metropolaris 1.60 development · Houdini 22 · 17 December 2026
+# Metropolaris 1.60 · Houdini 22 · 18 December 2026
+
+## Manhattan Aerial v012 · public daylight scene
+
+Start with [Aerial v012](../h22/Manhattan/Aerial/metropolaris_manhattan_live_v012.hip).
+Select **/stage/Metropolaris** and open **Lookdev & Atmosphere → Lookdev** or **F6 → L**.
+This public daylight layout uses the 27 mm Midtown camera and the current parameter folders.
+It keeps 46 library entries, 126 overrides, the 920-person target, proxy boxes for editing and
+Fast Preview. Supply the licensed kits locally for render models. The dusk study remains in v009.
+
+The public scene comes from v008 via tools/make_aerial_preview.py. Use a fresh target for future
+versions. tests/validate_aerial.py checks v012 by default, including the street master cycle.
+Pass --full for the older v008 lighting and crowds. Package checks cover v008, v009 and v012.
+
+- **STATIC** All 53 demo paths, version checks and 78 Python files passed. No absolute paths in
+  either new public HIP. Neither contains a local library root.
+- **HYTHON** All 19 suites passed on H22.0.368. v012 cooked in 249 seconds with other tests
+  running. Verified 23,143 buildings, 718 drivers, 920 pedestrians, 4,636 visible fixtures,
+  eight preview lamps and four signal lights. Toggling the street master and checking frames
+  1, 97 and 240 did not recook city generation or sidewalks.
+- **GUI** Offscreen HUD tests passed. Live viewport testing is pending.
+- **KARMA** Prior CPU lighting passes are documented below. No new render of the public layout.
+
+## Lookdev lighting masters · 1.60 development
+
+In **Lookdev & Atmosphere → Lookdev** or **F6 → L**, **Sun / Dome** controls just the built-in
+environment. **Street Lights & Signals** mutes bulb glow, direct lights, lenses and spill without
+changing lamp schedules, channel settings or traffic. **Windows & Signs** has its own switch.
+It defaults on, so older scenes saved with City Lighting off may need this switched off too.
+
+The Manhattan KitBash Root spare parameter preserved a stale parameter layout. The preview
+builder now restores the current definition's folders and reinserts the root control. Existing
+versioned HIPs are unchanged. Use the HUD for older layouts where new parameters appear at the
+bottom. A new local study has the refreshed layout and keeps Fast Preview enabled.
+
+- **STATIC** Parsed 78 Python files. Version, 51-scene demo layout and diff checks passed.
+  Only the development City HDA changed among tracked HIPs and HDAs.
+- **HYTHON** H22.0.368 lighting, signals, karma, plan and shortcuts suites passed. Reopened
+  a temporary v008 conversion with both masters under Lookdev and the Karma controls under
+  Render & Sample. A private v011 to v012 layout refresh preserved 623 parameter values.
+  The v012 output retained 46 library entries. A street off/on cycle took preview lamps and
+  signals from 8/4 to 0/0 and back to 8/4. Sun and sky stayed present and generate cooked once.
+- **GUI** Offscreen Qt button clicks passed, including restoring mixed channel settings.
+  Live Solaris viewport not tested.
+- **KARMA** CPU, Render v001 at dusk, 320 × 180. Street only gave nonzero street and signal
+  light groups and zero sun and sky. Environment only gave the reverse. XPU and full release
+  validation were not run for this change.
+
+## Manhattan · using a local asset library
+
+The public Manhattan Aerial scenes intentionally ship with an empty **KitBash Root**. In a local
+working copy, point this parameter on **/stage/Metropolaris** at the parent of the Manhattan,
+Tokyo and london kitbash folders. Keep the saved Match selection. Deploy replaces those assignments.
+The root enables both library models and landmarks. Use **Default + Proxy** for editing and
+**Default + Render** with Karma CPU to view the actual building models. Keep any relinked scenes,
+models, renders and caches outside the public checkout.
+
+- **HYTHON** A local v009-based study resolved all 46 library entries and seven landmarks.
+  The 23,143 massing instances used 39 distinct models, 2,506 original and 20,637 reduced render
+  references. All referenced files existed. No generated fallbacks. The ten requested tower
+  variants were present. No changes to the shared HDA or public HIPs.
+- **KARMA** A 960 × 540 dusk CPU render showed 877 distinct nonzero building IDs in frame,
+  including all ten requested tower variants. Karma flagged non-indexed string ID primvars
+  as a performance concern. A daylight copy with a 27 mm aerial camera retained the same per-model
+  counts and rendered a 1152 × 648 preview via the USD Render ROP with CPU and OIDN. Preview resolution
+  and sampling changes were in memory only. **GUI** No interactive render-purpose test.
+- **STATIC** The relinked files and verification reports are outside Git. Leave KitBash Root empty
+  in publicly distributed studies and document the required local step for artists.
+
+## Manhattan Aerial v009 · viewport recovery
+
+Start with [Manhattan Aerial v009](../h22/Manhattan/Aerial/metropolaris_manhattan_live_v009.hip)
+for interactive editing. The v008 session showed command buffer failure -4, an NVIDIA driver
+event and a Windows graphics timeout (141). Houdini was still running. The logs did not establish
+whether direct lights, crowd load or another GPU issue triggered the timeout.
+
+- v009 uses the existing City 1.60. Fast Preview removes direct lights from street fixtures and
+  caps nearby direct lamps at eight and signal spill at four. Bulbs stay emissive. Pedestrian
+  population uses a target of 920 with capsule guides. v008 retains full lighting and Whole City.
+  Use a separate render copy for full direct lighting. Fast Preview changes Karma output too.
+- Rebuild using tools/make_aerial_preview.py with an unused target. Validate with
+  tests/validate_aerial.py for v009 or add --full for v008.
+- **STATIC** Both Python files parsed. Version and 51 tracked demo paths passed. The additional
+  local v009 archive passed portable HDA path, demo index and private-path checks.
+- **HYTHON** H22.0.368 v009 reopened and cooked in 155 seconds. Counted 4,636 visible street
+  fixtures with no instanced lamp lights, eight direct street lights, four signal lights,
+  920 pedestrians, 718 drivers and 23,143 buildings. Cameras, IDs, library and 126 overrides
+  were retained. Frames 1, 97 and 240 kept the generation and sidewalk cook counts stable.
+- **GUI** No live viewport retest after the timeout. **KARMA** No v009 render.
+  No changes to HDA files, installed preferences, drivers or the v008 scene.
 
 ## Manhattan Aerial v008 and independent lighting
 
 Open [Manhattan Aerial v008](../h22/Manhattan/Aerial/metropolaris_manhattan_live_v008.hip) in H22.
-Select `/stage/Metropolaris`. Under **Lookdev** or **F6 → L**, **City Lighting** controls sun, sky,
-signs and windows. **Street Lamps** and **Traffic Signals** have independent switches. Lamps
-default to Always. The optional Night and Dusk schedule reads the selected mode even with
-City Lighting off. Signals still follow Standard traffic. Fast Preview bounds both direct light pools.
+Select `/stage/Metropolaris`. Under **F6 → L**, switch **Sun / Dome**, **Street Lights & Signals**
+and **Windows & Signs** independently. Lamps default to Always. The optional Night and Dusk
+schedule reads the selected mode even with Sun / Dome off. Signals still follow Standard traffic. Fast Preview bounds both direct light pools.
 
 - v008 migrates the public v007 snapshot to the external City 1.60 HDA. It preserves the three cameras,
   46 library entries, 126 overrides and the KitBash Root control. Keep `midtown_public=v007` for the

@@ -10,7 +10,7 @@ _BULB_WORDS = ("lamp", "bulb", "glass")
 
 def light_parms(node):
     """Avoid scanning the full library and multiparm lists on every lighting change."""
-    keys = ("lamp_on", "lamp_intensity", "lamp_exposure", "lamp_temp_on", "lamp_temp",
+    keys = ("lamp_master", "lamp_on", "lamp_intensity", "lamp_exposure", "lamp_temp_on", "lamp_temp",
             "lamp_spread", "lamp_softness", "lamp_bulb", "lamp_view", "lamp_view_limit", "lamp_draft")
     P = {k: node.evalParm(k) for k in keys}
     P["lamp_when"] = node.parm("lamp_when").evalAsString()
@@ -23,7 +23,7 @@ def light_parms(node):
 
 
 def lamp_lit(P):
-    return bool(P["lamp_on"]) and (P["lamp_when"] == "always" or (
+    return bool(P["lamp_master"] and P["lamp_on"]) and (P["lamp_when"] == "always" or (
         P["lamp_when"] == "auto" and P["look"] in ("dusk", "night")))
 
 
@@ -157,15 +157,22 @@ def author_lamps(stage, root, P, bulbs=None):
 def cook_signal_look(lop):
     """Scale the unit-emission lenses and build only the requested direct lights."""
     node = lop.parent()
-    base = node.evalParm("city_root").rstrip("/") + "/Traffic"
+    root = node.evalParm("city_root").rstrip("/")
+    base = root + "/Traffic"
     stage = lop.editableStage()
+    lit = node.evalParm("lamp_master") and node.evalParm("sig_on")
+    # The fallback pole material can be visible even without animated traffic.
+    if not lit:
+        fallback = stage.GetAttributeAtPath(root + "/Looks/signal/surface.inputs:emission")
+        if fallback:
+            fallback.Set(0.)
     sources = stage.GetAttributeAtPath(base + "/Lamps.metropolaris:signalLighting")
     if not sources:
         return  # no animated signals
-    keys = ("sig_on", "sig_red", "sig_amber", "sig_green", "sig_exposure", "sig_spread",
+    keys = ("sig_red", "sig_amber", "sig_green", "sig_exposure", "sig_spread",
             "sig_softness", "traffic_glow", "traffic_spill", "traffic_light_limit", "lamp_draft")
     P = {k: node.evalParm(k) for k in keys}
-    on = max(0., float(P["traffic_glow"])) if P["sig_on"] else 0.
+    on = max(0., float(P["traffic_glow"])) if lit else 0.
     gains = {"Red": P["sig_red"], "Amber": P["sig_amber"], "Green": P["sig_green"]}
     for state, gain in gains.items():
         g = gain * on
@@ -181,7 +188,7 @@ def cook_signal_look(lop):
             a = stage.GetAttributeAtPath("%s/Guide/Looks/%s/%s" % (pp, state, attr))
             if a and a.Get() is not None:
                 a.Set(a.Get() * g)
-    if not P["sig_on"]:
+    if not lit:
         UsdGeom.Scope.Define(stage, base + "/Spill").GetPrim().SetActive(False)
         return
     limit = min(4 if P["lamp_draft"] else 128, max(0, P["traffic_light_limit"]))

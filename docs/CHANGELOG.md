@@ -1,8 +1,8 @@
 # Version history
 
-What each release added. The current version is 1.59. Releases are tagged `v<version>`.
+What each release added. The current version is 1.60. Releases are tagged `v<version>`.
 
-**In development for 1.60** [Manhattan Aerial v008](../h22/Manhattan/Aerial/README.md) uses the new City Lighting, Street Lamps and Traffic Signals switches at dusk. The default lamp schedule is Always. Demos are grouped by topic under `h22/` and the packaged `demos/` alias.
+**Version 1.60** [Manhattan Aerial v012](../h22/Manhattan/Aerial/README.md) opens in daylight with a 27 mm aerial camera, a 920-person target, Fast Preview and independent Sun / Dome and Street Lights & Signals masters. Windows & Signs has its own switch. The default lamp schedule is Always. Demos are grouped by topic under `h22/` and the packaged `demos/` alias.
 
 Render & Sample adds optional native Karma CPU and XPU settings, cameras, resolution, sampling, multilayer EXR output, city IDs, Cryptomatte and four light groups. See [Render v001](../h22/Look_Publish/metropolaris_render_v001.hip). Lookdev clicks no longer paint the city. The loader recovers accidental paint in older scenes. Lighting edits reuse signal geometry. Fast Preview limits direct lights for interactive work. Turn it off before final renders.
 

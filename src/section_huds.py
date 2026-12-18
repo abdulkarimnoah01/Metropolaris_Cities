@@ -325,7 +325,7 @@ LOOKDEV_SIGNALS = (("traffic_glow", "Lens Emission"), ("traffic_spill", "Light S
                    ("sig_red", "Red Gain"), ("sig_amber", "Amber Gain"), ("sig_green", "Green Gain"),
                    ("sig_spread", "Spill Spread"), ("sig_softness", "Spill Softness"))
 LOOKDEV_SET = {k for k, _ in LOOKDEV_LAMPS + LOOKDEV_SIGNALS} | {"lamp_view_limit", "traffic_light_limit"}
-LOOKDEV_TOGGLES = ("look_on", "lamp_on", "sig_on", "lamp_view", "lamp_temp_on", "lamp_draft")
+LOOKDEV_TOGGLES = ("look_on", "lamp_master", "look_emission", "lamp_on", "sig_on", "lamp_view", "lamp_temp_on", "lamp_draft")
 
 
 def _lookdev_row(node, key, label):
@@ -336,16 +336,18 @@ def _lookdev_row(node, key, label):
 def lookdev_hud_state(node):
     look, when = node.parm("look").evalAsString(), node.parm("lamp_when").evalAsString()
     draft = bool(node.evalParm("lamp_draft"))
+    sun, streets, emission = (bool(node.evalParm(k)) for k in ("look_on", "lamp_master", "look_emission"))
     return {"state": "L", "zone": None, "veg": None, "picker": None,
             "bar": [{"tool": t, "label": l, "active": t == look} for t, l in LOOKDEV_LOOKS],
-            "lookdev": dict(look_on=bool(node.evalParm("look_on")), lamps=[_lookdev_row(node, k, l) for k, l in LOOKDEV_LAMPS],
+            "lookdev": dict(look_on=sun, lamp_master=streets, look_emission=emission,
+                            lamps=[_lookdev_row(node, k, l) for k, l in LOOKDEV_LAMPS],
                             signals=[_lookdev_row(node, k, l) for k, l in LOOKDEV_SIGNALS],
                             lamp_on=bool(node.evalParm("lamp_on")), sig_on=bool(node.evalParm("sig_on")),
                             lamp_view=bool(node.evalParm("lamp_view")), lamp_draft=draft, lamp_when=when,
                             lamp_color=tuple(node.parmTuple("lamp_color").eval())),
-            "status": "FAST PREVIEW    /    Switch off before final render" if draft else "CITY LIGHTING %s   |   %s   |   Lamps: %s   |   Signals: %s" % (
-                "ON" if node.evalParm("look_on") else "OFF", dict(LOOKDEV_LOOKS).get(look, look).upper(),
-                dict(LOOKDEV_WHEN)[when] if node.evalParm("lamp_on") else "Off", "On" if node.evalParm("sig_on") else "Off")}
+            "status": "SUN / DOME %s   |   STREET LIGHTS & SIGNALS %s%s" % (
+                "ON" if sun else "OFF", "ON" if streets else "OFF",
+                "   |   FAST PREVIEW - disable for final render" if draft and streets else "")}
 
 
 def lookdev_do(node, act, **kw):

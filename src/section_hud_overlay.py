@@ -293,7 +293,8 @@ if QtCore is not None:
                 t = QW.QLabel(title)
                 t.setStyleSheet("font-weight: 600; font-size: 14px;")
                 row.addWidget(t, 1)
-                b = self._button(self.inspector, "Enabled" if on else "Off", "seg", on)
+                b = self._button(self.inspector, "On" if on else "Off", "seg", on)
+                b.setAccessibleName(title)
                 b.clicked.connect(lambda checked=False, k=key: self.on_action("toggle", key=k))
                 row.addWidget(b)
 
@@ -312,7 +313,11 @@ if QtCore is not None:
                 box.editingFinished.connect(lambda b=box, k=key, v=box.value(): b.value() != v and self.on_action("set", key=k, value=b.value()))
                 row.addWidget(box)
 
-            head("City Lighting", "look_on", L["look_on"])
+            head("Sun / Dome", "look_on", L["look_on"])
+            head("Street Lights & Signals", "lamp_master", L["lamp_master"])
+            head("Windows & Signs", "look_emission", L["look_emission"])
+            if not L["lamp_master"]:
+                return
             hud_divider(lay)
             head("Street Lamps", "lamp_on", L["lamp_on"])
             row = self._line(lay)

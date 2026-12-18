@@ -335,5 +335,5 @@
 
 - Panel-only modes bypass terrain and brush work. Skip legacy numeric grid cells only in the range written by the 1.59 brush. Keep lot and zone validation strict.
 - Separate signal look from geometry and street lamps. Fast Preview explicitly limits lights on the stage, since Karma can still render proxy lights. Keep full lighting as the default.
-- Independent lighting switches use the existing parameter names. Only the optional Night and Dusk schedule reads the selected mode. City Lighting controls the environment and architectural emission.
+- Keep `look_on` for the built-in sun and dome. `look_emission` controls windows and signs separately. Gate each street lighting LOP with `lamp_master` to preserve the lamp and signal channels, animation and upstream caches. Only the optional Night and Dusk lamp schedule reads the selected mode.
 - Manhattan Aerial v008 references the shared HDA. Keep the v007 public snapshot marker for kit resolution. The layout LOP keeps proxy buildings out of renders. Remove the old daylight override and duplicate settings from the new scene only.

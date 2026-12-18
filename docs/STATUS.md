@@ -3,10 +3,9 @@
 Keep this file under 60 lines. Update it when a version is released or work starts or stops.
 
 ## Versions
-- Released **1.59 Street and traffic lighting**, 17 December 2026, tag `v1.59`, the first release of
-  `abdulkarimnoah01/Metropolaris_Cities` (successor of `metropolaris-city`, full history). Houdini 22.0.368.
-- Start with [Lighting v001](../h22/Look_Publish/metropolaris_lighting_v001.hip) and the [handoff](HANDOFF.md).
-- Development **1.60** includes [Manhattan Aerial v008](../h22/Manhattan/Aerial/metropolaris_manhattan_live_v008.hip) at dusk with independent lighting switches, [Render v001](../h22/Look_Publish/metropolaris_render_v001.hip) with Render & Sample, [Lighting v002](../h22/Look_Publish/metropolaris_lighting_v002.hip), Lookdev recovery and Fast Preview. Leave the 1.59 HDAs and versioned HIPs intact.
+- **1.60** for Houdini 22.0.368 includes independent lighting masters, Fast Preview, Lookdev recovery and Render & Sample.
+- Start with [Manhattan Aerial v012](../h22/Manhattan/Aerial/metropolaris_manhattan_live_v012.hip) in daylight, [Render v001](../h22/Look_Publish/metropolaris_render_v001.hip) or [Lighting v002](../h22/Look_Publish/metropolaris_lighting_v002.hip). See the [handoff](HANDOFF.md).
+- v009 keeps the bounded dusk setup. Avoid full-light v008 for editing after a reported GPU timeout. Live viewport retest pending.
 
 ## Paths
 - Code trunk is the root of this checkout on `main` (repo `Metropolaris_Cities`; the owner's folder is still `metropolaris-city`). Find it with `git rev-parse --show-toplevel`.
@@ -14,9 +13,9 @@ Keep this file under 60 lines. Update it when a version is released or work star
   Keep workstation paths in local notes.
 
 ## In progress
+- Codex · City 1.60 release and portable Manhattan scene · 2026-12-18
 
 ## Open items
-- Release notes for the next version: demo scenes moved into `h22/<Topic>/` folders (CHANGELOG, README); the ZIP's `demos/` alias follows the same tree.
 - Bring the full City suite (`validate_metropolaris.py`, at 1.46 in the private master) up to date with 1.58:
   with `METROPOLARIS_TEST_SLOW=2` it stops at line 472, "ground pad not colour coded" (regression or intended).
 

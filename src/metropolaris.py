@@ -247,7 +247,7 @@ DEFAULTS = dict(city_root="/World/City", tile_size=250.0, seed_layout=1, level_h
                 lay_utilities=0, lay_roaddetail=0, lay_weathering=0, weather_amount=.5, seed_weather=1, lay_micro=0, atmo_sky=0, atmo_fog=0, fog_visibility=6000.0, fog_height=250.0, fog_color=(.85, .88, .92),
                 light_spacing=35.0, lod_camera="", lod_scale=1.0, props_lib=(), roof_lib=(), zone_mode="off", zone_tint=1, zone_colors={}, zone_cell=(200.0, 160.0), core_size=.2,
                 suburb_ring=.15, farm_ring=.15, park_amount=.12, industrial_amount=.12, zone_noise=.35, seed_zone=1, library=(), bank=(), library_detail="full", heroes=(), edits_enable=1, suppress_ids="", signs=1, seed_dressing=1, window_occupancy=0.5, look="day",
-                sign_intensity=1.0, look_on=1, dress_ads=1.0, tiles_loaded="*", models=(), street_lib={},
+                sign_intensity=1.0, look_on=1, look_emission=1, dress_ads=1.0, tiles_loaded="*", models=(), street_lib={},
                 cam_on=0, cam_prim="", cam_frame=None, cam_frustum=1, cam_margin=.1, cam_behind="keep", cam_behind_keep=.25,
                 cam_distcull=0, cam_maxdist=3000.0, cam_density=0, cam_dnear=300.0, cam_dfar=2000.0, cam_dmin=.2, cam_seed=1,
                 lod_on=0, lod_by="distance", lod_d1=250.0, lod_d2=600.0, lod_d3=1500.0, lod_s1=.3, lod_s2=.1, lod_s3=.03,
@@ -2817,7 +2817,7 @@ def _looks(stage, root, top, P):
             continue
         if name == "grass" and P["grass_tex"] and P["look"] != "clay" and _grass_material(stage, "%s/Looks/grass" % root, P):
             continue  # 1.37: the textured lawn
-        emit = {"sign": look[5] * P["sign_intensity"], "window": look[6], None: 0.0}[esrc] if P["look_on"] else 0.0  # 1.33 Lookdev off: no glow
+        emit = {"sign": look[5] * P["sign_intensity"], "window": look[6], None: 0.0}[esrc] if P["look_emission"] or name in ("signal", "lamp") else 0.0
         if P["look"] == "clay":
             col, rough, metal = (.5, .5, .5), .7, 0
         mat = UsdShade.Material.Define(stage, "%s/Looks/%s" % (root, name))
@@ -2843,7 +2843,7 @@ def _looks(stage, root, top, P):
             sh.CreateInput("base_color", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*c))
             sh.CreateInput("specular_roughness", Sdf.ValueTypeNames.Float).Set(.85)
             mat.CreateSurfaceOutput("mtlx").ConnectToSource(sh.ConnectableAPI(), "out")
-    if not P["look_on"]:  # 1.33 Lookdev master off: the scene is lit by the user's own lights
+    if not P["look_on"]:  # Sun / Dome only
         return
     sun = UsdLux.DistantLight.Define(stage, top + "/Lights/Sun")
     sun.CreateIntensityAttr(look[0])
@@ -2874,7 +2874,7 @@ _LOT_CACHE = {}
 _TILE_CACHE = {}  # one entry: the last authored tiles, for look-only edits
 STATIC_DRESSING = {"StreetLights", "Furniture", "StreetTrees", "Vehicles", "People", "Utilities", "Signals", "Cables", "Micro",
                    "Promenade", "Vegetation"}
-LOOK_ONLY = {"look", "look_on", "sign_intensity", "road_wear", "road_damage", "road_wet", "road_tracks", "road_scan", "atmo_sky", "atmo_fog", "fog_visibility", "fog_height", "fog_color", "publish_dir",
+LOOK_ONLY = {"look", "look_on", "look_emission", "sign_intensity", "road_wear", "road_damage", "road_wet", "road_tracks", "road_scan", "atmo_sky", "atmo_fog", "fog_visibility", "fog_height", "fog_color", "publish_dir",
              "override_layer", "grass_tex", "grass_tile", "grass_a", "grass_b", "grass_res", "grass_scan", "grass_moss", "grass_moss_size"}
 # applied by optimize() after the tile caches: changing them reuses the cached tiles
 OPTIMIZE_ONLY = {"cam_on", "cam_prim", "cam_frame", "cam_frustum", "cam_margin", "cam_behind", "cam_behind_keep", "cam_distcull",

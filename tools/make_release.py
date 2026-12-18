@@ -54,7 +54,9 @@ def notes():
     if version() == "1.60":
         return ["Render & Sample integrates native Karma CPU and XPU controls, city IDs, Cryptomatte and light groups.",
                 "Lookdev recovers legacy painted cells and supports Fast Preview for street lights and traffic signals.",
-                "Manhattan Aerial v008 opens at dusk with independent city, street and signal lighting."]
+                "Sun / Dome, Street Lights & Signals and Windows & Signs switch independently in Lookdev and the HUD.",
+                "Manhattan Aerial v012 opens in daylight with a 27 mm camera, 920-person target and Fast Preview. Supply your own licensed kits for render models.",
+                "Demos are grouped by topic under h22 and the packaged demos folder."]
     if version() == "1.59":
         return ["Every street lamp lights the street in Karma through one light inside each lamp model.",
                 "Lookdev > Lighting sets lamps and signals city-wide; the Lookdev viewport HUD (F6 > L) shows the same controls.",
@@ -84,7 +86,9 @@ def build(out, allow_dirty=False, ver=None):
     required.update({"src/hud_overlay.py", "src/section_hud_overlay.py", "src/city_state.py", "tests/validate_shortcuts.py"})
     required.update({"h22/Manhattan/Aerial/README.md", "h22/Manhattan/Aerial/metropolaris_manhattan_live_v007.hip",
                      "h22/Manhattan/Aerial/metropolaris_manhattan_live_v008.hip", "tools/make_aerial_demo.py",
-                     "tests/validate_aerial.py"})
+                     "h22/Manhattan/Aerial/metropolaris_manhattan_live_v009.hip",
+                     "h22/Manhattan/Aerial/metropolaris_manhattan_live_v012.hip",
+                     "tools/make_aerial_preview.py", "tests/validate_aerial.py"})
     required.update({"src/signals.py", "tests/validate_signals.py", "tools/prepare_signals.py",
                      "tools/portable_signals.py", "tools/make_signal_demo.py", "launchers/Open Signals Demo.cmd", "h22/Traffic_Crowds/metropolaris_signals_v002.hip",
                      "assets/traffic/Traffic.usdc", "assets/traffic/Looks.usda"})

@@ -50,10 +50,16 @@ list, since this can upgrade other nodes too. The loader keeps valid lot and dis
 
 ## Independent lighting in City 1.60
 
-Under **Lookdev** or **F6 → L**, toggle **City Lighting** to remove the built-in sun, sky, signs
-and window glow while retaining street lamps and traffic lights. **Lamp Schedule** defaults to
-**Always**. **Night and Dusk** explicitly follows the selected Lighting Mode, including with
-City Lighting off. **Never** forces lamps off. **Enable Signal Lights** controls lens emission
+Under **Lookdev & Atmosphere → Lookdev** or **F6 → L**, choose which lights to use.
+
+- **Sun / Dome** controls the built-in sun and sky. Turn this off for an external rig.
+- **Street Lights & Signals** controls lamps, bulbs, signal lenses and spill together. Switching it
+  back on restores the individual settings under **Lighting**. Fast Preview still limits direct lights.
+- **Windows & Signs** allows the current look to light building windows and signs. This defaults to
+  on, including in older scenes saved with City Lighting off. Turn it off too to restore that look.
+
+**Lamp Schedule** defaults to **Always**. **Night and Dusk** follows the selected Lighting Mode
+even with Sun / Dome off. **Never** forces lamps off. **Enable Signal Lights** controls lens emission
 and direct spill for Standard traffic. The traffic simulation continues with illumination off.
 [Manhattan Aerial v008](../h22/Manhattan/Aerial/README.md) uses this setup.
 
